@@ -1,5 +1,5 @@
 {
-"as_of": "2026-11-24",
+"as_of": "2026-12-02",
 "note": "What each company does, in one sentence, written by an outside agent from the company's own site and other public pages (instinct/about).",
 "companies": {
 "0x-labs": {
@@ -53,6 +53,10 @@
 "acronis": {
 "es": "Software de copias de seguridad, ciberseguridad y protección de datos.",
 "en": "Backup, cybersecurity and data protection software."
+},
+"acs-group": {
+"es": "Grupo de construcción e infraestructuras, con energía, agua y tecnología.",
+"en": "Construction and infrastructure group, with energy, water and technology."
 },
 "activision": {
 "es": "Desarrollador y editor de videojuegos de acción.",
@@ -141,6 +145,10 @@
 "aircall": {
 "es": "Sistema telefónico en la nube para equipos de ventas y atención al cliente.",
 "en": "Cloud phone system for sales and customer support teams."
+},
+"airzone": {
+"es": "Sistemas de control y climatización para equipos de aire acondicionado y calefacción.",
+"en": "Control systems for air conditioning and heating equipment."
 },
 "aiven": {
 "es": "Plataforma en la nube que ofrece bases de datos y servicios de datos gestionados de código abierto.",
@@ -342,9 +350,21 @@
 "es": "Materiales y soluciones de etiquetado e identificación digital para distintas industrias.",
 "en": "Materials science and digital identification and labelling solutions for many industries."
 },
+"aveva": {
+"es": "Software industrial de análisis de datos para química, energía, ingeniería y fabricación.",
+"en": "Industrial software with data insights for chemicals, power, engineering and manufacturing."
+},
 "aviasales": {
 "es": "Buscador y comparador de billetes de avión y viajes.",
 "en": "Search engine and price comparison site for flights and travel."
+},
+"avis-budget-group": {
+"es": "Alquiler de coches y movilidad compartida mediante las marcas Avis, Budget y Zipcar.",
+"en": "Car rental and shared mobility through the Avis, Budget and Zipcar brands."
+},
+"avvale": {
+"es": "Consultora de transformación digital y tecnología para procesos de negocio.",
+"en": "Digital transformation and technology consultancy for business processes."
 },
 "axa": {
 "es": "Aseguradora con seguros de salud, vida, daños y gestión de activos.",
@@ -445,6 +465,10 @@
 "betterplace": {
 "es": "Software inmobiliario para captar propietarios y gestionar la cartera de inmuebles.",
 "en": "Real estate software for winning property listings and managing a property portfolio."
+},
+"between-technology": {
+"es": "Consultora de tecnología, ingeniería e IA aplicada al negocio para empresas medianas y grandes.",
+"en": "Technology, engineering and applied AI consultancy for mid-size and large companies."
 },
 "beyonnex": {
 "es": "Plataforma de internet de las cosas para edificios y el sector inmobiliario.",
@@ -634,6 +658,10 @@
 "es": "Imágenes de contenedores y paquetes de código abierto reforzados contra vulnerabilidades.",
 "en": "Hardened container images and open-source packages built to remove vulnerabilities."
 },
+"charles-river-laboratories": {
+"es": "Servicios de investigación preclínica para el desarrollo de fármacos.",
+"en": "Preclinical research services for drug development."
+},
 "chartboost": {
 "es": "Plataforma de publicidad y monetización para aplicaciones móviles y juegos.",
 "en": "Advertising and monetisation platform for mobile apps and games."
@@ -657,6 +685,10 @@
 "chesscom": {
 "es": "Plataforma en línea para jugar al ajedrez, con partidas, lecciones y torneos.",
 "en": "Online platform for playing chess, with games, lessons and tournaments."
+},
+"chubb": {
+"es": "Aseguradora de seguros para particulares y empresas.",
+"en": "Insurance provider for individuals and businesses."
 },
 "ciklum": {
 "es": "Empresa de ingeniería de software y servicios digitales a medida.",
@@ -834,6 +866,10 @@
 "es": "Fabricante de coches y furgonetas Mercedes-Benz, con división de servicios financieros.",
 "en": "Maker of Mercedes-Benz cars and vans, with a financial services division."
 },
+"danaher": {
+"es": "Empresa de ciencias de la vida y diagnóstico: biotecnología, diagnóstico clínico y herramientas científicas.",
+"en": "Life sciences and diagnostics company covering biotechnology, diagnostics and scientific tools."
+},
 "dandy": {
 "es": "Laboratorio dental digital que fabrica prótesis y alineadores para clínicas.",
 "en": "Digital dental lab that makes prosthetics and aligners for clinics."
@@ -893,6 +929,10 @@
 "deimos": {
 "es": "Negocio espacial de Indra con servicios de observación de la Tierra y sistemas satelitales.",
 "en": "Space business of Indra offering Earth observation services and satellite systems."
+},
+"deka": {
+"es": "Investigación y desarrollo de tecnología médica: infusión, diálisis y administración de fármacos.",
+"en": "Medical technology research and development: infusion, dialysis and drug delivery."
 },
 "dekra": {
 "es": "Servicios de inspección, ensayos, certificación y peritaje.",
@@ -1406,6 +1446,10 @@
 "es": "Servicio de suscripción para alquilar dispositivos electrónicos por meses.",
 "en": "Subscription service for renting electronic devices by the month."
 },
+"guesty": {
+"es": "Software de gestión de alquileres vacacionales y de plataformas como Airbnb.",
+"en": "Management software for vacation rentals and platforms such as Airbnb."
+},
 "guidewire-software": {
 "es": "Software para aseguradoras de daños que gestiona pólizas, siniestros y facturación.",
 "en": "Software for property and casualty insurers covering policies, claims and billing."
@@ -1482,6 +1526,10 @@
 "es": "Portal inmobiliario en línea para comprar, vender y alquilar propiedades.",
 "en": "Online property portal for buying, selling and renting property."
 },
+"hp": {
+"es": "Fabricante de ordenadores portátiles, de sobremesa, impresoras y consumibles de tinta y tóner.",
+"en": "Maker of laptops, desktops, printers, ink and toner."
+},
 "hpe": {
 "es": "Servidores, almacenamiento y redes para empresas, con servicios de nube híbrida.",
 "en": "Enterprise servers, storage and networking, with hybrid cloud services."
@@ -1549,6 +1597,10 @@
 "ikea": {
 "es": "Venta de muebles y artículos para el hogar en tiendas y en línea.",
 "en": "Retailer of furniture and home goods in stores and online."
+},
+"in2": {
+"es": "Consultora tecnológica de interoperabilidad, datos, IA y digitalización para empresas.",
+"en": "Technology consultancy in interoperability, data, AI and digitalisation for companies."
 },
 "inditex": {
 "es": "Grupo textil de moda con marcas de ropa y complementos vendidas en tiendas físicas y en línea.",
@@ -1693,6 +1745,10 @@
 "knowmad-mood": {
 "es": "Consultora de tecnología y transformación digital con servicios de software.",
 "en": "Technology and digital transformation consultancy with software services."
+},
+"known": {
+"es": "Agencia de marketing y publicidad basada en datos.",
+"en": "Data-driven marketing and advertising agency."
 },
 "kodland": {
 "es": "Escuela online de programación y diseño para niños y adolescentes.",
@@ -1942,6 +1998,10 @@
 "es": "Fabricante de dispositivos médicos y tecnología sanitaria.",
 "en": "Maker of medical devices and healthcare technology."
 },
+"mega": {
+"es": "Almacenamiento en la nube cifrado, con chat, reuniones, VPN y gestor de contraseñas.",
+"en": "Encrypted cloud storage with chat, meetings, VPN and a password manager."
+},
 "mercadona": {
 "es": "Cadena de supermercados con tiendas físicas y compra en línea.",
 "en": "Supermarket chain with physical stores and online grocery shopping."
@@ -2017,6 +2077,10 @@
 "mitek-systems": {
 "es": "Software de captura de documentos y verificación de identidad para banca y empresas.",
 "en": "Document capture and identity verification software for banks and businesses."
+},
+"mixpanel": {
+"es": "Software de analítica de producto para entender el comportamiento de los usuarios.",
+"en": "Product analytics software for understanding user behavior."
 },
 "mobalytics": {
 "es": "Plataforma de estadísticas y entrenamiento para jugadores de videojuegos competitivos.",
@@ -2194,6 +2258,10 @@
 "es": "Equipos y software de redes de telecomunicaciones para operadores.",
 "en": "Telecommunications network equipment and software for operators."
 },
+"nord-security": {
+"es": "Productos de ciberseguridad y privacidad digital para particulares y empresas.",
+"en": "Digital security and privacy products for individuals and businesses."
+},
 "novartis": {
 "es": "Compañía farmacéutica que desarrolla y fabrica medicamentos.",
 "en": "Pharmaceutical company that develops and manufactures medicines."
@@ -2226,6 +2294,10 @@
 "es": "Procesadores gráficos y plataformas de computación para inteligencia artificial.",
 "en": "Graphics processors and computing platforms for artificial intelligence."
 },
+"nxp-semiconductors": {
+"es": "Semiconductores y soluciones para automoción, internet de las cosas e industria.",
+"en": "Semiconductors and solutions for automotive, IoT and industrial markets."
+},
 "o-i": {
 "es": "Fabricante de envases y botellas de vidrio.",
 "en": "Maker of glass bottles and packaging."
@@ -2245,6 +2317,10 @@
 "offerup": {
 "es": "Aplicación de compraventa local de artículos de segunda mano.",
 "en": "App for buying and selling second-hand items locally."
+},
+"ogilvy": {
+"es": "Agencia de publicidad y comunicación para marcas.",
+"en": "Advertising and communications agency for brands."
 },
 "okta": {
 "es": "Servicios de identidad y gestión de acceso para empresas.",
@@ -2293,6 +2369,10 @@
 "opentext": {
 "es": "Software de gestión de información y contenidos para empresas.",
 "en": "Information and content management software for enterprises."
+},
+"opera": {
+"es": "Navegador web para ordenadores y móviles.",
+"en": "Web browser for computers and mobile devices."
 },
 "oracle": {
 "es": "Bases de datos, aplicaciones de gestión empresarial y servicios de nube para empresas.",
@@ -2906,6 +2986,10 @@
 "es": "Químicos de especialidad para sellado, adhesión y refuerzo en construcción e industria.",
 "en": "Specialty chemicals for bonding, sealing and reinforcing in construction and industry."
 },
+"sim": {
+"es": "Software de gestión de carteras de activos públicos y privados para inversores.",
+"en": "Portfolio management software for public and private assets, for investors."
+},
 "sinch": {
 "es": "Plataforma de comunicaciones en la nube con mensajería, voz y correo electrónico para empresas.",
 "en": "Cloud communications platform with messaging, voice and email for businesses."
@@ -3318,6 +3402,10 @@
 "es": "Empresa de desarrollo de software y consultoría digital para empresas.",
 "en": "Software development and digital consulting company for businesses."
 },
+"tripadvisor": {
+"es": "Plataforma de opiniones y reservas de hoteles, actividades y restaurantes.",
+"en": "Platform of reviews and bookings for hotels, attractions and restaurants."
+},
 "trm-labs": {
 "es": "Inteligencia de blockchain e IA para investigar delitos financieros con criptomonedas.",
 "en": "Blockchain intelligence and AI for investigating crypto-related financial crime."
@@ -3329,6 +3417,10 @@
 "tui": {
 "es": "Grupo de viajes con paquetes vacacionales, hoteles, cruceros y aerolínea.",
 "en": "Travel group offering holiday packages, hotels, cruises and an airline."
+},
+"tuv-sud": {
+"es": "Servicios de ensayo, inspección y certificación de productos, procesos e instalaciones.",
+"en": "Testing, inspection and certification services for products, processes and facilities."
 },
 "twilio": {
 "es": "Plataforma de comunicaciones con API de SMS, voz y correo electrónico para desarrolladores.",
@@ -3353,6 +3445,10 @@
 "ultra-tendency": {
 "es": "Consultora de ingeniería de datos e inteligencia artificial.",
 "en": "Data engineering and artificial intelligence consultancy."
+},
+"uniqlo": {
+"es": "Marca de ropa y complementos para mujer, hombre y niños.",
+"en": "Clothing and accessories brand for women, men and kids."
 },
 "unit4": {
 "es": "Software de gestión empresarial en la nube para servicios profesionales y administraciones.",
@@ -3510,6 +3606,10 @@
 "es": "Desarrolladora y editora de videojuegos para móvil.",
 "en": "Mobile game developer and publisher."
 },
+"vtex": {
+"es": "Plataforma de comercio electrónico unificado para empresas B2C, B2B y D2C.",
+"en": "Unified commerce platform for B2C, B2B and D2C enterprises."
+},
 "vueling": {
 "es": "Aerolínea de bajo coste con vuelos dentro de Europa y a otros destinos.",
 "en": "Low-cost airline operating flights within Europe and to other destinations."
@@ -3538,6 +3638,10 @@
 "es": "Servicios de traducción, localización y tecnología lingüística para empresas.",
 "en": "Translation, localisation and language technology services for companies."
 },
+"wework": {
+"es": "Oficinas y espacios de trabajo flexibles por suscripción.",
+"en": "Flexible offices and workspaces."
+},
 "whatfix": {
 "es": "Plataforma de guía en pantalla y adopción de software para empleados y clientes.",
 "en": "On-screen guidance and software adoption platform for employees and customers."
@@ -3549,6 +3653,10 @@
 "wildix": {
 "es": "Plataforma de comunicaciones unificadas y telefonía VoIP para empresas.",
 "en": "Unified communications and VoIP phone platform for businesses."
+},
+"william-blair": {
+"es": "Gestión patrimonial, banca de inversión y análisis para clientes particulares e institucionales.",
+"en": "Wealth management, investment banking and research for individual and institutional clients."
 },
 "willis-towers-watson": {
 "es": "Correduría de seguros y consultoría en riesgos, beneficios y recursos humanos.",
@@ -3658,6 +3766,10 @@
 "es": "Plataforma en la nube de seguridad de redes y acceso remoto para empresas.",
 "en": "Cloud security platform for network protection and remote access for companies."
 },
+"zurich": {
+"es": "Compañía de seguros para particulares y empresas en España.",
+"en": "Insurance company for individuals and businesses in Spain."
+},
 "zurich-insurance": {
 "es": "Aseguradora con seguros de vida, daños y para empresas.",
 "en": "Insurer offering life, property and corporate insurance."
@@ -3667,7 +3779,9 @@
 "hopin": "2026-11-23",
 "innocv-solutions": "2026-11-23",
 "lifebit": "2026-11-24",
+"mastercard-data-and-services": "2026-12-02",
 "mattelinc": "2026-11-24",
+"mclaren-group": "2026-12-02",
 "olx-group": "2026-11-23",
 "originhq": "2026-11-24",
 "prima": "2026-11-23",
