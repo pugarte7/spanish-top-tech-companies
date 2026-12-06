@@ -1,5 +1,5 @@
 {
-"as_of": "2026-12-02",
+"as_of": "2026-12-06",
 "note": "What each company does, in one sentence, written by an outside agent from the company's own site and other public pages (instinct/about).",
 "companies": {
 "0x-labs": {
@@ -50,6 +50,18 @@
 "es": "Grupo de infraestructuras y energías renovables con construcción, agua y movilidad.",
 "en": "Infrastructure and renewable energy group covering construction, water and mobility."
 },
+"accommodations-plus-international": {
+"es": "Servicios de alojamiento y gestión de escalas para tripulaciones de aerolíneas.",
+"en": "Layover accommodation and management services for airline crews."
+},
+"accorcorpo": {
+"es": "Grupo hotelero con una cartera de marcas de hoteles de distintos segmentos.",
+"en": "Hotel group with a portfolio of hotel brands across segments."
+},
+"accorhotel": {
+"es": "Grupo hotelero con una cartera de marcas de hoteles de distintos segmentos.",
+"en": "Hotel group with a portfolio of hotel brands across segments."
+},
 "acronis": {
 "es": "Software de copias de seguridad, ciberseguridad y protección de datos.",
 "en": "Backup, cybersecurity and data protection software."
@@ -89,6 +101,10 @@
 "adp": {
 "es": "Software y servicios de nóminas y gestión de recursos humanos para empresas.",
 "en": "Payroll and human resources software and services for companies."
+},
+"advens": {
+"es": "Empresa de ciberseguridad que presta servicios de protección, detección y respuesta.",
+"en": "Cybersecurity company providing protection, detection and response services."
 },
 "adyen": {
 "es": "Plataforma de pagos que procesa cobros en línea, en tienda y desde el móvil para empresas.",
@@ -241,6 +257,10 @@
 "anteris-technologies": {
 "es": "Empresa de dispositivos médicos que desarrolla válvulas cardíacas de sustitución por catéter.",
 "en": "Medical device company developing transcatheter replacement heart valves."
+},
+"anthropic": {
+"es": "Empresa de investigación en IA que desarrolla el asistente Claude y otros modelos.",
+"en": "AI research company that develops the Claude assistant and other models."
 },
 "anyone-ai": {
 "es": "Academia online que forma a desarrolladores de software como ingenieros de IA.",
@@ -678,6 +698,10 @@
 "es": "Plataforma de monitorización sintética y tests automatizados para aplicaciones web y APIs.",
 "en": "Synthetic monitoring and automated testing platform for web apps and APIs."
 },
+"checkout": {
+"es": "Plataforma de pagos que permite a las empresas cobrar online y en tienda.",
+"en": "Payments platform that lets businesses accept payments online and in store."
+},
 "chemchina": {
 "es": "Grupo químico estatal que fabrica productos químicos, agroquímicos y caucho.",
 "en": "State-owned chemical group making chemicals, agrochemicals and rubber."
@@ -786,6 +810,10 @@
 "es": "Consultora de desarrollo de software centrada en prácticas de artesanía y calidad del código.",
 "en": "Software consultancy focused on software craftsmanship and code quality."
 },
+"coface": {
+"es": "Aseguradora de crédito comercial, con cobro de deudas e información de empresas.",
+"en": "Trade credit insurer that also offers debt collection and business information."
+},
 "coforge": {
 "es": "Servicios de ingeniería de software y consultoría tecnológica para empresas.",
 "en": "Software engineering and technology consulting services for companies."
@@ -809,6 +837,10 @@
 "commercehub": {
 "es": "Plataforma de operaciones de comercio electrónico para marcas y minoristas.",
 "en": "E-commerce operations platform for brands and retailers."
+},
+"commvault": {
+"es": "Software de copia de seguridad, recuperación y ciberresiliencia de datos.",
+"en": "Software for data backup, recovery and cyber resilience."
 },
 "compugroup-medical": {
 "es": "Software y servicios de información para consultas médicas y farmacias.",
@@ -966,6 +998,10 @@
 "es": "Empresa de software y tecnología para casinos y apuestas en línea.",
 "en": "Software and technology company for online casinos and betting."
 },
+"designbridge": {
+"es": "Agencia global de diseño de marca del grupo WPP.",
+"en": "Global brand design agency within the WPP group."
+},
 "deutsche-bank": {
 "es": "Banco con servicios de banca de particulares, empresas e inversión.",
 "en": "Bank offering retail, corporate and investment banking."
@@ -1077,6 +1113,10 @@
 "ebury": {
 "es": "Servicios de pagos internacionales y cambio de divisas para empresas.",
 "en": "International payments and foreign exchange services for businesses."
+},
+"ecconsultants": {
+"es": "Consultora especializada en energía: datos y gestión para mercados energéticos.",
+"en": "Consultancy specialised in energy, offering data and management for energy markets."
 },
 "eclinical-solutions": {
 "es": "Plataforma de gestión y análisis de datos de ensayos clínicos.",
@@ -1506,6 +1546,10 @@
 "es": "Almacenamiento, gestión de datos y servicios de infraestructura para empresas.",
 "en": "Data storage, data management and infrastructure services for businesses."
 },
+"hmgroup": {
+"es": "Grupo de moda y diseño con marcas como H&M, COS y Monki, con tiendas y venta online.",
+"en": "Fashion and design group with brands such as H&M, COS and Monki, sold in stores and online."
+},
 "holded": {
 "es": "Software de gestión empresarial con contabilidad, facturación y recursos humanos para pymes.",
 "en": "Business management software with accounting, invoicing and HR for small businesses."
@@ -1598,6 +1642,10 @@
 "es": "Venta de muebles y artículos para el hogar en tiendas y en línea.",
 "en": "Retailer of furniture and home goods in stores and online."
 },
+"illumio": {
+"es": "Software de segmentación de red para contener brechas de seguridad en la nube y el centro de datos.",
+"en": "Network segmentation software that contains security breaches across cloud and data centers."
+},
 "in2": {
 "es": "Consultora tecnológica de interoperabilidad, datos, IA y digitalización para empresas.",
 "en": "Technology consultancy in interoperability, data, AI and digitalisation for companies."
@@ -1625,6 +1673,10 @@
 "ing": {
 "es": "Banco con cuentas, tarjetas, hipotecas e inversión para particulares y empresas.",
 "en": "Bank offering accounts, cards, mortgages and investment to individuals and businesses."
+},
+"ingeteam": {
+"es": "Fabricante de electrónica de potencia y sistemas de control para el sector eléctrico y renovable.",
+"en": "Maker of power electronics and control systems for the electricity and renewable sectors."
 },
 "ingram-micro": {
 "es": "Distribución de productos tecnológicos y servicios de logística y nube para revendedores.",
@@ -1666,6 +1718,10 @@
 "es": "Consultora de servicios tecnológicos y desarrollo de software para empresas.",
 "en": "Technology services consultancy and software development for businesses."
 },
+"jacobsdouweegberts": {
+"es": "Empresa de café y té con marcas para consumo en hogares y hostelería.",
+"en": "Coffee and tea company with brands for household and out-of-home consumption."
+},
 "jakala": {
 "es": "Consultora de datos, marketing y tecnología para el crecimiento de negocio.",
 "en": "Data, marketing and technology consultancy for business growth."
@@ -1685,6 +1741,10 @@
 "jobandtalent": {
 "es": "Plataforma de empleo temporal que conecta empresas con trabajadores.",
 "en": "Temporary staffing platform that connects companies with workers."
+},
+"jobsforhumanity": {
+"es": "Plataforma de empleo que conecta a personas infrarrepresentadas con empresas inclusivas.",
+"en": "Hiring platform that connects underrepresented talent with inclusive employers."
 },
 "john-deere": {
 "es": "Fabricante de maquinaria agrícola, de construcción y forestal.",
@@ -1753,6 +1813,10 @@
 "kodland": {
 "es": "Escuela online de programación y diseño para niños y adolescentes.",
 "en": "Online coding and design school for children and teenagers."
+},
+"konecranes": {
+"es": "Fabricante de grúas y equipos de elevación, con servicio y mantenimiento industrial.",
+"en": "Maker of cranes and lifting equipment, with industrial service and maintenance."
 },
 "korn-ferry": {
 "es": "Consultoría de recursos humanos y búsqueda de directivos.",
@@ -1837,6 +1901,18 @@
 "liberty-mutual": {
 "es": "Aseguradora con seguros de automóvil, hogar y empresas.",
 "en": "Insurer offering auto, home and business insurance."
+},
+"lighthouse": {
+"es": "Plataforma de datos de mercado y precios para hoteles y el sector turístico.",
+"en": "Market data and pricing platform for hotels and the travel industry."
+},
+"lightspeedhq": {
+"es": "Software de punto de venta y pagos para comercios y restaurantes.",
+"en": "Point-of-sale and payments software for retailers and restaurants."
+},
+"lilt-production": {
+"es": "Plataforma de traducción y localización de contenido con IA para empresas.",
+"en": "AI-based content translation and localization platform for enterprises."
 },
 "lime": {
 "es": "Servicio de alquiler de patinetes y bicicletas eléctricas compartidas.",
@@ -2049,6 +2125,10 @@
 "microsoft": {
 "es": "Software para usuarios y empresas (Windows, Office), nube Azure, dispositivos y videojuegos.",
 "en": "Software for consumers and businesses (Windows, Office), Azure cloud, devices and gaming."
+},
+"midas-1733310920": {
+"es": "Red de talleres de mantenimiento y reparación de vehículos en España.",
+"en": "Network of vehicle maintenance and repair workshops in Spain."
 },
 "midokura": {
 "es": "Software de redes virtuales y servidores para centros de datos y computación en la nube.",
@@ -2802,6 +2882,10 @@
 "es": "Aerolínea de bajo coste con vuelos dentro de Europa.",
 "en": "Low-cost airline operating flights across Europe."
 },
+"sacyr": {
+"es": "Grupo de concesiones, construcción de infraestructuras y proyectos de agua.",
+"en": "Group focused on infrastructure concessions, construction and water projects."
+},
 "safeguard-global": {
 "es": "Servicios de contratación, nóminas y cumplimiento laboral para equipos internacionales.",
 "en": "Hiring, payroll and employment compliance services for international teams."
@@ -3025,6 +3109,10 @@
 "sngular": {
 "es": "Consultora de desarrollo de software, datos y transformación digital.",
 "en": "Consultancy for software development, data and digital transformation."
+},
+"socotec": {
+"es": "Inspección, ensayos, certificación y consultoría para construcción, infraestructuras e industria.",
+"en": "Inspection, testing, certification and consulting for construction, infrastructure and industry."
 },
 "softtek": {
 "es": "Servicios de consultoría y desarrollo de software para empresas.",
@@ -3418,6 +3506,10 @@
 "es": "Grupo de viajes con paquetes vacacionales, hoteles, cruceros y aerolínea.",
 "en": "Travel group offering holiday packages, hotels, cruises and an airline."
 },
+"turnertownsend": {
+"es": "Consultora de gestión de proyectos y programas en inmobiliario, infraestructuras y energía.",
+"en": "Consultancy for project and programme management in real estate, infrastructure and energy."
+},
 "tuv-sud": {
 "es": "Servicios de ensayo, inspección y certificación de productos, procesos e instalaciones.",
 "en": "Testing, inspection and certification services for products, processes and facilities."
@@ -3441,6 +3533,10 @@
 "ubisoft": {
 "es": "Desarrollador y editor de videojuegos de acción y aventura.",
 "en": "Developer and publisher of action and adventure video games."
+},
+"uipath": {
+"es": "Plataforma de automatización de procesos y agentes de IA para empresas.",
+"en": "Platform for business process automation and AI agents."
 },
 "ultra-tendency": {
 "es": "Consultora de ingeniería de datos e inteligencia artificial.",
@@ -3570,6 +3666,10 @@
 "es": "Tienda en línea de impresión personalizada de tarjetas, folletos y regalos.",
 "en": "Online store for custom printing of business cards, flyers and gifts."
 },
+"vitvio": {
+"es": "Visión por computador 3D para digitalizar y automatizar quirófanos en tiempo real.",
+"en": "3D computer vision that digitizes and automates operating rooms in real time."
+},
 "vivid": {
 "es": "Cuentas de empresa con tarjetas, control de gastos e intereses.",
 "en": "Business accounts with cards, spending control and interest."
@@ -3577,6 +3677,10 @@
 "vml": {
 "es": "Agencia de marketing, publicidad y experiencia de marca.",
 "en": "Marketing, advertising and brand experience agency."
+},
+"vmlenterprisesolutions": {
+"es": "Unidad de WPP de consultoría, experiencia digital y tecnología para empresas.",
+"en": "WPP unit offering consulting, digital experience and technology for businesses."
 },
 "vmware": {
 "es": "Software de virtualización y nube para centros de datos.",
@@ -3637,6 +3741,10 @@
 "welocalize": {
 "es": "Servicios de traducción, localización y tecnología lingüística para empresas.",
 "en": "Translation, localisation and language technology services for companies."
+},
+"wetravel": {
+"es": "Software de reservas, pagos y gestión para organizadores de viajes de varios días.",
+"en": "Booking, payments and management software for multi-day trip organizers."
 },
 "wework": {
 "es": "Oficinas y espacios de trabajo flexibles por suscripción.",
