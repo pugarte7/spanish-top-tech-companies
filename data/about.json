@@ -1,5 +1,5 @@
 {
-"as_of": "2026-12-06",
+"as_of": "2026-12-08",
 "note": "What each company does, in one sentence, written by an outside agent from the company's own site and other public pages (instinct/about).",
 "companies": {
 "0x-labs": {
@@ -77,6 +77,10 @@
 "activision-blizzard": {
 "es": "Desarrollador y editor de videojuegos de acción y juegos en línea.",
 "en": "Developer and publisher of action and online video games."
+},
+"adaptavist": {
+"es": "Consultora tecnológica especializada en Atlassian, AWS y GitLab para empresas.",
+"en": "Technology consultancy specialising in Atlassian, AWS and GitLab for enterprises."
 },
 "adecco": {
 "es": "Empresa de trabajo temporal y selección de personal.",
@@ -290,9 +294,17 @@
 "es": "Ingeniería, diseño, ensayos y homologación para el sector del automóvil.",
 "en": "Engineering, design, testing and homologation services for the automotive sector."
 },
+"appodeal": {
+"es": "Plataforma de monetización y marketing de apps y juegos móviles para desarrolladores.",
+"en": "Monetization and marketing platform for mobile app and game developers."
+},
 "appsflyer": {
 "es": "Plataforma de medición de campañas y analítica de marketing para aplicaciones móviles.",
 "en": "Campaign measurement and marketing analytics platform for mobile apps."
+},
+"arcadis": {
+"es": "Consultora de diseño, ingeniería y gestión de proyectos de infraestructuras y medio ambiente.",
+"en": "Design, engineering and project management consultancy for infrastructure and the environment."
 },
 "arcelormittal": {
 "es": "Productor de acero para construcción, automoción y otras industrias.",
@@ -550,6 +562,10 @@
 "es": "Empresa tecnológica de soluciones de datos e inteligencia artificial.",
 "en": "Data and AI solutions technology company."
 },
+"boston-scientific": {
+"es": "Fabricante de productos y tecnología médica para hospitales y pacientes.",
+"en": "Maker of medical devices and technology for hospitals and patients."
+},
 "bp": {
 "es": "Compañía de energía con petróleo, gas, gasolineras y renovables.",
 "en": "Energy company with oil, gas, fuel stations and renewables."
@@ -678,6 +694,10 @@
 "es": "Imágenes de contenedores y paquetes de código abierto reforzados contra vulnerabilidades.",
 "en": "Hardened container images and open-source packages built to remove vulnerabilities."
 },
+"characterai": {
+"es": "Plataforma de chat con personajes de inteligencia artificial para entretenimiento.",
+"en": "Chat platform with AI characters for entertainment."
+},
 "charles-river-laboratories": {
 "es": "Servicios de investigación preclínica para el desarrollo de fármacos.",
 "en": "Preclinical research services for drug development."
@@ -709,6 +729,14 @@
 "chesscom": {
 "es": "Plataforma en línea para jugar al ajedrez, con partidas, lecciones y torneos.",
 "en": "Online platform for playing chess, with games, lessons and tournaments."
+},
+"choco": {
+"es": "Plataforma de IA para pedidos y ventas de distribuidores de alimentación y bebidas.",
+"en": "AI platform for orders and sales at food and beverage distributors."
+},
+"chs": {
+"es": "Cooperativa agrícola de agronomía, cereales, alimentación y energía.",
+"en": "Farmer-owned cooperative in agronomy, grains, foods and energy."
 },
 "chubb": {
 "es": "Aseguradora de seguros para particulares y empresas.",
@@ -906,6 +934,10 @@
 "es": "Laboratorio dental digital que fabrica prótesis y alineadores para clínicas.",
 "en": "Digital dental lab that makes prosthetics and aligners for clinics."
 },
+"danone": {
+"es": "Empresa de alimentación y bebidas: lácteos, productos vegetales, aguas y nutrición infantil.",
+"en": "Food and beverage company: dairy, plant-based products, waters and early life nutrition."
+},
 "dataart": {
 "es": "Empresa de ingeniería de software y consultoría tecnológica.",
 "en": "Software engineering and technology consulting company."
@@ -1010,6 +1042,10 @@
 "es": "Operador de telecomunicaciones con telefonía móvil, banda ancha y servicios digitales.",
 "en": "Telecommunications operator offering mobile, broadband and digital services."
 },
+"devart": {
+"es": "Software de gestión de bases de datos y herramientas para desarrolladores.",
+"en": "Database management software and developer tools."
+},
 "devexpress": {
 "es": "Componentes y herramientas de software para desarrolladores de aplicaciones.",
 "en": "Software components and tools for application developers."
@@ -1021,6 +1057,10 @@
 "devoteam": {
 "es": "Consultora de tecnología especializada en nube, datos y transformación digital.",
 "en": "Technology consultancy specialised in cloud, data and digital transformation."
+},
+"dhl": {
+"es": "Logística y envíos internacionales de paquetería, documentos y carga.",
+"en": "Logistics and international shipping of parcels, documents and freight."
 },
 "diebold-nixdorf": {
 "es": "Cajeros automáticos y terminales de punto de venta para bancos y comercios.",
@@ -1053,6 +1093,14 @@
 "docplanner": {
 "es": "Plataforma para reservar citas médicas en línea y software de gestión para clínicas.",
 "en": "Platform for booking medical appointments online, with management software for clinics."
+},
+"doit-international": {
+"es": "Plataforma de control de costes en la nube (FinOps) para empresas.",
+"en": "Cloud cost management (FinOps) platform for companies."
+},
+"dow": {
+"es": "Fabricante de materiales y soluciones de ciencia de materiales para la industria.",
+"en": "Materials science company making materials and solutions for industry."
 },
 "dow-jones": {
 "es": "Empresa de noticias y datos de negocios, con medios como The Wall Street Journal.",
@@ -1134,6 +1182,10 @@
 "es": "Agencia de viajes online para reservar vuelos, hoteles y paquetes, con suscripción de descuentos.",
 "en": "Online travel agency for booking flights, hotels and packages, with a discount subscription."
 },
+"edwards-lifesciences": {
+"es": "Tecnología médica de válvulas cardíacas y cuidados críticos para pacientes.",
+"en": "Medical technology for heart valves and critical care for patients."
+},
 "ef-education-first": {
 "es": "Cursos de idiomas, viajes educativos y programas de estudio en el extranjero.",
 "en": "Language courses, educational travel and study abroad programmes."
@@ -1173,6 +1225,10 @@
 "eneba": {
 "es": "Tienda online de videojuegos, tarjetas regalo y recargas.",
 "en": "Online store for video games, gift cards and top-ups."
+},
+"enterprise": {
+"es": "Alquiler de coches y soluciones de movilidad para particulares y empresas.",
+"en": "Car rental and mobility solutions for individuals and businesses."
 },
 "entrust": {
 "es": "Seguridad digital con identidad, certificados y emisión de tarjetas.",
@@ -1221,6 +1277,10 @@
 "eurofins": {
 "es": "Laboratorios de análisis y ensayos bioanalíticos para varias industrias.",
 "en": "Laboratory testing and bioanalytical services for several industries."
+},
+"euronet-worldwide": {
+"es": "Infraestructura de pagos, cajeros y transferencias internacionales de dinero.",
+"en": "Payments infrastructure, ATMs and cross-border money transfers."
 },
 "europcar": {
 "es": "Alquiler de coches y furgonetas para particulares y empresas.",
@@ -1290,6 +1350,10 @@
 "es": "Software de prevención del fraude y delitos financieros para bancos y comercios.",
 "en": "Fraud and financial crime prevention software for banks and merchants."
 },
+"ferrero": {
+"es": "Grupo de dulces, chocolates y snacks envasados de consumo.",
+"en": "Group making packaged sweets, chocolates and snacks for consumers."
+},
 "fever": {
 "es": "Plataforma para descubrir y reservar entradas de eventos y planes de ocio en la ciudad.",
 "en": "Platform to discover and book tickets for events and leisure activities in your city."
@@ -1313,6 +1377,10 @@
 "finn": {
 "es": "Servicio de suscripción de coches con cuota mensual todo incluido.",
 "en": "Car subscription service with an all-inclusive monthly fee."
+},
+"flipdish": {
+"es": "Plataforma de TPV y pedidos online con IA para restaurantes.",
+"en": "Restaurant POS and online ordering platform with AI."
 },
 "flipp": {
 "es": "Aplicación que reúne los folletos y ofertas semanales de supermercados y tiendas cercanas.",
@@ -1366,6 +1434,10 @@
 "es": "Plataforma de cocina conectada para fabricantes de electrodomésticos.",
 "en": "Connected cooking platform for appliance makers."
 },
+"fresenius-medical-care": {
+"es": "Productos y servicios de diálisis para personas con enfermedad renal crónica.",
+"en": "Dialysis products and services for people with chronic kidney disease."
+},
 "frog": {
 "es": "Agencia de diseño de productos y servicios digitales.",
 "en": "Design agency for digital products and services."
@@ -1377,6 +1449,10 @@
 "fujitsu": {
 "es": "Servicios informáticos, consultoría y equipos tecnológicos para empresas y administraciones.",
 "en": "IT services, consulting and technology products for businesses and public bodies."
+},
+"fundraise-up": {
+"es": "Plataforma de recaudación de donaciones online con IA para organizaciones sin ánimo de lucro.",
+"en": "Online donation and fundraising platform with AI for nonprofits."
 },
 "fxstreet": {
 "es": "Medio de información y análisis sobre divisas y mercados financieros.",
@@ -1402,6 +1478,10 @@
 "es": "Equipos y servicios de generación de energía, redes eléctricas y energía eólica.",
 "en": "Power generation equipment and services, electrical grids and wind energy."
 },
+"general-dynamics": {
+"es": "Grupo de defensa y aeroespacial: aviones ejecutivos, vehículos de combate, buques y tecnología.",
+"en": "Defense and aerospace group: business jets, combat vehicles, ships and technology."
+},
 "generali-group": {
 "es": "Aseguradora y gestora de activos con seguros de vida y daños.",
 "en": "Insurer and asset manager with life and property insurance."
@@ -1413,6 +1493,10 @@
 "genesys": {
 "es": "Software en la nube de centros de contacto y experiencia del cliente.",
 "en": "Cloud contact centre and customer experience software."
+},
+"getir": {
+"es": "Reparto de supermercado y productos de consumo a domicilio en minutos.",
+"en": "Grocery and consumer goods delivery to your door within minutes."
 },
 "gft-group": {
 "es": "Servicios de desarrollo de software y transformación digital para bancos y aseguradoras.",
@@ -1510,6 +1594,14 @@
 "es": "Herramientas de infraestructura como código como Terraform y Vault.",
 "en": "Infrastructure as code tools such as Terraform and Vault."
 },
+"havas": {
+"es": "Agencia creativa de publicidad y comunicación de marca.",
+"en": "Creative advertising and brand communications agency."
+},
+"havas-media-group": {
+"es": "Agencia de medios y compra publicitaria para marcas.",
+"en": "Media agency for advertising planning and buying for brands."
+},
 "hcl-global-systems": {
 "es": "Empresa de consultoría tecnológica y ampliación de equipos de IT.",
 "en": "IT consulting and staff augmentation company."
@@ -1517,6 +1609,10 @@
 "hcl-technologies": {
 "es": "Servicios informáticos, ingeniería y externalización tecnológica para empresas.",
 "en": "IT services, engineering and technology outsourcing for companies."
+},
+"heineken": {
+"es": "Cervecera internacional con marcas de cerveza y otras bebidas.",
+"en": "International brewer with beer and other drink brands."
 },
 "help-scout": {
 "es": "Software de atención al cliente con buzón compartido y centro de ayuda.",
@@ -1718,6 +1814,10 @@
 "es": "Consultora de servicios tecnológicos y desarrollo de software para empresas.",
 "en": "Technology services consultancy and software development for businesses."
 },
+"jabra-hearing": {
+"es": "Venta de audífonos y servicios de audiología para personas con pérdida auditiva.",
+"en": "Hearing aids and audiology services for people with hearing loss."
+},
 "jacobsdouweegberts": {
 "es": "Empresa de café y té con marcas para consumo en hogares y hostelería.",
 "en": "Coffee and tea company with brands for household and out-of-home consumption."
@@ -1774,6 +1874,10 @@
 "es": "Equipos y software de redes para operadores y centros de datos.",
 "en": "Networking equipment and software for carriers and data centres."
 },
+"just-eat": {
+"es": "Plataforma de pedidos de comida y compra a restaurantes y tiendas con reparto.",
+"en": "Online platform to order food and groceries from local restaurants and stores."
+},
 "kantar": {
 "es": "Investigación de mercado, datos de consumo y consultoría de marca.",
 "en": "Market research, consumer data and brand consulting."
@@ -1781,6 +1885,18 @@
 "kantox": {
 "es": "Software de gestión de divisas y cobertura del riesgo de cambio para empresas.",
 "en": "Currency management software that helps companies hedge foreign exchange risk."
+},
+"kaspersky": {
+"es": "Software de ciberseguridad para particulares y empresas.",
+"en": "Cybersecurity software for consumers and businesses."
+},
+"keyloop": {
+"es": "Software de gestión para concesionarios y fabricantes del sector del automóvil.",
+"en": "Retail management software for car dealers and automotive manufacturers."
+},
+"keyrus": {
+"es": "Consultora de datos, analítica e IA para organizaciones.",
+"en": "Data, analytics and AI consultancy for organizations."
 },
 "keysight": {
 "es": "Equipos y software de medición y pruebas electrónicas y de comunicaciones.",
@@ -1834,6 +1950,10 @@
 "es": "Fabricante de tableros de madera.",
 "en": "Manufacturer of wood-based panels."
 },
+"kudelski-group": {
+"es": "Grupo de seguridad digital: protección de contenidos, ciberseguridad e IoT.",
+"en": "Digital security group: content protection, cybersecurity and IoT."
+},
 "kyndryl": {
 "es": "Servicios de infraestructura informática, nube y sistemas para grandes empresas.",
 "en": "IT infrastructure, cloud and systems services for large enterprises."
@@ -1886,6 +2006,10 @@
 "es": "Empresa de préstamos al consumo con crédito personal y financiación de compras.",
 "en": "Consumer lender offering personal loans and purchase financing."
 },
+"levels-health": {
+"es": "App de monitorización de glucosa para entender cómo la comida afecta a la salud.",
+"en": "Glucose monitoring app to see how food affects your health."
+},
 "lexroom": {
 "es": "IA jurídica para abogados: búsqueda de fuentes, redacción y revisión de documentos legales.",
 "en": "Legal AI for lawyers: source search, drafting and review of legal documents."
@@ -1917,6 +2041,10 @@
 "lime": {
 "es": "Servicio de alquiler de patinetes y bicicletas eléctricas compartidas.",
 "en": "Shared electric scooter and bike rental service."
+},
+"linde": {
+"es": "Producción y suministro de gases industriales y medicinales e ingeniería de plantas.",
+"en": "Producer of industrial and medical gases, plus process engineering."
 },
 "linear": {
 "es": "Herramienta de gestión de proyectos e incidencias para equipos de producto y desarrollo.",
@@ -1977,6 +2105,10 @@
 "luxoft": {
 "es": "Servicios de ingeniería de software y consultoría tecnológica para empresas.",
 "en": "Software engineering and technology consulting services for companies."
+},
+"lvmh": {
+"es": "Grupo de artículos de lujo con marcas de moda, vinos, perfumes, joyería y distribución.",
+"en": "Luxury goods group with fashion, wine, perfume, jewelry and retail brands."
 },
 "maersk": {
 "es": "Transporte marítimo de mercancías y servicios de logística.",
@@ -2194,9 +2326,21 @@
 "es": "Calificaciones crediticias, datos y análisis de riesgo financiero.",
 "en": "Credit ratings, data and financial risk analytics."
 },
+"moonactive": {
+"es": "Desarrollo de videojuegos móviles gratuitos para millones de jugadores.",
+"en": "Developer of mobile games enjoyed by millions of players."
+},
 "moonpay": {
 "es": "Plataforma para comprar, vender y pagar con criptomonedas con tarjeta y transferencia.",
 "en": "Platform for buying, selling and paying with cryptocurrencies by card and bank transfer."
+},
+"morningstar": {
+"es": "Datos, análisis independiente y herramientas de inversión para inversores.",
+"en": "Data, independent research and investment tools for investors."
+},
+"moss": {
+"es": "Plataforma de tarjetas, facturas y gastos de empresa con contabilidad automatizada.",
+"en": "Platform for company cards, invoices and expenses with automated accounting."
 },
 "mountfitchetgroup": {
 "es": "Grupo de servicios de aviación, viajes y logística.",
@@ -2233,6 +2377,10 @@
 "mytheresa": {
 "es": "Tienda en línea de moda de lujo para mujer, hombre y niños.",
 "en": "Online luxury fashion store for women, men and children."
+},
+"n-ix": {
+"es": "Empresa de desarrollo de software y consultoría tecnológica para grandes empresas.",
+"en": "Software engineering and tech consulting company for enterprises."
 },
 "n1": {
 "es": "Blockchain de capa 1 para trading global, empezando por futuros perpetuos.",
@@ -2330,9 +2478,17 @@
 "es": "Plataforma de marketing y publicidad digital para empresas.",
 "en": "Digital marketing and advertising platform for businesses."
 },
+"nfq": {
+"es": "Consultora tecnológica que diseña y desarrolla software para empresas.",
+"en": "Technology consultancy that designs and builds software for businesses."
+},
 "nielseniq": {
 "es": "Datos y analítica de consumo y ventas minoristas para marcas y comercios.",
 "en": "Consumer and retail sales data and analytics for brands and retailers."
+},
+"nivoda": {
+"es": "Mercado online mayorista de diamantes para joyeros.",
+"en": "Online wholesale diamond marketplace for jewelers."
 },
 "nokia": {
 "es": "Equipos y software de redes de telecomunicaciones para operadores.",
@@ -2341,6 +2497,10 @@
 "nord-security": {
 "es": "Productos de ciberseguridad y privacidad digital para particulares y empresas.",
 "en": "Digital security and privacy products for individuals and businesses."
+},
+"nova": {
+"es": "Herramienta para crear anuncios en vídeo y display a partir de contenido social.",
+"en": "Tool that turns social content into video and display ads."
 },
 "novartis": {
 "es": "Compañía farmacéutica que desarrolla y fabrica medicamentos.",
@@ -2413,6 +2573,10 @@
 "oliver-wyman": {
 "es": "Consultora de estrategia y gestión especializada en servicios financieros.",
 "en": "Management and strategy consultancy with a focus on financial services."
+},
+"olx-autos": {
+"es": "Plataforma de compraventa de coches de segunda mano con inspección.",
+"en": "Platform for buying and selling used cars, with inspection."
 },
 "omnicom-group": {
 "es": "Grupo de publicidad, marketing y comunicación.",
@@ -2522,6 +2686,10 @@
 "es": "Software de nóminas y gestión de recursos humanos para pymes.",
 "en": "Payroll and HR management software for small and mid-sized companies."
 },
+"payoneer": {
+"es": "Plataforma de pagos internacionales, tarjetas y financiación para empresas.",
+"en": "Cross-border payments, cards and working capital platform for businesses."
+},
 "paypal": {
 "es": "Servicio de pagos en línea y transferencias entre particulares y comercios.",
 "en": "Online payment and money transfer service for individuals and merchants."
@@ -2558,6 +2726,10 @@
 "es": "Compañía farmacéutica que desarrolla medicamentos y vacunas.",
 "en": "Pharmaceutical company that develops medicines and vaccines."
 },
+"philip-morris-international": {
+"es": "Fabricante de tabaco y productos sin humo como alternativa al cigarrillo.",
+"en": "Tobacco maker developing smoke-free products as an alternative to cigarettes."
+},
 "philips": {
 "es": "Tecnología sanitaria y productos de cuidado personal y salud.",
 "en": "Health technology and personal care and health products."
@@ -2565,6 +2737,10 @@
 "picsart": {
 "es": "Aplicación de edición de fotos y vídeo con herramientas creativas y de inteligencia artificial.",
 "en": "Photo and video editing app with creative and artificial intelligence tools."
+},
+"pitch": {
+"es": "Software de presentaciones colaborativo con IA para equipos.",
+"en": "Collaborative presentation software with AI for teams."
 },
 "pitchblackcreative": {
 "es": "Grupo de estudios de efectos visuales y producción digital para cine y televisión.",
@@ -2585,6 +2761,10 @@
 "plata": {
 "es": "Banco digital con tarjeta de crédito y servicios financieros desde el móvil.",
 "en": "Digital bank offering a credit card and financial services from a phone."
+},
+"platformsh": {
+"es": "Plataforma en la nube para desplegar y operar aplicaciones de software.",
+"en": "Cloud platform for deploying and running software applications."
 },
 "playlab": {
 "es": "Plataforma para que educadores creen, compartan y evalúen aplicaciones de IA para el aula.",
@@ -2674,6 +2854,10 @@
 "es": "Software de decisiones de riesgo y crédito para entidades financieras.",
 "en": "Credit and risk decisioning software for financial institutions."
 },
+"proxify": {
+"es": "Plataforma de contratación de desarrolladores y perfiles tecnológicos remotos para empresas.",
+"en": "Platform for companies to hire remote developers and other tech talent."
+},
 "publicis-groupe": {
 "es": "Grupo de publicidad, marketing, comunicación y consultoría digital.",
 "en": "Advertising, marketing, communications and digital consulting group."
@@ -2697,6 +2881,10 @@
 "qdrant": {
 "es": "Base de datos vectorial de código abierto para búsqueda semántica e inteligencia artificial.",
 "en": "Open source vector database for semantic search and artificial intelligence."
+},
+"qiagen": {
+"es": "Soluciones de preparación de muestras y diagnóstico molecular para laboratorios, farmacéuticas y clínicas.",
+"en": "Sample preparation and molecular diagnostics solutions for labs, pharma and clinics."
 },
 "qima": {
 "es": "Servicios de ensayo, inspección y certificación de productos para empresas.",
@@ -2850,6 +3038,10 @@
 "es": "Servicios de ingeniería de software con inteligencia artificial para empresas.",
 "en": "AI-enabled software engineering services for enterprises."
 },
+"roland-berger": {
+"es": "Consultora de gestión y estrategia para empresas e instituciones.",
+"en": "Management and strategy consultancy for companies and institutions."
+},
 "roompricegenie": {
 "es": "Software que automatiza la fijación de precios de habitaciones para hoteles y alojamientos.",
 "en": "Software that automates room pricing for hotels and accommodation."
@@ -2906,6 +3098,10 @@
 "es": "Software de gestión de identidades y control de accesos para empresas.",
 "en": "Identity management and access control software for enterprises."
 },
+"saint-gobain": {
+"es": "Grupo industrial de materiales y soluciones para la construcción.",
+"en": "Industrial group making materials and solutions for construction."
+},
 "salesforce": {
 "es": "Software de gestión de relaciones con clientes en la nube, con ventas, marketing y atención.",
 "en": "Cloud customer relationship management software for sales, marketing and service."
@@ -2949,6 +3145,10 @@
 "scalian": {
 "es": "Consultora de ingeniería, tecnología y transformación digital para la industria.",
 "en": "Engineering, technology and digital transformation consultancy for industry."
+},
+"scandit": {
+"es": "Software de captura de datos con cámara para escanear códigos de barras, etiquetas y documentos de identidad.",
+"en": "Camera-based data capture software to scan barcodes, labels and ID documents."
 },
 "scharlabsl": {
 "es": "Fabricación y distribución de productos químicos y material para laboratorios.",
@@ -2997,6 +3197,10 @@
 "seatgeek": {
 "es": "Plataforma de compra y reventa de entradas para eventos y espectáculos.",
 "en": "Platform for buying and reselling tickets to events and shows."
+},
+"securitas": {
+"es": "Servicios de seguridad privada y soluciones de seguridad conectada para empresas.",
+"en": "Security guarding services and connected security solutions for businesses."
 },
 "seeq": {
 "es": "Software de analítica e IA industrial para los datos de procesos de las plantas.",
@@ -3090,6 +3294,10 @@
 "es": "Plataforma de gestión de contenidos y experiencia digital para sitios web empresariales.",
 "en": "Content management and digital experience platform for enterprise websites."
 },
+"six": {
+"es": "Infraestructura, datos y servicios para el sector financiero, como bolsa, pagos e información de mercado.",
+"en": "Infrastructure, data and services for the financial sector, such as exchange, payments and market data."
+},
 "sixt": {
 "es": "Servicios de movilidad con flota propia y aplicación móvil.",
 "en": "Mobility services with its own fleet and a mobile app."
@@ -3097,6 +3305,10 @@
 "skyscanner": {
 "es": "Buscador y comparador de vuelos, hoteles y alquiler de coches.",
 "en": "Search engine and price comparison site for flights, hotels and car rental."
+},
+"skyspecs": {
+"es": "Plataforma de software para gestionar inspecciones y activos de energía renovable, como eólica y solar.",
+"en": "Software platform to manage inspections and assets in renewable energy, such as wind and solar."
 },
 "smallpdf": {
 "es": "Herramientas en línea para editar, convertir y firmar documentos PDF.",
@@ -3114,9 +3326,17 @@
 "es": "Inspección, ensayos, certificación y consultoría para construcción, infraestructuras e industria.",
 "en": "Inspection, testing, certification and consulting for construction, infrastructure and industry."
 },
+"softserve": {
+"es": "Consultora de desarrollo de software y servicios digitales, con foco en IA, datos y nube.",
+"en": "Software development and digital services company, focused on AI, data and cloud."
+},
 "softtek": {
 "es": "Servicios de consultoría y desarrollo de software para empresas.",
 "en": "Consulting and software development services for companies."
+},
+"solace": {
+"es": "Plataforma de datos en tiempo real y mensajería de eventos para conectar aplicaciones y agentes de IA.",
+"en": "Real-time data and event messaging platform to connect applications and AI agents."
 },
 "solera": {
 "es": "Software y datos para seguros del automóvil, reparación de vehículos y gestión de flotas.",
@@ -3286,6 +3506,10 @@
 "es": "Aplicación para preparar y presentar la declaración de la renta desde el móvil.",
 "en": "App for preparing and filing personal income tax returns from a phone."
 },
+"td-synnex": {
+"es": "Distribuidor mayorista de tecnología y servicios para el sector informático.",
+"en": "IT distributor providing technology products and services to the IT industry."
+},
 "tdk": {
 "es": "Fabricante de componentes electrónicos, sensores y baterías.",
 "en": "Maker of electronic components, sensors and batteries."
@@ -3374,6 +3598,10 @@
 "es": "Plataformas en línea de planificación de bodas, registros de regalos y servicios para novios.",
 "en": "Online platforms for wedding planning, gift registries and services for couples."
 },
+"the-mosaic-company": {
+"es": "Productora de fertilizantes de potasa y fosfato para la agricultura.",
+"en": "Producer of potash and phosphate fertilizers for agriculture."
+},
 "the-trade-desk": {
 "es": "Plataforma de publicidad digital que permite a los anunciantes comprar espacios en línea.",
 "en": "Digital advertising platform that lets advertisers buy ad space online."
@@ -3398,6 +3626,10 @@
 "es": "Software para mapear y mejorar la experiencia del cliente en equipos de producto.",
 "en": "Software for mapping and improving the customer journey in product teams."
 },
+"thomson-reuters": {
+"es": "Información y software para profesionales del derecho, la fiscalidad, la contabilidad y las noticias.",
+"en": "Information and software for legal, tax and accounting professionals, plus news."
+},
 "thoughtworks": {
 "es": "Consultora tecnológica de desarrollo de software, datos, IA y transformación digital.",
 "en": "Technology consultancy for software development, data, AI and digital transformation."
@@ -3409,6 +3641,10 @@
 "timescale": {
 "es": "Base de datos de series temporales basada en PostgreSQL para analítica.",
 "en": "Time-series database built on PostgreSQL for analytics."
+},
+"tinder": {
+"es": "Aplicación de citas para conocer gente nueva mediante perfiles y deslizamiento.",
+"en": "Dating app for meeting new people through profiles and swiping."
 },
 "tmc": {
 "es": "Servicios de informes de radiología subespecializada y teleradiología.",
@@ -3441,6 +3677,10 @@
 "toyota-usa": {
 "es": "Venta y servicios de automóviles y vehículos Toyota en Estados Unidos.",
 "en": "Sales and services for Toyota cars and vehicles in the United States."
+},
+"tp-link-systems": {
+"es": "Equipos de red y hogar conectado: routers Wi-Fi, mallas, cámaras y cerraduras inteligentes.",
+"en": "Networking and smart home devices: Wi-Fi routers, mesh systems, cameras and smart locks."
 },
 "tracasa-instrumental": {
 "es": "Empresa pública de tecnología geoespacial, SIG e inteligencia artificial para gestión del territorio.",
@@ -3493,6 +3733,10 @@
 "tripadvisor": {
 "es": "Plataforma de opiniones y reservas de hoteles, actividades y restaurantes.",
 "en": "Platform of reviews and bookings for hotels, attractions and restaurants."
+},
+"tripleten": {
+"es": "Escuela online de programas de formación para pasar a puestos de tecnología e IA.",
+"en": "Online school with training programs to move into tech and AI roles."
 },
 "trm-labs": {
 "es": "Inteligencia de blockchain e IA para investigar delitos financieros con criptomonedas.",
@@ -3794,6 +4038,10 @@
 "es": "Servicios de pago, terminales y procesamiento de transacciones para comercios y bancos.",
 "en": "Payment services, terminals and transaction processing for merchants and banks."
 },
+"wpp": {
+"es": "Grupo de marketing, publicidad y comunicación que presta servicios a grandes marcas.",
+"en": "Marketing, advertising and communications group serving large brands."
+},
 "wsp": {
 "es": "Consultora de ingeniería, diseño y gestión de proyectos para infraestructuras y edificios.",
 "en": "Engineering, design and project management consultancy for infrastructure and buildings."
@@ -3842,6 +4090,10 @@
 "es": "Buscador y servicios de internet con mapas, correo, taxi y comercio electrónico.",
 "en": "Search engine and internet services including maps, email, ride hailing and e-commerce."
 },
+"yanolja": {
+"es": "Plataforma tecnológica de viajes y ocio, con soluciones de datos para el sector viajes.",
+"en": "Travel and leisure technology platform, with data solutions for the travel sector."
+},
 "yougov": {
 "es": "Empresa de encuestas, análisis de opinión y datos de mercado.",
 "en": "Survey, opinion research and market data company."
@@ -3857,6 +4109,10 @@
 "zefi-ai": {
 "es": "Plataforma que estructura las señales y comentarios de clientes para equipos y agentes de IA.",
 "en": "Platform that structures customer signals and feedback for teams and AI agents."
+},
+"zeiss-group": {
+"es": "Grupo de óptica: tecnología médica, semiconductores, óptica oftálmica y calidad industrial.",
+"en": "Optics group: medical technology, semiconductor equipment, eyewear lenses and industrial quality."
 },
 "zendesk": {
 "es": "Software de atención al cliente con tickets, chat y centro de ayuda.",
@@ -3881,15 +4137,21 @@
 "zurich-insurance": {
 "es": "Aseguradora con seguros de vida, daños y para empresas.",
 "en": "Insurer offering life, property and corporate insurance."
+},
+"zyte": {
+"es": "Servicios y API de extracción de datos web, con entrega de datos gestionada.",
+"en": "Web scraping API and managed web data collection services."
 }
 },
 "none": {
+"bbk-electronics": "2026-12-08",
 "hopin": "2026-11-23",
 "innocv-solutions": "2026-11-23",
 "lifebit": "2026-11-24",
 "mastercard-data-and-services": "2026-12-02",
 "mattelinc": "2026-11-24",
 "mclaren-group": "2026-12-02",
+"mitsubishi": "2026-12-08",
 "olx-group": "2026-11-23",
 "originhq": "2026-11-24",
 "prima": "2026-11-23",
