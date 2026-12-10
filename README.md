@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://spanishtoptechcompanies.com/es/">spanishtoptechcompanies.com</a> · <b>🇪🇸</b> / <a href="./README.en.md">🇬🇧</a></p>
 
-<p align="center"><a href="https://github.com/pugarte7/spanish-top-tech-companies/stargazers"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/pugarte7/spanish-top-tech-companies?style=flat&logo=github&label=stars&color=0000f2"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml/badge.svg?branch=main"></a> <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="Último cambio" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&color=0000f2"></a></p>
+<p align="center"><a href="https://github.com/pugarte7/spanish-top-tech-companies/stargazers"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/pugarte7/spanish-top-tech-companies?style=flat&logo=github&label=stars&color=0000f2"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml/badge.svg?branch=main"></a> <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="Último cambio" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&color=0000f2"></a> <a href="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies"><img alt="Nota del servidor MCP en Glama" src="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies/badges/score.svg"></a></p>
 
 <h3 align="center">⭐ ¿Te sirve? Dale una estrella: botón <b>Star</b>, arriba a la derecha de esta página</h3>
 
@@ -38,7 +38,7 @@ Para que aplique bien, dale una vez tu CV, dónde y cómo quieres trabajar, el s
 
 > Aplica a las ofertas en remoto que pueda hacer desde España y que paguen 60.000 € o más.
 
-<img alt="Más de 400 portales y más de 1.000 ofertas al día llegan a find_jobs; con tu CV, find_jobs encuentra ofertas con el sueldo de la empresa, job_questions lee el formulario, el agente escribe la carta y las respuestas y, si das el sí, la envía con su navegador y lo anota con report_application" src="docs/img/apply-flow.es.svg" width="100%">
+<img alt="Más de 800 portales y más de 1.000 ofertas al día llegan a find_jobs; con tu CV, find_jobs encuentra ofertas con el sueldo de la empresa, job_questions lee el formulario, el agente escribe la carta y las respuestas y, si das el sí, la envía con su navegador y lo anota con report_application" src="docs/img/apply-flow.es.svg" width="100%">
 
 ## Preguntas frecuentes
 
@@ -57,7 +57,7 @@ Para todos los que las empresas tienen abiertos: ingeniería, datos, producto, d
 <details>
 <summary>¿De dónde salen las ofertas?</summary>
 
-De los portales de empleo de las propias empresas, más de 400, leídos cada día: puestos en España o en remoto abiertos a España o Europa. Las que ya has visto o a las que ya has aplicado no vuelven a salir.
+De los portales de empleo de las propias empresas, más de 800, leídos cada día: puestos en España o en remoto abiertos a España o Europa. Las que ya has visto o a las que ya has aplicado no vuelven a salir.
 </details>
 
 <details>

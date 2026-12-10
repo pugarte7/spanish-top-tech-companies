@@ -6,7 +6,7 @@
 
 <p align="center"><a href="https://spanishtoptechcompanies.com/en/">spanishtoptechcompanies.com</a> · <a href="./README.md">🇪🇸</a> / <b>🇬🇧</b></p>
 
-<p align="center"><a href="https://github.com/pugarte7/spanish-top-tech-companies/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/pugarte7/spanish-top-tech-companies?style=flat&logo=github&label=stars&color=0000f2"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml/badge.svg?branch=main"></a> <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&color=0000f2"></a></p>
+<p align="center"><a href="https://github.com/pugarte7/spanish-top-tech-companies/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/pugarte7/spanish-top-tech-companies?style=flat&logo=github&label=stars&color=0000f2"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml/badge.svg?branch=main"></a> <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&color=0000f2"></a> <a href="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies"><img alt="MCP server score on Glama" src="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies/badges/score.svg"></a></p>
 
 <h3 align="center">⭐ Useful to you? Give it a star: the <b>Star</b> button, top right of this page</h3>
 
@@ -38,7 +38,7 @@ For it to apply well, give it once your CV, where and how you want to work, the 
 
 > Apply to the remote openings I can do from Spain that pay 60,000 € or more.
 
-<img alt="More than 400 job boards and more than 1,000 postings a day feed find_jobs; with your CV, find_jobs finds postings with the company's salary, job_questions reads the form, the agent writes the cover letter and the answers and, if you say yes, sends it with its own browser and records it with report_application" src="docs/img/apply-flow.en.svg" width="100%">
+<img alt="More than 800 job boards and more than 1,000 postings a day feed find_jobs; with your CV, find_jobs finds postings with the company's salary, job_questions reads the form, the agent writes the cover letter and the answers and, if you say yes, sends it with its own browser and records it with report_application" src="docs/img/apply-flow.en.svg" width="100%">
 
 ## Questions
 
@@ -57,7 +57,7 @@ Every role the companies have open: engineering, data, product, design, sales, m
 <details>
 <summary>Where do the postings come from?</summary>
 
-From the companies' own job boards, more than 400, read every day: roles in Spain or remote ones open to Spain or Europe. Those you have already seen or applied to do not come back.
+From the companies' own job boards, more than 800, read every day: roles in Spain or remote ones open to Spain or Europe. Those you have already seen or applied to do not come back.
 </details>
 
 <details>

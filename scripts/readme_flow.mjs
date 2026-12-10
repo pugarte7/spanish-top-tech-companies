@@ -16,7 +16,7 @@ const FONT = readFileSync(fontFile).toString("base64");
 
 const TEXT = {
   es: {
-    b0: ["Más de 400 portales", "1.000+ ofertas al día"],
+    b0: ["Más de 800 portales", "1.000+ ofertas al día"],
     b1: ["Tu CV y", "lo que buscas"],
     b2: ["find_jobs", "ofertas con el", "sueldo de la empresa"],
     b3: ["job_questions", "el formulario", "de la oferta"],
@@ -27,7 +27,7 @@ const TEXT = {
     yes: "sí", no: "no", next: ["pasa a la", "siguiente oferta"],
   },
   en: {
-    b0: ["400+ job boards", "1,000+ postings a day"],
+    b0: ["800+ job boards", "1,000+ postings a day"],
     b1: ["Your CV and", "what you want"],
     b2: ["find_jobs", "postings with the", "company's salary"],
     b3: ["job_questions", "the posting's", "application form"],
