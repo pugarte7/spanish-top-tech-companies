@@ -177,8 +177,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   `$mcp_tool_call` without `internal` ones, about a minute late, so there is
   no counter of our own to run. It needs `POSTHOG_PERSONAL_API_KEY` on the
   deployment; without it the page leaves the figure out.
-- The tab icon and the link previews are drawn by `tests/site/og-image.mjs`
-  (`npm run og`); run it after a change to the headline or the mascot.
+- The tab icon, the link previews and the card of Hermes' catalog
+  (`hermes-plugin/assets/catalog-card.png`) are drawn by
+  `tests/site/og-image.mjs` (`npm run og`); run it after a change to the
+  headline or the mascot.
 - `api/mcp.js` is the only MCP implementation. `server.json`'s version must
   equal `SERVER.version` there.
 
@@ -194,7 +196,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   each run prints with `scripts/run_summary.py`. Counts only, since the run's
   page is public; the refresh adds none.
 - `listings.yml` keeps outside copies in step: a change under
-  `hermes-plugin/` needs a version bump in `hermes-plugin/plugin.json`; a new
+  `hermes-plugin/` needs a version bump in `hermes-plugin/plugin.json`; the
+  words of Hermes' catalog entry (title, category, description) are
+  `scripts/hermes_entry.yaml`, changed there when a tool is added or dropped,
+  with the words people search in the description's first 280 characters; a new
   `version:` in `skills/tech-pay-spain/SKILL.md` is published to ClawHub;
   `server.json` goes to the MCP Registry through `registry.yml`. A new place
   that keeps a copy gets a job there.
