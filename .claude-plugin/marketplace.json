@@ -1,0 +1,14 @@
+{
+  "name": "spanish-top-tech-companies",
+  "owner": {
+    "name": "pugarte7"
+  },
+  "description": "Tech jobs and salaries in Spain for your agent.",
+  "plugins": [
+    {
+      "name": "spanish-top-tech-companies",
+      "source": "./hermes-plugin",
+      "description": "Find tech jobs in Spain or remote and have your agent apply for you, with your yes: thousands of openings from company job boards, each with the salary that company pays the role, and forms filled in from your CV. Free, no API key."
+    }
+  ]
+}

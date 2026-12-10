@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tech-pay-spain": {
+      "type": "http",
+      "url": "https://spanishtoptechcompanies.com/mcp"
+    }
+  }
+}
