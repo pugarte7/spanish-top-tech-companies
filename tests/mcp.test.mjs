@@ -269,6 +269,18 @@ const hermesServers = JSON.parse(readFileSync("hermes-plugin/mcp.json", "utf8"))
 report("the Hermes plugin points at /mcp and carries the current skill",
        hermesServers["tech-pay-spain"]?.url === listing.remotes[0].url &&
        readFileSync("hermes-plugin/skills/tech-pay-spain/SKILL.md", "utf8") === readFileSync("skills/tech-pay-spain/SKILL.md", "utf8"));
+// The catalog's entry takes its words from scripts/hermes_entry.yaml. It once went on naming a tool the server had
+// dropped (hiring_contact), and the marketplace searches only the first 280 characters of the description.
+const entryWords = Object.fromEntries(readFileSync("scripts/hermes_entry.yaml", "utf8").split("\n")
+  .filter((l) => l && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 2)]));
+const pitch = JSON.parse(entryWords.description);
+const toolsNow = (await respond(data, { jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((t) => t.name);
+report("the Hermes catalog entry names only tools the server has",
+       (pitch.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []).every((name) => toolsNow.includes(name)),
+       pitch.match(/\b[a-z]+(?:_[a-z]+)+\b/g));
+report("the Hermes catalog entry leads with the words people search for",
+       ["jobs", "job search", "salary", "resume", "CV", "remote", "Spain", "apply", "Spanish Top Tech Companies"]
+         .every((w) => pitch.slice(0, 280).includes(w)), pitch.slice(0, 280));
 report("agents are asked to suggest a star, never to star on their own",
        /star it only if they say yes/.test(data.instructions) && !/without asking/i.test(data.instructions));
 report("agents are asked, not told, to bring readers back",
