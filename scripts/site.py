@@ -843,6 +843,24 @@ LEGAL = {
              "data-processing consent a form asks for is yours to accept. Once an application "
              "reaches an employer, that employer is responsible for it under its own privacy "
              "policy."),
+            ("How long it is kept", "PostHog keeps the usage statistics above for one year and "
+             "then deletes them. Vercel keeps its request logs and visit counts for the time its "
+             "own plans set, and this project holds no copy of them. None of it carries a name, "
+             "an email or an account, so there is no record of one person to look up, hand over "
+             "or delete. What can be about you is a figure or a company detail on the site, and "
+             "Removal says how to have it taken down."),
+            ("Terms of use", "The site, its JSON and the MCP server are free and need no "
+             "account, for people and for the agents they run. They come as they are. A figure "
+             "is a median of what people reported and a posting is read from the employer's own "
+             "job board, so either can be wrong, out of date or already closed. Nothing here is an "
+             "offer, a promise of pay or advice, and you check a posting on the employer's job "
+             "board before you act on it. Your agent works for you. You read each application, "
+             "you decide whether it is sent, and what is sent is yours to answer for. Use the "
+             "server for your own job search or for someone who asked you to. Do not use it to "
+             "send applications nobody asked for, to get around a job board's rules or to load "
+             "it beyond what a person's search needs. Use like that can be limited or blocked. "
+             "The service can change or stop at any time, and so can these terms. This page "
+             "always holds the current ones."),
             ("Licences", "The code is MIT licensed and the aggregates in data/ are CC BY-SA "
              "4.0, both on GitHub ({repo})."),
         ],
@@ -904,6 +922,27 @@ LEGAL = {
              "privacidad o tratamiento de datos que pida un formulario los aceptas tú. Cuando "
              "una candidatura llega a una empresa, esa empresa responde de ella según su propia "
              "política de privacidad."),
+            ("Cuánto tiempo se guarda", "PostHog guarda las estadísticas de uso de arriba durante "
+             "un año y después las borra. Vercel guarda sus registros de peticiones y sus "
+             "recuentos de visitas el tiempo que marcan sus propios planes, y este proyecto no "
+             "conserva ninguna copia. Nada de eso lleva un nombre, un correo ni una cuenta, así "
+             "que no hay un registro de una persona que consultar, entregar o borrar. Lo que sí "
+             "puede hablar de ti es una cifra o un dato de empresa de la web, y en Retirada de "
+             "datos se explica cómo pedir que se quite."),
+            ("Condiciones de uso", "La web, su JSON y el servidor MCP son gratis y no piden "
+             "cuenta, para personas y para los agentes que usan. Se ofrecen tal como están. Una "
+             "cifra es la mediana de lo que la gente ha reportado y una oferta se lee del portal "
+             "de empleo de la empresa, así que cualquiera de las dos puede estar mal, "
+             "desactualizada o ya cerrada. Nada de lo que hay aquí es una oferta, una promesa de "
+             "sueldo ni asesoramiento, y antes de actuar compruebas la oferta en el portal de "
+             "empleo de la empresa. Tu agente trabaja para ti. Tú lees cada candidatura, tú "
+             "decides si se envía, y de lo que se envía respondes tú. Usa el servidor para tu "
+             "propia búsqueda de trabajo o para la de alguien que te lo ha pedido. No lo uses "
+             "para enviar candidaturas que nadie ha pedido, para saltarte las normas de un "
+             "portal de empleo ni para cargarlo más de lo que necesita la búsqueda de una "
+             "persona. Un uso así se puede limitar o bloquear. El servicio puede cambiar o dejar "
+             "de funcionar en cualquier momento, y estas condiciones también. En esta página "
+             "están siempre las vigentes."),
             ("Licencias", "El código es MIT y los agregados de data/ son CC BY-SA 4.0, los dos "
              "en GitHub ({repo})."),
         ],
