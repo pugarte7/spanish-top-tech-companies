@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spanish-top-tech-companies",
-  "version": "1.2.0",
-  "description": "Find today's tech job postings in Spain and remote roles open to it, with what each company pays the role, read the application form, and apply with the person's yes. Salary medians from real Spanish salaries.",
+  "version": "1.2.1",
+  "description": "Find tech jobs in Spain or remote and have your agent apply for you, with your yes: thousands of openings from company job boards, each with the salary that company pays the role, and forms filled in from your CV. Free, no API key.",
   "author": {
     "name": "pugarte7",
     "url": "https://github.com/pugarte7"
@@ -10,5 +10,5 @@
   "homepage": "https://spanishtoptechcompanies.com",
   "repository": "https://github.com/pugarte7/spanish-top-tech-companies",
   "license": "CC-BY-SA-4.0",
-  "keywords": ["jobs", "job-search", "salaries", "spain", "careers", "recruiting", "mcp"]
+  "keywords": ["jobs", "job-search", "job-applications", "tech-jobs", "remote-jobs", "salaries", "resume", "spain", "careers", "recruiting", "mcp"]
 }
