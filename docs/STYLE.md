@@ -74,8 +74,10 @@ tinted backgrounds.
   them, a short title and one sentence.
 - **Questions**: an accordion between hairlines, a `+` that turns on opening.
 - **Figures**: three at most, a number and a short grey label. Only real
-  numbers, read live. A figure with no data is left out, never shown as zero
-  or a placeholder.
+  numbers, read live or written in by the day's build. A figure with no data
+  is left out, never shown as zero or a placeholder.
+- **Rows**: a name and its count per line, between hairlines, for what a
+  company has open by role. Six at most, the last one for the rest.
 - **Agent logos**: the icon alone, with no name beside it.
 
 ## The mascot
@@ -132,4 +134,6 @@ thing.
 - Put a name beside an agent's logo, or make anything change faster than a
   reader can follow.
 - Show salaries, rankings or tables on the site: they are in the MCP.
+- Show a posting, its title or its link: a company's page says how many it
+  has and sends the reader to the company's own job board.
 - Pin anything to the window while the reader scrolls.

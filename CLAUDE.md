@@ -168,12 +168,17 @@ pauses the refresh until its "Refresh paused" issue is closed.
 - In the demo and in the agent's instructions the agent invents nothing: it
   fills in facts from the CV, asks for the rest, and never writes an opinion
   answer for the person.
-- The site is a funnel into the MCP and shows no salaries: one page per
+- The site is a funnel into the MCP and shows no salaries: a home page per
   language, `scripts/landing.py` with `web/landing.css`, `web/landing.js` and
   the mascot's renderer `web/mascot.js`. Its headline carries no figure, which
-  would go stale. `vercel.json` sends the old salary and company URLs to it.
-  `data/`, `/api/v1/` and the llms files are still published: the MCP reads
-  them.
+  would go stale. `vercel.json` sends the old salary URLs to it. `data/`,
+  `/api/v1/` and the llms files are still published: the MCP reads them.
+- A company with `company_pages.MIN_POSTINGS` (5) or more postings has a page
+  per language (`scripts/company_pages.py`, written by `site.py --companies`
+  once the crawl has run): how many postings it has, by place and by role,
+  and a link to its own job board. The site counts postings and republishes
+  none: no title, text or link of a posting on any page. A company address
+  with no page goes to the home page (`api/moved.js`).
 - Anything new on the site (a page, a section, an image, a line of copy)
   follows [docs/STYLE.md](docs/STYLE.md): colours, type, components, the
   mascot, motion and how the copy is written.

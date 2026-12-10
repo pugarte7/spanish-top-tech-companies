@@ -3,6 +3,7 @@
 
     python3 scripts/site.py --refresh  # on the Mac: data/ from the private companies.csv, then _site/
     python3 scripts/site.py            # _site/ from the committed data/ (CI and deploys)
+    python3 scripts/site.py --companies  # after scripts/jobs.mjs: the company pages into _site/
     python3 -m http.server -d _site    # then open http://localhost:8000/es/
 
 companies.csv is private (lib.DATA), so the repository carries what the site
@@ -21,8 +22,9 @@ Since 2026-11-04 the MCP server's company tools show it too, from the
 table's own rows (company_cells()).
 
 Pages come in English and Spanish under /en/ and /es/: landing.py's page,
-which leads to the MCP, and the legal page. This script renders them and
-/api/v1/data.json, which serves agents. Agents
+which leads to the MCP, the legal page and, once the job index is there, a
+page per company with how many postings it has (company_pages.py). This
+script renders them and /api/v1/data.json, which serves agents. Agents
 that only read URLs get /llms.txt and /llms-full.txt (markdown, from the same
 aggregates); agents that speak MCP get /mcp (api/mcp.js), which reads data.json
 and, for its company tools, /api/v1/company-cells.json.
@@ -45,6 +47,7 @@ import sys
 import unicodedata
 import urllib.request
 
+import company_pages
 import landing
 import lib
 import taxonomy
@@ -676,13 +679,14 @@ ICON_LINKS = "\n".join(
         ("apple-touch-icon", "apple-touch-icon.png", "")))
 
 
-def share_meta(lang: str, title: str) -> str:
+def share_meta(lang: str, title: str, path: str | None = None) -> str:
     """What Slack, WhatsApp, LinkedIn and X show for a pasted link: a large
-    image needs an absolute URL, so it is written against PUBLIC."""
+    image needs an absolute URL, so it is written against PUBLIC. `path` is
+    the page's own, the language's home page when left out."""
     # The image's hash is in its URL: X, WhatsApp and the rest keep a preview by
     # the image's address for days, and would go on showing the one of before.
     image = f"{PUBLIC}/og-{lang}.png?v={asset_version(f'og-{lang}.png')}"
-    return (f'<meta property="og:url" content="{PUBLIC}/{lang}/">\n'
+    return (f'<meta property="og:url" content="{PUBLIC}{path or f"/{lang}/"}">\n'
             f'<meta property="og:image" content="{image}">\n'
             '<meta property="og:image:width" content="1200">\n'
             '<meta property="og:image:height" content="630">\n'
@@ -747,8 +751,15 @@ def root_page(data: dict) -> str:
 """
 
 
-# What the home page loads from web/: its stylesheet, its script and the mascot's.
+# What a page loads from web/: its stylesheet, its script and the mascot's.
 LANDING_ASSETS = ("landing.css", "landing.js", "mascot.js")
+# The pages every build has, each with its address in the other language.
+PAGES = [{"es": "/es/", "en": "/en/"}, {"es": "/es/legal/", "en": "/en/legal/"}]
+
+
+def assets_version() -> str:
+    """One hash over LANDING_ASSETS, for their URLs: a change to any is fetched anew."""
+    return hashlib.sha256("".join(asset_version(name) for name in LANDING_ASSETS).encode()).hexdigest()[:10]
 
 
 def home_page(lang: str, data: dict) -> str:
@@ -766,16 +777,41 @@ def home_page(lang: str, data: dict) -> str:
         f'<script type="application/ld+json">{json_ld(lang, data)}</script>',
         f'<script type="application/ld+json">{as_ld(landing.faq_ld(lang))}</script>',
         ICON_LINKS, VERCEL_SCRIPTS.rstrip("\n")])
-    version = hashlib.sha256("".join(asset_version(name) for name in LANDING_ASSETS).encode()).hexdigest()[:10]
-    return landing.page(lang, head=head, stars=repo_stars(), version=version)
+    return landing.page(lang, head=head, stars=repo_stars(), version=assets_version())
 
 
-def sitemap(groups: list[dict[str, str]], date: str) -> str:
-    """Every page with its other language, as Google reads hreflang in a sitemap."""
-    def url(paths: dict[str, str], path: str) -> str:
+def write_company_pages() -> int:
+    """`--companies`: company_pages.py's pages into the built site, and their
+    addresses into the sitemap. Run once scripts/jobs.mjs has written the job
+    index there, which a build without the crawl never has."""
+    read = lambda path: json.loads(path.read_text(encoding="utf-8"))
+    data, index = read(OUT / "api" / "v1" / "data.json"), read(OUT / "api" / "v1" / "jobs.json")
+    names = {"roles": {role["slug"]: role["name"] for role in data["roles"]}, "regions": data["regions"]}
+    companies = company_pages.companies(index["jobs"], read(AGGREGATES / "careers.json"))
+    groups = []
+    for company in companies:
+        paths = {lang: company_pages.path(lang, company["slug"]) for lang in ("es", "en")}
+        for lang, path in paths.items():
+            head = "\n".join([share_meta(lang, company_pages.title(lang, company), path),
+                              head_links(lang, path, paths), ICON_LINKS, VERCEL_SCRIPTS.rstrip("\n")])
+            file = OUT / path.strip("/") / "index.html"
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(company_pages.page(lang, company, head=head, version=assets_version(), **names),
+                            encoding="utf-8")
+        groups.append((paths, index["generated_at"][:10]))
+    (OUT / "sitemap.xml").write_text(sitemap([(paths, data["data_as_of"]) for paths in PAGES] + groups),
+                                     encoding="utf-8")
+    print(f"Built {len(companies)} company pages, of {company_pages.MIN_POSTINGS}+ postings each.")
+    return 0
+
+
+def sitemap(groups: list[tuple[dict[str, str], str]]) -> str:
+    """Every page with its other language, as Google reads hreflang in a
+    sitemap: (the page's address in each language, the day it last changed)."""
+    def url(paths: dict[str, str], path: str, date: str) -> str:
         alts = "".join(f'<xhtml:link rel="alternate" hreflang="{c}" href="{PUBLIC}{h}"/>' for c, h in paths.items())
         return f"<url><loc>{PUBLIC}{path}</loc><lastmod>{date}</lastmod>{alts}</url>"
-    body = "\n".join(url(paths, path) for paths in groups for path in paths.values())
+    body = "\n".join(url(paths, path, date) for paths, date in groups for path in paths.values())
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
             'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + body + "\n</urlset>\n")
@@ -1011,6 +1047,8 @@ def aggregates(refresh: bool) -> tuple[dict, dict]:
 
 
 def main(argv: list[str]) -> int:
+    if "--companies" in argv:
+        return write_company_pages()
     data, cells = aggregates(refresh="--refresh" in argv)
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -1022,17 +1060,17 @@ def main(argv: list[str]) -> int:
     # boards.json is api/boards.js, which serves this file and counts the download.
     files = {"data.json": dump(data), "boards-list.json": dump(job_boards(data, cells)),
              "company-cells.json": dump(cells)}
-    # The site is one page per language that leads to the MCP (landing.py) and
-    # the legal page; vercel.json sends the old salary and search URLs to the
-    # home page. The aggregates below are published for the MCP and for agents.
+    # The site is one page per language that leads to the MCP (landing.py), the
+    # legal page and, after the crawl, the company pages (write_company_pages);
+    # vercel.json sends the old salary and search URLs to the home page. The
+    # aggregates below are published for the MCP and for agents.
     for lang in ("en", "es"):
         (OUT / lang).mkdir()
         (OUT / lang / "index.html").write_text(home_page(lang, data), encoding="utf-8")
         (OUT / lang / "legal").mkdir()
         (OUT / lang / "legal" / "index.html").write_text(legal_page(lang), encoding="utf-8")
     (OUT / "index.html").write_text(root_page(data), encoding="utf-8")
-    groups = [{"es": "/es/", "en": "/en/"}, {"es": "/es/legal/", "en": "/en/legal/"}]
-    (OUT / "sitemap.xml").write_text(sitemap(groups, data["data_as_of"]), encoding="utf-8")
+    (OUT / "sitemap.xml").write_text(sitemap([(paths, data["data_as_of"]) for paths in PAGES]), encoding="utf-8")
     (OUT / "robots.txt").write_text(
         f"User-agent: *\nAllow: /\nDisallow: /ingest/\n\nSitemap: {PUBLIC}/sitemap.xml\n", encoding="utf-8")
     # The favicon is a tile of the lacería with an S: favicon.svg for browsers that

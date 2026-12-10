@@ -9,6 +9,7 @@ live figures, the copy button and the theme.
 
 site.py owns the head (icons, analytics, link previews) and passes it in, so
 this module needs nothing from it and can be previewed on its own.
+company_pages.py writes its pages inside the same shell().
 """
 
 from __future__ import annotations
@@ -158,39 +159,49 @@ def site_ld(lang: str, url: str) -> dict:
          "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}]}
 
 
-def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
-    """One language's page. `head` is everything site.py puts in <head> after
-    the title and description; `stars` is the repo's count at build time (the
-    script brings it up to date); `version` goes on the asset URLs."""
+def cta(lang: str) -> str:
+    """The one blue button, which goes down to the link."""
+    return f'<a class="cta" href="#conectar" data-track="cta">{html.escape(TEXT[lang]["cta"])} {ARROW_ICON}</a>'
+
+
+def connect(lang: str) -> str:
+    """The section with the link to copy, the one thing every page asks for."""
     t = TEXT[lang]
     e = html.escape
-    logos = "".join(f'<span{" data-on" if i == 0 else ""}><img src="/agents/{file}" alt="{e(name)}" '
-                    f'width="32" height="32"></span>' for i, (name, file) in enumerate(AGENTS))
-    agent = f'<span class="rot" data-rot role="img" aria-label="{e(t["agents"])}">{logos}</span>'
-    go = f'<a class="cta" href="#conectar" data-track="cta">{e(t["cta"])} {ARROW_ICON}</a>'
-    count = (f'<em title="{e(t["stars"].replace("{n}", grouped(stars, lang)))}">{STAR_ICON}'
-             f'<span data-stars>{grouped(stars, lang)}</span></em>') if stars else ""
-    github = (f'<a class="btn2" href="{REPO}#readme" target="_blank" rel="noopener" data-track="github">'
-              f'{GITHUB_ICON}{e(t["github"])}{count}</a>')
-    langs = " / ".join(f'<b>{code.upper()}</b>' if code == lang else f'<a href="/{code}/" hreflang="{code}">{code.upper()}</a>'
-                       for code in ("es", "en"))
-    stat = lambda key, label: f'<div data-stat="{key}"><b>&nbsp;</b><span>{e(label)}</span></div>'
-    steps = "".join(f'<li><i>{k}</i><div><b>{e(a)}</b><p>{ink(b)}</p></div></li>'
-                    for k, (a, b) in enumerate(t["steps"], 1))
-    readme = f'<a href="{REPO}#readme" target="_blank" rel="noopener">{t["readme"]}</a>'
-    faq = "".join(f'<details><summary>{e(q)}</summary><p>{e(a).replace("{readme}", readme)}</p></details>'
-                  for q, a in t["faq"])
+    logos = "".join(f'<img src="/agents/{file}" alt="{e(name)}" title="{e(name)}" width="28" height="28" '
+                    f'loading="lazy">' for name, file in AGENTS)
+    return f"""<section class="block" id="conectar">
+  <h2>{e(t['connect'][0])}</h2><p>{e(t['connect'][1])}</p>
+  <div class="one">
+    <button class="copy" type="button" data-copy="https://{MCP}"><code>{MCP}</code><span>{e(t['copy'])}</span></button>
+    <small>{ink(t['connect'][2])}</small>
+    <div class="logos">{logos}</div>
+  </div>
+</section>"""
+
+
+def shell(lang: str, *, title: str, share: str, description: str, head: str, version: str,
+          paths: dict[str, str], header: str, sections: str) -> str:
+    """A whole document around one page's `header` and `sections`: the top bar,
+    the footer, the stylesheet and the scripts. `title` is the <title> and
+    `share` the headline of a link preview; `head` is everything site.py puts
+    in <head> after them; `paths` is the page's address in each language, for
+    the switch; `version` goes on the asset URLs."""
+    t = TEXT[lang]
+    e = html.escape
+    langs = " / ".join(f'<b>{code.upper()}</b>' if code == lang else f'<a href="{path}" hreflang="{code}">{code.upper()}</a>'
+                       for code, path in paths.items())
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(t['search'])}</title>
-<meta name="description" content="{e(t['description'])}">
+<title>{e(title)}</title>
+<meta name="description" content="{e(description)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{e(t['name'])}">
-<meta property="og:title" content="{e(t['title'])}">
-<meta property="og:description" content="{e(t['description'])}">
+<meta property="og:title" content="{e(share)}">
+<meta property="og:description" content="{e(description)}">
 <meta name="color-scheme" content="light dark">
 <script>try {{ const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; }} catch (_) {{}}</script>
 {head}
@@ -205,29 +216,10 @@ def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
   <button type="button" id="theme" title="{e(t['theme'])}" aria-label="{e(t['theme'])}"><span class="sun">{SUN_ICON}</span>/<span class="moon">{MOON_ICON}</span></button>
 </nav>
 <header class="center">
-  <div class="scene" data-scene></div>
-  <h1>{ink(t['h1'])}</h1>
-  <p class="sub">{ink(t['sub']).replace("{agent}", agent)}</p>
-  <div class="btns">{go}{github}</div>
-  <div class="stats">{stat("calls", t['stats'][0])}{stat("postings", t['stats'][1])}{stat("companies", t['stats'][2])}</div>
+{header}
 </header>
 <main>
-<section class="block" id="conectar">
-  <h2>{e(t['connect'][0])}</h2><p>{e(t['connect'][1])}</p>
-  <div class="one">
-    <button class="copy" type="button" data-copy="https://{MCP}"><code>{MCP}</code><span>{e(t['copy'])}</span></button>
-    <small>{ink(t['connect'][2])}</small>
-    <div class="logos">{"".join(f'<img src="/agents/{file}" alt="{e(name)}" title="{e(name)}" width="28" height="28" loading="lazy">' for name, file in AGENTS)}</div>
-  </div>
-</section>
-<section class="block">
-  <h2>{e(t['how'][0])}</h2><p>{e(t['how'][1])}</p>
-  <ol class="steps">{steps}</ol>
-</section>
-<section class="block faq">
-  <h2>{e(t['faq_title'])}</h2>
-  {faq}
-</section>
+{sections}
 </main>
 <footer class="foot wrap"><span>{e(t['name'])}</span><span><a href="{REPO}" target="_blank" rel="noopener">GitHub</a><a href="/{lang}/legal/">{e(t['legal'])}</a></span></footer>
 </div>
@@ -236,3 +228,39 @@ def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
 </body>
 </html>
 """
+
+
+def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
+    """One language's home page. `stars` is the repo's count at build time
+    (the script brings it up to date); `head` and `version` are shell()'s."""
+    t = TEXT[lang]
+    e = html.escape
+    logos = "".join(f'<span{" data-on" if i == 0 else ""}><img src="/agents/{file}" alt="{e(name)}" '
+                    f'width="32" height="32"></span>' for i, (name, file) in enumerate(AGENTS))
+    agent = f'<span class="rot" data-rot role="img" aria-label="{e(t["agents"])}">{logos}</span>'
+    count = (f'<em title="{e(t["stars"].replace("{n}", grouped(stars, lang)))}">{STAR_ICON}'
+             f'<span data-stars>{grouped(stars, lang)}</span></em>') if stars else ""
+    github = (f'<a class="btn2" href="{REPO}#readme" target="_blank" rel="noopener" data-track="github">'
+              f'{GITHUB_ICON}{e(t["github"])}{count}</a>')
+    stat = lambda key, label: f'<div data-stat="{key}"><b>&nbsp;</b><span>{e(label)}</span></div>'
+    steps = "".join(f'<li><i>{k}</i><div><b>{e(a)}</b><p>{ink(b)}</p></div></li>'
+                    for k, (a, b) in enumerate(t["steps"], 1))
+    readme = f'<a href="{REPO}#readme" target="_blank" rel="noopener">{t["readme"]}</a>'
+    faq = "".join(f'<details><summary>{e(q)}</summary><p>{e(a).replace("{readme}", readme)}</p></details>'
+                  for q, a in t["faq"])
+    header = f"""  <div class="scene" data-scene></div>
+  <h1>{ink(t['h1'])}</h1>
+  <p class="sub">{ink(t['sub']).replace("{agent}", agent)}</p>
+  <div class="btns">{cta(lang)}{github}</div>
+  <div class="stats">{stat("calls", t['stats'][0])}{stat("postings", t['stats'][1])}{stat("companies", t['stats'][2])}</div>"""
+    sections = f"""{connect(lang)}
+<section class="block">
+  <h2>{e(t['how'][0])}</h2><p>{e(t['how'][1])}</p>
+  <ol class="steps">{steps}</ol>
+</section>
+<section class="block faq">
+  <h2>{e(t['faq_title'])}</h2>
+  {faq}
+</section>"""
+    return shell(lang, title=t["search"], share=t["title"], description=t["description"], head=head,
+                 version=version, paths={"es": "/es/", "en": "/en/"}, header=header, sections=sections)
