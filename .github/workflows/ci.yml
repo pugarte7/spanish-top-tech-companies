@@ -38,6 +38,9 @@ jobs:
       - name: Site builds and /mcp answers
         run: python3 scripts/site.py && node tests/mcp.test.mjs
 
+      - name: Form readers
+        run: node tests/forms.test.mjs
+
       # Offline: the boards are stubbed, the crawl runs only in deploys.
       - name: Job index
         run: node tests/jobs.test.mjs

@@ -80,7 +80,7 @@ const calls = [
   tool("find_jobs", { exclude: [1, 2] }),
   tool("job_questions", { id: "greenhouse:nobody:1" }),
   tool("job_questions", {}),
-  tool("job_questions", { id: "gem:ecovadis:744000000000001" }),
+  tool("job_questions", { id: "otro:ecovadis:744000000000001" }),
   tool("application_guide", {}),
   tool("application_guide", { client: "Claude Code" }),
 ].map((c, i) => ({ jsonrpc: "2.0", id: i + 1, ...c }));
@@ -176,7 +176,7 @@ const expected = [
   ["an id not in the index is a tool error", (r) => toolError(r) && /no job 'greenhouse:nobody:1'/.test(r.result.content[0].text)],
   ["job_questions needs an id", toolError],
   ["a board without a form API sends the agent to the URL", (r) => out(r).questions === null &&
-    /on gem/.test(out(r).note) && out(r).apply_url === index.jobs.at(-1).url],
+    /on otro/.test(out(r).note) && out(r).apply_url === index.jobs.at(-1).url],
   ["application_guide holds the template and rules, and no other server", (r) =>
     /## Profile/.test(out(r).state_document.template) && /## Answers to recurring questions/.test(out(r).state_document.template) &&
     /## Search preferences/.test(out(r).state_document.template) && /\| Job id \|/.test(out(r).state_document.template) &&
@@ -820,7 +820,7 @@ const greenhouseJob = {
   demographic_questions: { questions: [{ id: 55, label: "What is your gender identity?", required: false,
     type: "multi_value_single_select", answer_options: [{ label: "Woman" }, { label: "Man" },
       { label: "I prefer not to answer", decline_to_answer: true }] }] },
-  data_compliance: [{ type: "gdpr", requires_consent: true, requires_processing_consent: false, requires_retention_consent: false }],
+  data_compliance: [{ type: "gdpr", requires_consent: true, requires_processing_consent: true, requires_retention_consent: false }],
 };
 BOARDS[`${GH}/glovo/jobs/7000001?questions=true`] = json(greenhouseJob);
 BOARDS[`${GH}/glovo/jobs/7000002?questions=true`] = json(greenhouseJob);
@@ -870,6 +870,8 @@ report("greenhouse: who=person for authorization, sponsorship, salary, veteran, 
     byLabel(gh, new RegExp(w)).who === "person") &&
   byLabel(gh, /gender/).decline_option === "I prefer not to answer" && byLabel(gh, /gender/).section === "demographic" &&
   byLabel(gh, /GDPR/).required === true, gh.questions.map((q) => [q.label, q.who, q.category]));
+report("greenhouse: the survey's own consent is asked and never required",
+  byLabel(gh, /demographic data \(GDPR\)/).required === false && byLabel(gh, /demographic data \(GDPR\)/).who === "person");
 report("greenhouse: who=agent for contact, motivation and experience, an aside does not count",
   ["First Name", "Resume", "Why do you want", "years have you worked"].every((w) => byLabel(gh, new RegExp(w)).who === "agent"));
 report("greenhouse: the description is text, marked untrusted", gh.description.untrusted === true &&
@@ -1136,7 +1138,7 @@ const boards3 = { ...more, jobs: [...more.jobs,
   { id: "jsonapi:capgemini-es:540953-es_ES_SAPBTP", company: "Capgemini", slug: "capgemini", title: "AI Solutions Engineer",
     ats: "jsonapi", url: "https://careers.capgemini.com/job/Madrid-AI-Solutions-Engineer/1437052733/?feedId=388633",
     location: "Madrid, Spain" },
-  { id: "jsonapi:sage:VN42758", company: "Sage", slug: "sage", title: "Engineer", ats: "jsonapi",
+  { id: "jsonapi:inventada-es:VN42758", company: "Sage", slug: "sage", title: "Engineer", ats: "jsonapi",
     url: "https://sagehr.my.salesforce-sites.com/careers/x", location: "Barcelona, Spain" },
   ...[["adevinta.com/careers/jobs/", "35ddce57", "https://adevinta.com/jobs/security-engineer/"],
       ["www.porsche.digital/sitemap.xml", "67262985", "https://www.porsche.digital/career/67262985"],
@@ -1408,7 +1410,7 @@ const capgemini = await formOf("jsonapi:capgemini-es:540953-es_ES_SAPBTP");
 report("jsonapi: Capgemini's postings are read from its SuccessFactors site",
   capgemini.form_source.startsWith("SuccessFactors") && capgemini.account_required === true &&
   /Build AI at Capgemini/.test(capgemini.description.text), capgemini);
-const sage = await formOf("jsonapi:sage:VN42758");
+const sage = await formOf("jsonapi:inventada-es:VN42758");
 report("jsonapi: an employer's own API with no form reader sends the agent to the URL",
   sage.form_source === null && sage.questions === null && /employer's own careers site/.test(sage.note), sage);
 // JSON-LD careers sites: the posting page's JobPosting; Porsche Digital's page moves under /en/.

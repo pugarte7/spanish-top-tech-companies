@@ -120,6 +120,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   under both companies.
 - ATS adapters live in `lib/ats/`; `scripts/jobs.mjs` crawls every board
   daily into `/api/v1/jobs.json`, which the MCP's job tools search.
+- The form readers `job_questions` uses live in `api/_forms.js`, one per
+  system (`FORMS`), with `api/_fields.js` for plain HTML forms. A system the
+  crawl reads needs a reader there: `tests/forms.test.mjs` refuses one
+  without.
 - Sites that turn the MCP's address away (`data/browser-hosts.json`) get
   their application forms stored in jobs.json by the crawl (`forms`), read
   once per posting through the cloud browser, never again; `job_questions`
