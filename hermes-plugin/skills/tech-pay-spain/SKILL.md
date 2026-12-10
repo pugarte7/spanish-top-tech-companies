@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.7.0
+version: 1.7.1
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -102,8 +102,13 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   another office), which you tell the person before they choose. A
   `location_check` means the board now gives another location than the index.
   `required` is what the board's data says: the rendered page decides. Greenhouse, Lever, Ashby, Workable,
-  Recruitee, Teamtailor, BambooHR, Pinpoint, Rippling, Bending Spoons and Eightfold forms are read whole
-  (an Eightfold site that asks for sign-in returns `account_required` too). Workday shows its form only after sign-in:
+  Recruitee, Teamtailor, BambooHR, Pinpoint, Rippling, Bending Spoons, Eightfold, Bizneo, Factorial,
+  Personio, Deel, Jobvite, Gem and Talent Clue forms are read whole
+  (an Eightfold site that asks for sign-in returns `account_required` too). An employer's own
+  careers site read through its own API gives its form whole where the page holds it (EPAM,
+  Teleperformance, Revolut, Ayesa, BSC, Intellias, Hiberus), and `account_required` where an
+  account comes first (Akkodis, BNP Paribas, McKinsey, Sage), as do Avature, Taleo, Njoyn,
+  classic iCIMS, Apple, Google and Meta. Workday shows its form only after sign-in:
   `account_required` is true, the person opens the account, and the
   questions are Workday's standard steps plus a marker for the employer's own.
   A Phenom career site (Cisco, Roche, HPE) whose application is on Workday
