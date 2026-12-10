@@ -1,0 +1,17 @@
+{
+  "name": "spanish-top-tech-companies",
+  "version": "1.3.2",
+  "description": "Find tech jobs in Spain or remote and have your agent apply for you, with your yes: thousands of openings from company job boards, each with the salary that company pays the role, and forms filled in from your CV. Free, no API key.",
+  "author": {
+    "name": "pugarte7",
+    "url": "https://github.com/pugarte7"
+  },
+  "homepage": "https://spanishtoptechcompanies.com",
+  "repository": "https://github.com/pugarte7/spanish-top-tech-companies",
+  "license": "CC-BY-SA-4.0",
+  "keywords": ["jobs", "job-search", "job-applications", "tech-jobs", "remote-jobs", "salaries", "resume", "spain", "careers", "recruiting", "mcp"],
+  "privacyPolicyUrl": "https://spanishtoptechcompanies.com/en/legal/",
+  "termsOfServiceUrl": "https://spanishtoptechcompanies.com/en/legal/",
+  "supportUrl": "https://github.com/pugarte7/spanish-top-tech-companies/issues",
+  "documentationUrl": "https://github.com/pugarte7/spanish-top-tech-companies#readme"
+}

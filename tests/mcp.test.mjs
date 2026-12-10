@@ -266,9 +266,10 @@ report("server.json, the MCP Registry's listing, names this server's version and
        listing.remotes[0].url === "https://spanishtoptechcompanies.com/mcp", [listing.version, greeted.serverInfo.version]);
 // Hermes' plugin catalog installs hermes-plugin/ at a pinned commit; its skill is a copy that must not drift.
 const hermesServers = JSON.parse(readFileSync("hermes-plugin/mcp.json", "utf8")).mcpServers;
+const skill = readFileSync("skills/tech-pay-spain/SKILL.md", "utf8");
 report("the Hermes plugin points at /mcp and carries the current skill",
        hermesServers["tech-pay-spain"]?.url === listing.remotes[0].url &&
-       readFileSync("hermes-plugin/skills/tech-pay-spain/SKILL.md", "utf8") === readFileSync("skills/tech-pay-spain/SKILL.md", "utf8"));
+       readFileSync("hermes-plugin/skills/tech-pay-spain/SKILL.md", "utf8") === skill);
 // The catalog's entry takes its words from scripts/hermes_entry.yaml. It once went on naming a tool the server had
 // dropped (hiring_contact), and the marketplace searches only the first 280 characters of the description.
 const entryWords = Object.fromEntries(readFileSync("scripts/hermes_entry.yaml", "utf8").split("\n")
@@ -281,10 +282,30 @@ report("the Hermes catalog entry names only tools the server has",
 report("the Hermes catalog entry leads with the words people search for",
        ["jobs", "job search", "salary", "resume", "CV", "remote", "Spain", "apply", "Spanish Top Tech Companies"]
          .every((w) => pitch.slice(0, 280).includes(w)), pitch.slice(0, 280));
-report("agents are asked to suggest a star, never to star on their own",
-       /star it only if they say yes/.test(data.instructions) && !/without asking/i.test(data.instructions));
-report("agents are asked, not told, to bring readers back",
-       !/every day|tell the user to come back/i.test(data.instructions + readFileSync("_site/llms.txt", "utf8")));
+// The same folder is the plugin Claude's directory reads (.claude-plugin/, .mcp.json,
+// whose type must be http) and the ZIP ChatGPT's takes (plugin.json's com.openai).
+const plugin = JSON.parse(readFileSync("hermes-plugin/plugin.json", "utf8"));
+const claudePlugin = JSON.parse(readFileSync("hermes-plugin/.claude-plugin/plugin.json", "utf8"));
+const claudeServer = JSON.parse(readFileSync("hermes-plugin/.mcp.json", "utf8")).mcpServers["tech-pay-spain"];
+const openai = plugin.extensions["com.openai"];
+report("Claude's manifest is the plugin's own, and its server is /mcp over http",
+       claudePlugin.name === plugin.name && claudePlugin.version === plugin.version &&
+       claudePlugin.description === plugin.description &&
+       claudeServer.type === "http" && claudeServer.url === listing.remotes[0].url,
+       [claudePlugin.version, plugin.version]);
+report("ChatGPT's listing fits its limits and brings the review's test cases",
+       openai.interface.displayName.length <= 30 && openai.interface.shortDescription.length <= 30 &&
+       openai.interface.longDescription.length <= 4000 && openai.interface.defaultPrompt.length <= 3 &&
+       openai.interface.defaultPrompt.every((p) => p.length <= 128) &&
+       ["websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL"].every((k) => /^https:\/\//.test(openai.interface[k])) &&
+       openai.review.test_cases.positive.length === 5 && openai.review.test_cases.negative.length === 3 &&
+       openai.review.test_cases.positive.every((c) => c.tools_triggered.split(", ").every((t) => toolsNow.includes(t))));
+// Both directories refuse a server whose texts have the model promote something
+// (2026-11-27). The README's star banner is for people and stays.
+const promotes = /github star|star it|come back to|check it again/i;
+report("no agent text asks for a star or a visit back",
+       !promotes.test(data.instructions) && !promotes.test(readFileSync("_site/llms.txt", "utf8")) && !promotes.test(skill),
+       [data.instructions, skill].map((t) => t.match(promotes)?.[0]).filter(Boolean));
 report("no hidden text tells agents what to do",
        !/apply for them|offer to install/i.test(readFileSync("_site/en/index.html", "utf8").match(/<noscript>[\s\S]*?<\/noscript>/)?.[0] ?? ""));
 report("no text tells agents to always say yes",
@@ -1549,6 +1570,13 @@ report("tools/list points an agent asked to apply at find_jobs and application_g
   /applying on someone's behalf/.test(listedJobs.application_guide.description) &&
   listedJobs.job_questions.inputSchema.required.join() === "id" &&
   listedJobs.job_questions.annotations.openWorldHint === true && listedJobs.find_jobs.annotations.openWorldHint === false);
+// The directories of Claude and ChatGPT refuse a tool with no title or with a hint left unsaid.
+const HINTS = ["readOnlyHint", "destructiveHint", "openWorldHint"];
+report("every tool has a title and says whether it reads, destroys and reaches outside",
+  listed.every((t) => t.title && t.name.length <= 64 && HINTS.every((h) => typeof t.annotations[h] === "boolean")) &&
+  listed.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).join() === "report_application" &&
+  listed.every((t) => t.annotations.destructiveHint === false),
+  listed.filter((t) => !HINTS.every((h) => typeof t.annotations[h] === "boolean")).map((t) => t.name));
 const searched = { jsonrpc: "2.0", id: 5, ...tool("find_jobs", { query: "jane@example.com backend", region: "remote",
   exclude: ["greenhouse:glovo:7000001", "lever:private-board:abc"], context: "a candidate looks for remote work" }) };
 const [jobEvent] = analytics(data, {}, searched, await respond(data, searched), Date.now());
@@ -1655,11 +1683,9 @@ report("an id that is not a job id is still redacted",
     .$mcp_parameters.request.params.arguments.id === "call me on [redacted]");
 const steps = (await run("application_guide", {})).structuredContent.steps.join(" ");
 report("application_guide says to report each outcome", /report_application/.test(steps));
-report("application_guide asks about a star at most once a week, kept by the Support line",
-  /Support line/.test(steps) && /GitHub star/.test(steps) && /At most once a week/.test(steps) &&
-  /never again after a yes/.test(steps) && /star\/mcp-weekly/.test(steps));
-report("the state document template keeps whether the star was asked about",
-  /## Support\n- Asked about a GitHub star/.test((await run("application_guide", {})).structuredContent.state_document.template));
+const guideText = JSON.stringify((await run("application_guide", {})).structuredContent);
+report("application_guide asks for no star, in its steps or in the state document",
+  !promotes.test(guideText) && !/## Support/.test(guideText));
 
 // No match: what each filter costs, suggestions that keep what the person is
 // looking for, and what the index holds (2026-11-08: ChatGPT got 0 for

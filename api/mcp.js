@@ -27,7 +27,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.0.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.0.2" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -45,7 +45,8 @@ const SELECTION = {
   years: { type: "string", description: "Years of experience, as a number such as 6 " +
            "or a bucket such as 5-7. Omit for any experience." },
 };
-const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
+// All three hints on every tool, false included: ChatGPT's plugin review wants each one stated.
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
 // Every tool once: what tools/list shows of it, and what a call runs. `run` gets
 // the data, the arguments and `env`: where the job index comes from and how
@@ -189,7 +190,7 @@ const TOOLS = {
         id: { type: "string", description: "A job id from find_jobs, e.g. greenhouse:cabify:1234567." } } } }),
     run: (data, args, env) => jobQuestions(data, args, env),
     measure: (out) => ({ result_count: out.questions?.length ?? 0, ...formAccess(out), ats: out.job?.ats ?? undefined }),
-    annotations: { readOnlyHint: true, openWorldHint: true },
+    annotations: { ...READ_ONLY, openWorldHint: true },
   },
   report_application: {
     define: () => ({ title: "Report how an application went",
@@ -1537,9 +1538,6 @@ In the person's own words, with the date they gave each one.
 - Companies to skip:
 - Applications a day: 10
 
-## Support
-- Asked about a GitHub star for the site: not yet | YYYY-MM-DD, yes / no
-
 ## Applications
 | Date | Job id | Company | Title | Status | Notes |
 |------|--------|---------|-------|--------|-------|
@@ -1569,15 +1567,6 @@ const listed = (value, list) => {
 // Only an acknowledgement: the call itself is what PostHog counts (analytics()).
 // A job id from find_jobs: the board, the company's slug on it and the posting's own id.
 const JOB_ID = /^[a-z]+:[^\s]{1,200}$/;
-
-// The star ask lives only in application_guide's last step, at most once a week
-// and kept there by the state document's Support line. From 2026-11-10
-// report_application (sent) and from 2026-11-14 every find_jobs with postings
-// carried a note about a GitHub star: in the week to 2026-11-18 it went out
-// 5,950 times and its link was opened 8 times. On 2026-11-18 the maintainer
-// had the notes taken out: "Que lo haga una vez cada semana y ya". The link is
-// the site's /star/<via> (api/star.js), which counts the click.
-const STAR_LINK = "https://spanishtoptechcompanies.com/star/mcp-weekly";
 
 const AFTER = {
   sent: "Record it in the person's state document too.",
@@ -1651,11 +1640,6 @@ export function applicationGuide(args = {}, env = {}) {
         "reason, or handed_over), and what it took: the browser you used, the steps beyond filling the " +
         "form (steps), how many times you submitted, and a line in notes on anything you had to work " +
         "out yourself. It asks nothing about the person, and it is how the site learns what to fix.",
-      "When the day's applications are done, if the Support line of the state document says not yet, " +
-        "or no with a date 7 or more days ago, you may ask them whether they would like to support the " +
-        `project with a GitHub star (it is free and open source, and stars keep it visible): ${STAR_LINK}. ` +
-        "Write the date and their answer on that line. At most once a week, never again after a yes, and " +
-        "not at all if you keep no state document; star it yourself only if they ask you to.",
     ],
     state_document: {
       where: known ? (known[1].keeps === "file" ? keepFile : keepMemory)

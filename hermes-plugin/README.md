@@ -1,18 +1,27 @@
-# Spanish Top Tech Companies for Hermes
+# Spanish Top Tech Companies
 
-Find tech jobs in Spain, or remote ones open to Spain, and have Hermes apply for you. It sends nothing until you say yes. Free.
+Find tech jobs in Spain, or remote ones open to Spain, and have your agent apply for you. It sends nothing until you say yes. Free.
 
 ![The mascot connects the MCP with a link, asks for remote software engineer jobs above 80k, sees what each company pays, fills in the form from the CV and sends only with your yes](../docs/img/mcp-video.en.gif)
 
 ## Install
 
+Hermes:
+
 ```
 hermes plugins install spanish-top-tech-companies
 ```
 
-No account and no API key. The package holds no code: it connects Hermes to the hosted MCP server at `https://spanishtoptechcompanies.com/mcp` and bundles the `tech-pay-spain` skill, which tells the agent how to use it.
+Claude Code:
 
-To connect the server alone: `hermes mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
+```
+/plugin marketplace add pugarte7/spanish-top-tech-companies
+/plugin install spanish-top-tech-companies@spanish-top-tech-companies
+```
+
+No account and no API key. The package holds no code: it connects your agent to the hosted MCP server at `https://spanishtoptechcompanies.com/mcp` and bundles the `tech-pay-spain` skill, which tells the agent how to use it.
+
+Any other agent, ChatGPT included, connects the server alone: add `https://spanishtoptechcompanies.com/mcp` as a custom MCP server, with no authentication. In Hermes that is `hermes mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
 
 ## What to ask
 
@@ -40,6 +49,8 @@ The agent writes the answers from the CV you gave it, asks you what the CV does 
 - The server counts each call in PostHog (EU servers), without an IP address: the tool, the filters or posting asked for, how many results came back, the client's name, the country, and the reason the agent gives if any, with emails, numbers and keys removed. `report_application` records whether an application was sent or why not, never anything about the person. Details: https://spanishtoptechcompanies.com/en/legal/
 - Applications are sent by the agent with its own browser to the employer's job board, only after the person says yes. Without a browser, the agent hands over the apply URL and the answers.
 - The tool list comes from the server at run time, so the pinned commit does not cover it.
+
+Privacy and terms: https://spanishtoptechcompanies.com/en/legal/
 
 ## Source
 

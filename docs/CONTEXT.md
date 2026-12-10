@@ -212,10 +212,11 @@ landed.
 - Subsidiaries with their own Levels.fyi page are not merged into the
   parent: `company_salaries` returns `related_companies` with a note not to
   add them up. `UNRELATED` keeps out pairs that only share a word.
-- The star ask is `application_guide`'s last step and the server
-  instructions only: at most once a week, never after a yes. Per-call notes
-  were opened 8 times in 5,950. Gating callers on a star is against GitHub's
-  acceptable use policies.
+- No agent text asks for a GitHub star or a visit back: not the server
+  instructions, `application_guide`, the skill or a tool's answer. The
+  directories of Claude and ChatGPT refuse a server that has the model
+  promote something. The README's banner, for people, stays. Gating callers
+  on a star is against GitHub's acceptable use policies.
 - A "How did you hear about us?" answer is the person's, never the site.
 
 ## Jobs and boards

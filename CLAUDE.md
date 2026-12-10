@@ -207,6 +207,14 @@ pauses the refresh until its "Refresh paused" issue is closed.
   `version:` in `skills/tech-pay-spain/SKILL.md` is published to ClawHub;
   `server.json` goes to the MCP Registry through `registry.yml`. A new place
   that keeps a copy gets a job there.
+- `hermes-plugin/` is also the plugin Claude's directory reads from `main`
+  (`.claude-plugin/plugin.json`, same version as `plugin.json`, and
+  `.mcp.json`, whose type must be `http`) and the ZIP ChatGPT's portal takes
+  (`extensions.com.openai` in `plugin.json`). That ZIP is uploaded by hand
+  after a change to `plugin.json` or the skill: `scripts/openai_zip.sh`.
+- Both directories review the server's texts: every tool keeps a title and
+  the three hints (read-only, destructive, open-world), and no agent text
+  asks for a GitHub star or a visit back.
 - `release.yml` tags `main` every Monday, one bullet per merged PR title, so
   keep titles short. A PR into `main` needs a label, which a hook enforces:
   `major` (breaks consumers: `data/` format, MCP tool names or arguments,

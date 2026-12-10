@@ -11,7 +11,9 @@ name: listings
 # The rest need nothing: the site and /mcp deploy from main (deploy.yml),
 # server.json goes to the official MCP Registry (registry.yml), which Glama and
 # PulseMCP read, and skills.sh, `hermes skills install` and Glama's own page
-# read the repository. mcp.so and the awesome lists link to /mcp.
+# read the repository. mcp.so and the awesome lists link to /mcp. Claude's
+# directory reads hermes-plugin/ from main and its connector reads /mcp.
+# ChatGPT's portal has no API: its ZIP (scripts/openai_zip.sh) goes up by hand.
 #
 # A job whose secret is missing says so and passes, so a fork's runs stay green.
 
