@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.pugarte7/spanish-top-tech-companies",
   "title": "Spanish Top Tech Companies",
-  "description": "Tech salaries in Spain by role, region and company, and open job postings to apply to.",
-  "version": "3.0.0",
+  "description": "Find tech jobs in Spain or remote, see the salary each company pays, and apply with your agent.",
+  "version": "3.0.1",
   "websiteUrl": "https://spanishtoptechcompanies.com/en/",
   "icons": [
     {
