@@ -1,0 +1,15 @@
+# The words of this plugin's entry in Hermes' plugin catalog (NousResearch/
+# hermes-agent, plugin-catalog/spanish-top-tech-companies.yaml). Nothing else
+# in the catalog follows this repository's text, so they are kept here:
+# scripts/hermes_bump.sh copies each key into the entry when this file has
+# changed since the catalog's pin. One key per line, as the entry writes it.
+#
+# The marketplace searches the name, the maintainer and the first 280
+# characters of the description, and a card shows about 70 of them. The words
+# people type (jobs, job search, salary, resume, CV, remote) and the project's
+# name go there; tests/mcp.test.mjs checks it. From "Disclosure" on, the
+# wording is the catalog reviewers': change it when what the server does
+# changes, and name no tool the server does not have.
+title: Spanish Top Tech Companies
+category: automation
+description: "Find tech jobs in Spain or remote and have your agent apply for you, with your yes. Free, no API key. Spanish Top Tech Companies: job search over thousands of openings on 800+ company careers pages, the salary each company pays the role, and forms filled from your resume (CV). Hosted MCP server (Streamable HTTP) with the tech-pay-spain skill bundled. Postings are read every day from the companies' own job boards, in Spain or remote and open to Spain or Europe. Salary medians come from Levels.fyi submissions in Spain; every figure says how many people it comes from. Portable Agent Plugins v1 package (plugin.json + mcp.json + skills/). Disclosure — hosted-only connector with no local code; every tool call goes to spanishtoptechcompanies.com, which stores nothing about the user and counts each call in PostHog (EU) without an IP address: the tool, the filters or posting asked for, the result count, the client's name, the country and the agent's stated reason with emails, numbers and keys removed. job_questions makes the server read the posting from the employer's public job board. report_application records an application's outcome, never anything about the person. Applications are sent by the agent's own browser only after the person says yes. The tool list comes from the server at run time, so the pinned commit doesn't cover it."

@@ -1,17 +1,8 @@
 # Spanish Top Tech Companies for Hermes
 
-Every day, the open tech postings at the companies that pay best in Spain, and in remote roles open to Spain or Europe, searchable by your agent, each one with what that company pays the role.
+Find tech jobs in Spain, or remote ones open to Spain, and have Hermes apply for you. It sends nothing until you say yes. Free.
 
-This package connects Hermes to the hosted MCP server at `https://spanishtoptechcompanies.com/mcp` and bundles the `tech-pay-spain` skill that tells the agent how to use it. There is no local code, no account and no API key.
-
-## What it does
-
-- `find_jobs`: searches the day's postings from 400+ company job boards, by words, role, region, remote, seniority, years, company size or minimum salary, each with the company's median base for the role.
-- `job_questions`: reads one posting's text and application form live from its job board, with each question marked for the person or for the agent.
-- `application_guide` and `report_application`: the procedure for applying on someone's behalf, and the outcome of each application (sent, failed and why, or handed over), with nothing about the person.
-- `salary_stats`, `top_companies`, `company_salaries`, `list_filters`: medians of real salaries in Spain by role, region, years of experience and company, from Levels.fyi submissions. Every figure comes from 5 or more people and is rounded to 1,000 EUR.
-
-The agent writes the answers from the CV the person gave it, asks the person what the CV does not say, shows the full application, and sends it with its own browser only after the person says yes. Privacy or data-processing consents are accepted only with their explicit permission.
+![The mascot connects the MCP with a link, asks for remote software engineer jobs above 80k, sees what each company pays, fills in the form from the CV and sends only with your yes](../docs/img/mcp-video.en.gif)
 
 ## Install
 
@@ -19,7 +10,28 @@ The agent writes the answers from the CV the person gave it, asks the person wha
 hermes plugins install spanish-top-tech-companies
 ```
 
-Or connect the server alone: `hermes mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
+No account and no API key. The package holds no code: it connects Hermes to the hosted MCP server at `https://spanishtoptechcompanies.com/mcp` and bundles the `tech-pay-spain` skill, which tells the agent how to use it.
+
+To connect the server alone: `hermes mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
+
+## What to ask
+
+Give it once your CV, where and how you want to work, the salary you ask for and your work authorization. After that one sentence is enough:
+
+> Apply to 5 backend openings in Barcelona.
+
+> Apply to the remote openings I can do from Spain that pay 60,000 € or more.
+
+> What does a senior data engineer earn in Madrid?
+
+## What it does
+
+- `find_jobs`: searches today's openings, read every day from more than 800 company job boards, in Spain or remote and open to Spain or Europe. It filters by words, role, region, remote, seniority, years of experience, company, company size and minimum salary. Results come grouped by company, each with what it does, its size and its median base salary for the role.
+- `job_questions`: reads one posting's text and application form live from its job board, with each question marked for you or for the agent.
+- `application_guide` and `report_application`: the procedure for applying on your behalf, and the outcome of each application (sent, failed and why, or handed over to you), with nothing about you.
+- `salary_stats`, `top_companies`, `company_salaries`, `list_filters`: what jobs pay in Spain by role, region, years of experience and company, from Levels.fyi submissions in Spain. Every figure says how many people it comes from and is rounded to 1,000 EUR. A figure across companies needs 5 or more people.
+
+The agent writes the answers from the CV you gave it, asks you what the CV does not say, shows you the full application, and sends it with its own browser only after you say yes. Privacy or data-processing consents are accepted only with your explicit permission.
 
 ## What leaves your machine
 
