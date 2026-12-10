@@ -753,16 +753,18 @@ LANDING_ASSETS = ("landing.css", "landing.js", "mascot.js")
 
 def home_page(lang: str, data: dict) -> str:
     """landing.py's page with this site's head: link preview, canonical and
-    hreflang, the dataset and the questions as JSON-LD, icons and analytics."""
+    hreflang, the site, the dataset and the questions as JSON-LD, icons and
+    analytics."""
     title = html.escape(landing.TEXT[lang]["title"])
-    ld = json.dumps(landing.faq_ld(lang), ensure_ascii=False).replace("</", "<\\/")
+    as_ld = lambda thing: json.dumps(thing, ensure_ascii=False).replace("</", "<\\/")
     head = "\n".join([
         share_meta(lang, title),
         head_links(lang, f"/{lang}/", {"es": "/es/", "en": "/en/"}),
         '<link rel="alternate" type="application/json" href="/api/v1/data.json" title="Salary aggregates">',
         '<link rel="alternate" type="text/markdown" href="/llms-full.txt" title="Salary aggregates for agents">',
+        f'<script type="application/ld+json">{as_ld(landing.site_ld(lang, f"{PUBLIC}/{lang}/"))}</script>',
         f'<script type="application/ld+json">{json_ld(lang, data)}</script>',
-        f'<script type="application/ld+json">{ld}</script>',
+        f'<script type="application/ld+json">{as_ld(landing.faq_ld(lang))}</script>',
         ICON_LINKS, VERCEL_SCRIPTS.rstrip("\n")])
     version = hashlib.sha256("".join(asset_version(name) for name in LANDING_ASSETS).encode()).hexdigest()[:10]
     return landing.page(lang, head=head, stars=repo_stars(), version=version)
