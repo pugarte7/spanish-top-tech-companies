@@ -118,6 +118,8 @@ async function slow() {
 }
 
 function figures() {
+  // A company's page has its figures written in: nothing to ask for.
+  if (!document.querySelector("[data-stat]")) return;
   const all = () => { calls(); slow(); };
   all();
   setInterval(() => { if (!document.hidden) all(); }, 60000);

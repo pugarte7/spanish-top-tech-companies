@@ -14,7 +14,9 @@ name: deploy
 # does not deploy.
 #
 # The build also writes /api/v1/jobs.json (vercel.json's buildCommand runs
-# scripts/jobs.mjs after site.py); the only thing committed is the pay those
+# scripts/jobs.mjs after site.py) and then the company pages, which count
+# that index's postings (site.py --companies: a failure there is a warning,
+# never a day without the index); the only thing committed is the pay those
 # postings state, to the `offers` branch. The daily schedule
 # below crawls the job boards and republishes the same commit with today's
 # postings. A push only reuses production's jobs.json while it is under

@@ -1,16 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "python3 scripts/site.py && node scripts/jobs.mjs",
+  "buildCommand": "python3 scripts/site.py && node scripts/jobs.mjs && (python3 scripts/site.py --companies || echo '::warning::The company pages were not built')",
   "outputDirectory": "_site",
   "regions": ["fra1"],
   "git": { "deploymentEnabled": false },
   "redirects": [
     { "source": "/", "destination": "/es/", "permanent": false },
     { "source": "/es/:old(salarios|empresas)", "destination": "/es/", "permanent": false },
-    { "source": "/es/:old(salarios|empresas)/:path(.*)", "destination": "/es/", "permanent": false },
+    { "source": "/es/salarios/:path(.*)", "destination": "/es/", "permanent": false },
     { "source": "/en/:old(salaries|companies)", "destination": "/en/", "permanent": false },
-    { "source": "/en/:old(salaries|companies)/:path(.*)", "destination": "/en/", "permanent": false },
+    { "source": "/en/salaries/:path(.*)", "destination": "/en/", "permanent": false },
     { "source": "/:lang(es|en)", "destination": "/:lang/", "permanent": true },
     { "source": "/:lang(es|en)/:path((?:[^/.]+/)*[^/.]+)", "destination": "/:lang/:path/", "permanent": true }
   ],
@@ -22,7 +22,9 @@
     { "source": "/star", "destination": "/api/star" },
     { "source": "/star/:via", "destination": "/api/star?via=:via" },
     { "source": "/mcp", "destination": "/api/mcp" },
-    { "source": "/mcp/", "destination": "/api/mcp" }
+    { "source": "/mcp/", "destination": "/api/mcp" },
+    { "source": "/es/empresas/:path(.*)", "destination": "/api/moved?lang=es" },
+    { "source": "/en/companies/:path(.*)", "destination": "/api/moved?lang=en" }
   ],
   "headers": [
     {

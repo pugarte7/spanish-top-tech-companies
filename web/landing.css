@@ -127,6 +127,17 @@ mark { background: none; color: var(--accent); }
 .faq details p { margin: 0 0 18px; color: var(--grey); max-width: 62ch; }
 .faq details p a { color: var(--accent); font-weight: 500; }
 
+/* A company's page (scripts/company_pages.py): what it has open, a role and
+   its count per row, between hairlines like the questions. */
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.rows li:last-child { border-bottom: 1px solid var(--line); }
+.rows b { font-weight: 500; font-variant-numeric: tabular-nums; }
+/* A company with no job board on file has the blue button alone. */
+.btns.solo { grid-template-columns: 1fr; }
+/* The board's button carries the company's name, and a long one takes two lines. */
+.btn2 { text-align: center; text-wrap: balance; }
+
 /* At the end of the page, and at the bottom of the window when the page is
    shorter than it: never over the content. */
 .foot { margin-top: auto; padding: 18px 0 22px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap;
