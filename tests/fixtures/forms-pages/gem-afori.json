@@ -1,0 +1,81 @@
+{
+ "absolute_url": "https://jobs.gem.com/afori/am9icG9zdDo00r4zK6aOE-SYsWQ2NMBU",
+ "content": "<p>Praktikum – AI Associate Insurance, Barcelona.</p>",
+ "content_plain": "Praktikum – AI Associate Insurance, Barcelona.",
+ "created_at": "2026-02-03T08:18:10.737Z",
+ "demographic_questions": {},
+ "departments": [
+  {
+   "child_ids": [],
+   "id": "ZGVwdDotDA7uK_6zKJ_IedW1Qvof",
+   "name": "Go-To-Market",
+   "parent_id": null
+  }
+ ],
+ "employment_type": "intern",
+ "first_published_at": "2026-02-03T08:23:44.090Z",
+ "id": "am9icG9zdDo00r4zK6aOE-SYsWQ2NMBU",
+ "internal_job_id": "am9iOo2nkBbXgszcylckEGlZWuI",
+ "location": {
+  "name": "Barcelona, Spain"
+ },
+ "location_type": "in_office",
+ "offices": [
+  {
+   "child_ids": [],
+   "child_office_external_ids": [],
+   "id": "bG9jOiSNakx4O3HzhnopNe_WwRM",
+   "location": {
+    "name": "Barcelona, Spain"
+   },
+   "name": "Barcelona",
+   "parent_id": null,
+   "parent_office_external_id": null
+  }
+ ],
+ "questions": [
+  {
+   "fields": [
+    {
+     "name": "cXVlczqqQkzHlt192lFlaAbGAwbH",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": "cXVlc29wdDrlFRBAmky1MBYlVhzSrCVX"
+      },
+      {
+       "label": "No",
+       "value": "cXVlc29wdDoRj_vbAAh9fwYdyHFv-GGN"
+      }
+     ]
+    }
+   ],
+   "label": "Bist du derzeit in Barcelona, Spanien, ansässig oder bereit für die Dauer des Praktikums, nach Barcelona umzuziehen?",
+   "required": true
+  },
+  {
+   "fields": [
+    {
+     "name": "cXVlczrxyObGmUQ9quQxQBYAaN0C",
+     "type": "multi_value_single_select",
+     "values": [
+      {
+       "label": "Yes",
+       "value": "cXVlc29wdDoHHwvBMRSaoP149OGZMjlO"
+      },
+      {
+       "label": "No",
+       "value": "cXVlc29wdDpqRmN4HqI7C8WjQ1o7mSLn"
+      }
+     ]
+    }
+   ],
+   "label": "Hast du bereits Erfahrung in der Versicherungswirtschaft?",
+   "required": true
+  }
+ ],
+ "requisition_id": "R11",
+ "title": "AI Associate Insurance (Praktikum/Internship)",
+ "updated_at": "2026-02-03T09:17:58.704Z"
+}

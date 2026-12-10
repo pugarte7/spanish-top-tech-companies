@@ -1,0 +1,14 @@
+{
+ "https://inventada.jobs.personio.de/job/900001/apply?language=es": {
+  "status": 200,
+  "body": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body><script>self.__next_f.push([1,\"3:[\\\"$\\\",\\\"form\\\",null,{\\\"form\\\":{\\\"fields\\\":[{\\\"name\\\":\\\"first_name\\\",\\\"label\\\":\\\"Nombre\\\",\\\"required\\\":true,\\\"type\\\":\\\"text\\\",\\\"options\\\":null,\\\"sortOrder\\\":0},{\\\"name\\\":\\\"last_name\\\",\\\"label\\\":\\\"Apellido\\\",\\\"required\\\":true,\\\"type\\\":\\\"text\\\",\\\"options\\\":null,\\\"sortOrder\\\":0},{\\\"name\\\":\\\"email\\\",\\\"label\\\":\\\"Correo electrónico\\\",\\\"required\\\":true,\\\"type\\\":\\\"text\\\",\\\"options\\\":null,\\\"sortOrder\\\":1},{\\\"name\\\":\\\"phone\\\",\\\"label\\\":\\\"Teléfono\\\",\\\"required\\\":true,\\\"type\\\":\\\"text\\\",\\\"options\\\":null,\\\"sortOrder\\\":2},{\\\"name\\\":\\\"available_from\\\",\\\"label\\\":\\\"Disponible desde\\\",\\\"required\\\":true,\\\"type\\\":\\\"text\\\",\\\"options\\\":null,\\\"sortOrder\\\":3},{\\\"name\\\":\\\"years_of_experience\\\",\\\"label\\\":\\\"Años de experiencia\\\",\\\"required\\\":true,\\\"type\\\":\\\"option\\\",\\\"options\\\":{\\\"0-1\\\":\\\"menos de un año\\\",\\\"1-2\\\":\\\"1-2 años\\\",\\\"2-3\\\":\\\"2-3 años\\\",\\\"3-4\\\":\\\"3-4 años\\\",\\\"4-5\\\":\\\"4-5 años\\\",\\\"5-6\\\":\\\"5-6 años\\\",\\\"6-7\\\":\\\"6-7 años\\\",\\\"7-10\\\":\\\"7-10 años\\\",\\\"10-15\\\":\\\"10-15 años\\\",\\\"15-plus\\\":\\\"más de 15 años\\\"},\\\"sortOrder\\\":4}],\\\"documentCategories\\\":[{\\\"name\\\":\\\"cv\\\",\\\"label\\\":\\\"CV\\\",\\\"required\\\":true,\\\"sortOrder\\\":0},{\\\"name\\\":\\\"cover-letter\\\",\\\"label\\\":\\\"Carta de presentación\\\",\\\"required\\\":true,\\\"sortOrder\\\":1}]},\\\"turnstileSiteKey\\\":\\\"x\\\"}]\\n\"])</script></body></html>"
+ },
+ "https://inventada.jobs.personio.de/job/900001?language=es": {
+  "status": 200,
+  "body": "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body><div class=\"jb-description-item\"><p>Asesor/a inmobiliario/a en una agencia inventada.</p></div></body></html>"
+ },
+ "https://inventada.jobs.personio.de/job/900002/apply?language=es": {
+  "status": 404,
+  "body": ""
+ }
+}
