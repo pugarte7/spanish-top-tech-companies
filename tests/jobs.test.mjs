@@ -527,14 +527,30 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
           jobLocations: [{ location: { name: "Berlin", country: { code: "DE", name: "Germany" } } }] } },
     ]),
     "https://jobs.acme.com/en_US/careers/SearchJobs/": (url) => new URL(url).searchParams.get("jobOffset") === "2" ? `<p>3 results</p><article class="article article--result 1"><h3><a class="link" href="https://jobs.acme.com/en_US/careers/JobDetail/3">Analyst</a></h3><div class="article__header__text__subtitle"><span>Lisbon, Portugal</span> &nbsp;&#8226;&nbsp; <span>Job ID: 3</span></div></article>` : `<p>3 results</p><article class="article article--result 1"><h3><a class="link" href="https://jobs.acme.com/en_US/careers/JobDetail/1">Data Engineer</a></h3><div class="article__header__text__subtitle"><span>Tres Cantos , Madrid , Spain</span> &nbsp;&#8226;&nbsp; <span>Job ID: 1</span></div></article><article class="article article--result 1"><h3><a class="link" href="https://jobs.acme.com/en_US/careers/JobDetail/2">Sales</a></h3><div class="article__header__text__subtitle"><span>Multiple Locations</span> &nbsp;&#8226;&nbsp; <span>Job ID: 2</span></div></article><a href="https://jobs.acme.com/en_US/careers/SearchJobs/?jobRecordsPerPage=2&amp;jobOffset=2">2</a>`,
-    "https://acme.jobs.personio.de/xml": `<?xml version="1.0" encoding="UTF-8"?>
+    "https://jobs.acme.com/en_US/careers/JobDetail/1": `<article class="article"><div class="article__content__view__field custom--banner-title"><div class="article__content__view__field__value">Data Engineer</div></div>
+      <div class="article__content__view__field icon-hands"><div class="article__content__view__field__label">Tipo de contrato</div><div class="article__content__view__field__value">Fijo</div></div>
+      <div class="article__content__view__field"><div class="article__content__view__field__value"><ul><li>Spark</li></ul></div></div></article>`,
+    "https://jobs.acme.com/en_US/careers/JobDetail/2": "<html>no fields</html>",
+    "https://jobs.acme.com/en_US/careers/JobDetail/3": "<html>no fields</html>",
+    "https://careers.talentclue.com/es/company/0123456789abcdef0123456789abcdef/jsoffers/modal":
+      readFileSync("tests/fixtures/talentclue-table.html", "utf8"),
+    "https://acme.talentclue.com/es/job/130793753": readFileSync("tests/fixtures/talentclue-job.html", "utf8"),
+    "https://jobs.acme.es/jobs/qa-1": readFileSync("tests/fixtures/bizneo-posting.html", "utf8"),
+    "https://jobs.acme.es/jobs/dev-2": "<html><main><h1>Developer</h1></main></html>",
+    // Asked in English, then in Spanish (the Spanish one has its text so), then in Catalan.
+    "https://acme.jobs.personio.de/xml": (url) => (new URL(url).searchParams.get("language") === "en" ? `<?xml version="1.0" encoding="UTF-8"?>
 <workzag-jobs>
 <position><id>11</id><office>Spain - Barcelona</office><name>Backend Engineer</name>
 <jobDescriptions><jobDescription><name>Your role</name><value><![CDATA[<p>Build & ship.</p>]]></value></jobDescription></jobDescriptions>
 <employmentType>permanent</employmentType><createdAt>2026-10-20T09:00:00+00:00</createdAt></position>
 <position><id>12</id><office>Munich</office><additionalOffices><office>Madrid</office></additionalOffices><name>Sales</name></position>
 <position><id>13</id><office>Germany - Berlin</office><name>Accountant</name></position>
-</workzag-jobs>`,
+</workzag-jobs>` : `<?xml version="1.0" encoding="UTF-8"?>
+<workzag-jobs>
+<position><id>12</id><office>Munich</office><additionalOffices><office>Madrid</office></additionalOffices><name>Ventas</name>
+<jobDescriptions><jobDescription><name>Tu puesto</name><value><![CDATA[<p>Vender.</p>]]></value></jobDescription></jobDescriptions></position>
+</workzag-jobs>`),
+
   };
   const seen = [];
   const before = globalThis.fetch;
@@ -580,6 +596,9 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
                    "pages with the portal's own offset; a search for Spain places an unplaced posting there");
   assert.ok(seen.some((s) => s.key === "https://jobs.acme.com/en_US/careers/SearchJobs/"));
   assert.deepEqual(spainPostings(avature).map((j) => j.externalId), ["1", "2"]);
+  assert.equal(avature[0].descriptionText.split("\n").filter(Boolean).join(" | "), "Tipo de contrato | Fijo | - Spark",
+               "the posting page's fields, under their labels, without its banner");
+  assert.equal(avature[1].descriptionText, "");
   const sfc = await list("sfclassic", "career2.successfactors.eu/acme", "Spain");
   assert.deepEqual(sfc.map((j) => [j.title, j.locationsRaw]),
                    [["Arquitecto/a .NET", ["Vizcaya, Spain"]], ["Sales & Spend", ["Walldorf, Germany", "Remote, Germany"]]],
@@ -592,11 +611,21 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
                      ["spain", "remote-spain", "us-other"], "a place ending in Spain is in Spain, whatever word spells a state");
     assert.deepEqual(allLocationClasses(["Logroño, La Rioja", "Baton Rouge, LA", "Lafayette, LA 70501"]),
                      ["spain", "us-other"], "LA before a word is the article, not Louisiana");
+    assert.deepEqual(allLocationClasses(["Villanueva de la Cañada, Spain", "Alameda, Málaga, España", "SF - San Fernando, CA, Spain"]),
+                     ["spain"], "a place that ends in Spain is there, whatever Canadian or Californian name it holds");
+    assert.deepEqual(allLocationClasses(["Toronto, Canada", "Alameda, CA"]), ["canada", "bay-area"]);
+    assert.deepEqual(allLocationClasses(["Valdemoro, Madrid, Espagne"]), ["spain"], "Spain in French (Grupo Reifs' pages)");
   }
   const bizneo = await list("bizneo", "jobs.acme.es");
   assert.deepEqual(bizneo.map((j) => [j.externalId, j.locationsRaw[0], j.workplaceType]),
                    [["qa-1", "Madrid, Spain", "hybrid"], ["dev-2", "Remote, Spain", "remote"]],
                    "pages until no next link; the open application is not a posting");
+  assert.equal(bizneo[0].descriptionText.split("\n").filter(Boolean).join(" | "),
+               "Acme busca una persona para probar su producto. | ¿Qué ofrecemos? | - Contrato temporal de 6 meses. | - 20 horas semanales. | Inglés B2. | " +
+               "Requisitos mínimos | - Dos años de experiencia. | Competencias | testing, Selenium | - Ubicación: Madrid | - Jornada laboral: Parcial | - Tipo de contrato: Temporal",
+               "the posting page's sections, skills and fields");
+  assert.equal(bizneo[0].postedAt, "2025-12-28T00:00:00.000Z", "a day with no year is the last one before the crawl");
+  assert.equal(bizneo[1].descriptionText, "", "a page with no description keeps the card's fields");
   assert.ok(seen.some((s) => s.key === "https://jobs.acme.es/jobs"));
   const deel = await list("deel", "acme/11111111-1111-4111-8111-111111111111/22222222-2222-4222-8222-222222222222");
   assert.deepEqual(deel.map((j) => [j.locationsRaw[0], j.url]),
@@ -607,13 +636,41 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   assert.equal(deel[1].compensation, null, "pay the employer hides is not read");
   const avatureFiltered = await list("avature", "jobs.acme.com/en_US/careers", "3183=[8010]&listFilterMode=1");
   assert.ok(seen.some((s) => s.key === "https://jobs.acme.com/en_US/careers/SearchJobs/") && avatureFiltered.length === 3);
+  {
+    const { avatureAdapter, avaturePlace } = await import("../lib/ats/sources/avature.js");
+    const enel = { board: "jobs.enel.com/en_US/careers/JobOpeningsSpain", query: "-" };
+    assert.equal(avatureAdapter.listUrl(enel), "https://jobs.enel.com/en_US/careers/JobOpeningsSpain/?search=", "a portal's own country page");
+    assert.equal(avaturePlace("", enel), "Spain");
+  }
   const personio = await list("personio", "acme");
   assert.deepEqual(personio.map((j) => j.locationsRaw), [["Barcelona, Spain"], ["Munich", "Madrid"], ["Berlin, Germany"]],
                    "\"Country - City\" is turned round; additional offices are kept");
   assert.deepEqual(spainPostings(personio).map((j) => j.externalId), ["11", "12"]);
   assert.match(personio[0].descriptionText, /Build & ship/);
+  assert.match(personio[1].descriptionText, /Vender/, "a position with no English text has its Spanish one");
+  assert.equal(personio[1].title, "Sales", "the English feed's fields stay");
   assert.equal(personio[0].url, "https://acme.jobs.personio.de/job/11?language=en");
   assert.match(personio[0].postedAt, /^2026-10-20/);
+  const talentclue = await list("talentclue", "acme/0123456789abcdef0123456789abcdef");
+  assert.deepEqual(talentclue.map((j) => [j.externalId, j.locationsRaw[0], j.url]),
+                   [["130793753", "Carcaixent, Valencia/València, Spain", "https://acme.talentclue.com/es/job/130793753"],
+                    ["130447176", "Girona, Spain", "https://acme.talentclue.com/ca/job/130447176"]],
+                   "the store's open application is not a posting; a blank country is Spain; each posting in its own language");
+  assert.deepEqual(spainPostings(talentclue).map((j) => j.externalId), ["130793753", "130447176"]);
+  assert.match(talentclue[0].descriptionText, /vendedores\/as deportistas[\s\S]*fines de semana/);
+  assert.equal(talentclue[0].postedAt, "2026-11-30");
+  assert.equal(talentclue[1].descriptionText, "", "a posting page that cannot be read keeps the table's fields");
+  {
+    const { parseTalentCluePage } = await import("../lib/ats/sources/talentclue.js");
+    const page = parseTalentCluePage(`<div class="job-description"><div class="intro description-block"><div class="job-description__title-wrapper">
+      <h2 class="job-description__title">Acme</h2></div><div class="job-description__content"><p>Somos <strong>Acme</strong>.</p></div></div>
+      <div class="requirements description-block"><div class="job-description__title-wrapper"><h2 class="job-description__title">Requisitos</h2></div>
+      <div class="job-description__content"><ul><li>Carnet B</li></ul></div></div></div>
+      <ul class="job-summary__list"><li class="job-summary__row"><div class="job-summary__content"><span class="job-summary__text"><strong>Jornada:</strong> Parcial</span></div></li></ul>
+      <ul class="job-summary__list"><li class="job-summary__row"><div class="job-summary__content"><span class="job-summary__text"><strong>Jornada:</strong> Parcial</span></div></li></ul>`);
+    assert.deepEqual(page, { jsonld: {}, blocks: "<h3>Acme</h3><p>Somos <strong>Acme</strong>.</p>\n<h3>Requisitos</h3><ul><li>Carnet B</li></ul>", summary: ["Jornada: Parcial"] },
+                     "a page without JSON-LD gives its description blocks and its summary, once");
+  }
   globalThis.fetch = before;
 
   // Board recognition, for scripts/boards.mjs.
