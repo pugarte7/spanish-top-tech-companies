@@ -1728,67 +1728,34 @@ report("form_access tells a form behind a sign-in or off the API from one read",
   formAccess({ form_source: null, questions: null }).form_access === "no_reader" &&
   formAccess({ form_source: null, questions: null }).form_read === false);
 
-// --- Company size ------------------------------------------------------------------
-const sizeOfSlug = (slug) => data.companies.find((c) => c.levels === slug)?.size ?? null;
-const sized = (await run("find_jobs", { company_size: "51-200, 201-1000" })).structuredContent;
+// --- find_jobs by company ------------------------------------------------------------
+// Clients cache the tool list and keep installed copies of the skill, so a call may
+// carry an argument the tool does not take: company_size is one they send.
 const unsized = (await run("find_jobs", {})).structuredContent;
-report("find_jobs: company_size keeps the postings of employers in those buckets and says how many had no size",
-  sized.matches > 0 && sized.matches < unsized.matches &&
-  sized.jobs.every((j) => ["51-200", "201-1000"].includes(j.company_size) && j.company_size === sizeOfSlug(j.slug)) &&
-  sized.left_out_without_company_size >= 1 && sized.filters.company_size.length === 2 && /worldwide/.test(sized.company_size_note), sized.filters);
-const sizeMiss = (await run("find_jobs", { company_size: "1-50", company: "glovo" })).structuredContent;
-report("find_jobs: a size nothing matches says what dropping it would find",
-  sizeMiss.matches === 0 && sizeMiss.no_match.without_each_filter.some((w) => w.drop === "company_size" && w.matches > 0), sizeMiss.no_match);
-report("company_size outside the buckets is refused with the buckets", /company_size is one of 1-50/.test(
-  (await run("find_jobs", { company_size: "huge" })).content[0].text));
-const sizedTop = (await run("top_companies", { company_size: "5001+", limit: 200 })).structuredContent;
-report("top_companies: company_size keeps the employers of that size",
-  sizedTop.companies_listed > 0 && sizedTop.result.every((r) => r.company_size === "5001+") &&
-  sizedTop.companies_listed === data.companies.filter((c) => c.size === "5001+").length, sizedTop.companies_listed);
-const branchCompany = data.companies.find((c) => c.branch);
-const branchAnswer = (await run("company_salaries", { name: branchCompany.name })).structuredContent;
-report("a branch's headcount is shown without a bucket", branchAnswer.company_size.bucket === null &&
-  branchAnswer.company_size.employees === branchCompany.employees && /subsidiary/.test(branchAnswer.company_size.covers), branchAnswer.company_size);
-
-const described = { ...data, companies: data.companies.map((c) => c === branchCompany ? { ...c,
-  about: { es: "Software de nóminas para pymes.", en: "Payroll software for small companies." },
-  latest: { es: "Abrió oficina en Málaga.", en: "It opened an office in Málaga.", date: "2026-11-03",
-            source: "Expansión", url: "https://news.example/1" } } : c) };
-const withContext = await company(described, branchCompany.name, {}, { jobs: index, companies: table });
-report("company_salaries: what the company does and its latest news, with the note on how to use it",
-  withContext.about.en === "Payroll software for small companies." && withContext.latest_news.date === "2026-11-03" &&
-  withContext.latest_news.url === "https://news.example/1" && /not a verified fact/.test(withContext.latest_news_note),
-  withContext);
-const bare = { ...data, companies: data.companies.map(({ about, latest, ...c }) => c) };
-const withoutContext = await company(bare, branchCompany.name, {}, { jobs: index, companies: table });
-report("company_salaries: a company with neither carries no empty field",
-  !("about" in withoutContext) && !("latest_news" in withoutContext) && !("latest_news_note" in withoutContext));
+report("an argument a tool does not declare is ignored: company_size changes no answer",
+  JSON.stringify((await run("find_jobs", { company_size: "51-200" })).structuredContent) === JSON.stringify(unsized) &&
+  JSON.stringify((await run("top_companies", { company_size: "huge", limit: 5 })).structuredContent) ===
+    JSON.stringify((await run("top_companies", { limit: 5 })).structuredContent));
 
 const soloJob = { ...index.jobs[0], id: "ashby:solo:1", slug: null, company: "Solo", title: "Backend Engineer" };
-const withSolo = { ...data, employers: [{ name: "Solo", levels: "solo", board: "ashby:solo", url: "https://jobs.ashbyhq.com/solo",
-  size: "51-200", employees: 120, about: { es: "Hace cosas.", en: "It makes things." },
-  latest: { es: "Abrió oficina.", en: "It opened an office.", date: "2026-11-03", source: "Expansión", url: "https://news.example/2" } }] };
+const withSolo = { ...data, employers: [{ name: "Solo", levels: "solo", url: "https://jobs.ashbyhq.com/solo" }] };
 const soloEnv = { jobs: { ...index, jobs: [...index.jobs, soloJob] }, companies: table };
-const soloFound = flat(await answer(withSolo, { jsonrpc: "2.0", id: 1, ...tool("find_jobs", { company_size: "51-200", limit: 100 }) }, soloEnv))
+const soloFound = flat(await answer(withSolo, { jsonrpc: "2.0", id: 1, ...tool("find_jobs", { limit: 100 }) }, soloEnv))
   .result.structuredContent;
-report("find_jobs gives an employer known only by its board its size, and the size filter keeps it",
-  soloFound.jobs.some((j) => j.id === "ashby:solo:1" && j.company_size === "51-200"), soloFound.matches);
 const soloCard = soloFound.companies.find((c) => c.company === "Solo");
-report("find_jobs answers by company: each once, with what it does, its news and its postings under it",
-  soloCard.company_about.en === "It makes things." && soloCard.company_news.date === "2026-11-03" &&
-  soloCard.company_size === "51-200" && soloCard.postings.length === 1 && soloCard.postings[0].id === "ashby:solo:1" &&
-  !("company" in soloCard.postings[0]) && !("company_about" in soloCard.postings[0]) && !("jobs" in JSON.parse(JSON.stringify({ ...soloFound, jobs: undefined }))) &&
+const CARD = ["company", "slug", "tier", "salary_context", "postings"];
+report("find_jobs answers by company: each once, with its median and its postings under it",
+  soloCard.postings.length === 1 && soloCard.postings[0].id === "ashby:solo:1" &&
+  !("company" in soloCard.postings[0]) && !("jobs" in JSON.parse(JSON.stringify({ ...soloFound, jobs: undefined }))) &&
+  soloFound.companies.every((c) => Object.keys(c).every((k) => CARD.includes(k))) &&
   new Set(soloFound.companies.map((c) => c.slug ?? c.company)).size === soloFound.companies.length &&
   soloFound.companies.reduce((n, c) => n + c.postings.length, 0) === soloFound.returned &&
   soloFound.companies.every((c) => ("salary_context" in c) !== c.postings.some((j) => "salary_context" in j)) &&
-  /Line 1/.test(soloFound.show_as) && /No notes section/.test(soloFound.show_as), soloCard);
+  /one block/.test(soloFound.show_as) && /table of its postings/.test(soloFound.show_as), soloCard);
 const solo = await company(withSolo, "solo", {}, soloEnv);
-report("company_salaries answers for an employer known only by its board: size, sentence and news, no salaries",
-  solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.company_size.employees === 120 &&
-  solo.about.en === "It makes things." && solo.latest_news.date === "2026-11-03" && solo.groups.length === 0 &&
+report("company_salaries answers for an employer known only by its board: no salaries, and where its postings are",
+  solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.groups.length === 0 &&
   /find_jobs with company 'Solo'/.test(solo.reason), solo);
-report("list_filters gives the size buckets", (await run("list_filters", {})).structuredContent.company_sizes.join() ===
-  "1-50,51-200,201-1000,1001-5000,5001+");
 
 console.log(failed ? `${failed} failed` : "api/mcp.js answers as expected");
 process.exit(failed ? 1 : 0);

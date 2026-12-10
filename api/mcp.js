@@ -26,7 +26,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "2.0.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.0.0" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -45,11 +45,6 @@ const SELECTION = {
            "or a bucket such as 5-7. Omit for any experience." },
 };
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
-// How many people the employer has, in data.sizes.buckets. A string, commas
-// between several, for the same reason as `years`.
-const COMPANY_SIZE = (data) => ({ type: "string", description: "The employer's headcount: one of " +
-  `${(data.sizes?.buckets ?? []).join(", ")}, or several with commas (1-50,51-200 for under 200 people). ` +
-  "The whole company or group, worldwide. Companies whose headcount is not on file are left out." });
 
 // Every tool once: what tools/list shows of it, and what a call runs. `run` gets
 // the data, the arguments and `env`: where the job index comes from and how
@@ -80,12 +75,10 @@ const TOOLS = {
                    "base, highest first, down to one salary; companies with fewer than " +
                    `${data.min_ranked ?? 3} salaries in the selection come after the rest. Each says ` +
                    `how many people its figures come from, and few: true marks fewer than ${data.min_group}. ` +
-                   "Use search to look one company up within the selection, and company_size to keep " +
-                   "employers of a given headcount.",
+                   "Use search to look one company up within the selection.",
       inputSchema: { type: "object", properties: {
         ...SELECTION,
         search: { type: "string", description: "Filter companies by name." },
-        company_size: COMPANY_SIZE(data),
         limit: { type: "integer", minimum: 1, maximum: 200, default: 20 } } } }),
     run: (data, args, env) => topCompanies(data, args, env),
     measure: (out) => ({ result_count: out.companies_listed ?? 0 }),
@@ -96,9 +89,7 @@ const TOOLS = {
                    "by role, region or experience wherever it has salaries. Each figure says how " +
                    `many people it comes from, and few: true marks fewer than ${data.min_group}. Give ` +
                    "a role, region or years to see the groups within it, combinations included. " +
-                   "Where on file, about says in one sentence what the company does and latest_news " +
-                   "gives one recent headline about its business, both in Spanish and English. " +
-                   "A company the site knows only by its job board answers with those and no salaries. " +
+                   "A company the site knows only by its job board has no salaries here, and the answer says so. " +
                    "A name the site does not list gets close names to try. Companies listed apart under a " +
                    "name that starts like it (BBVA and BBVA Technology) come back in related_companies.",
       inputSchema: { type: "object", required: ["name"], properties: {
@@ -126,9 +117,8 @@ const TOOLS = {
                    "that post work open to Spain and state its pay or have a salary in Spain on Levels.fyi, " +
                    "from their public job boards " +
                    "(Greenhouse, Lever, Ashby, Workday and others), refreshed daily. Filter by text, " +
-                   "role, region or remote, workplace, level, the person's years of experience, company, " +
-                   "company size and minimum salary. The answer is companies: each employer once, with its size, what it " +
-                   "does (company_about), one recent headline about it (company_news) and its median base " +
+                   "role, region or remote, workplace, level, the person's years of experience, company " +
+                   "and minimum salary. The answer is companies: each employer once, with its median base " +
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
                    "read from the posting, its keywords (skills, tools, industries and spoken languages " +
                    "read from the description), and " +
@@ -166,7 +156,6 @@ const TOOLS = {
                  "a range such as 3-4 or a bucket such as 2-4: leaves out postings whose description asks for more. Postings " +
                  "that state no figure stay." },
         company: { type: "string", description: "Company name or slug, e.g. Glovo." },
-        company_size: COMPANY_SIZE(data),
         min_salary_eur: { type: "integer", minimum: 0, description: "Gross euros a year. Checked " +
                           "against the posting's own salary when it states one in EUR a year, " +
                           "else against the company's median base for the role." },
@@ -479,60 +468,19 @@ function companyRoles(data, table) {
 
 const rowOf = (table, r) => Object.fromEntries(table.fields.map((f, k) => [f, r[k]]));
 
-// Company size: data.json's companies carry `size` (a bucket of
-// data.sizes.buckets), `employees` and `branch` where a headcount is on file
-// (data/sizes.json, added by site.py). A branch's figure is one office or the
-// Spanish subsidiary of a larger group: shown, never bucketed.
-function resolveSizes(data, value) {
-  if (blank(value)) return null;
-  const buckets = data.sizes?.buckets ?? [];
-  const asked = (Array.isArray(value) ? value : String(value).split(/[,;]|\s+or\s+|\s+o\s+/))
-    .map((x) => String(x).replace(/\s+/g, "").replace(/[–—]/g, "-")).filter(Boolean);
-  if (!buckets.length || !asked.length || asked.some((x) => !buckets.includes(x)))
-    throw new QueryError(`company_size is one of ${buckets.join(", ")}, or several with commas`);
-  return new Set(asked);
-}
-const sizeOf = (c) => (c?.size || c?.employees != null ? { bucket: c.size ?? null, employees: c.employees ?? null,
-  covers: c.branch ? "one office or the Spanish subsidiary of a larger group, so it has no bucket"
-    : "the whole company or group, worldwide" } : null);
-const SIZE_NOTE = "company_size is the employer's headcount from public sources (annual reports, company " +
-  "pages, third-party estimates), for the whole company or group worldwide, not its team in Spain; a " +
-  "company whose headcount is not on file, or is known only for its Spanish branch, matches no bucket.";
-// What the company does and the last thing that happened at it: data.json's
-// companies carry `about` ({es, en}, data/about.json, written by an outside agent
-// and checked by scripts/about.py) and `latest` ({es, en, date, source, url},
-// data/news.json, a model's restatement of one news headline, scripts/news.py),
-// both added by site.py and either one missing for many companies.
-const contextOf = (c) => ({
-  ...(c?.about ? { about: { es: c.about.es, en: c.about.en } } : {}),
-  ...(c?.latest ? { latest_news: { es: c.latest.es, en: c.latest.en, date: c.latest.date,
-                                   source: c.latest.source ?? null, url: c.latest.url },
-                    latest_news_note: NEWS_NOTE } : {}) });
-const NEWS_NOTE = "latest_news is one recent news headline about the company's business (a funding round, " +
-  "an acquisition, layoffs, an opening, a contract, results, a launch), restated in one sentence by a " +
-  "language model, with the headline's date, outlet and link. It is a pointer, not a verified fact and " +
-  "not the whole picture: give it with its date and link, add nothing to it, and leave any judgement " +
-  "of the company to the person.";
-// How find_jobs' results are shown. An agent given the news apart from the
-// postings put it in a notes section at the end of its answer (2026-11-24).
-const SHOW_AS = "Show each entry of companies as one block, in this order, and put nothing about a company " +
-  "anywhere else in your answer. Line 1: the company's name in bold, its size (company_size, as employees) and " +
-  "its median base (salary_context: the figure and how many people it comes from; when it is not for the " +
-  "posting's role, say for which roles), joined by a middle dot. Line 2: what it does (company_about, in the " +
-  "person's language), as it is. Line 3, only when there is company_news: 'News:' and its sentence, with the " +
-  "outlet, the date and the link. Then a table of its postings: position, place (location and workplace), " +
-  "level and experience (seniority and years_asked), posted (posted_at or first_seen); add a salary column " +
-  "when a posting states one, and a median column when the postings of a company carry their own " +
-  "salary_context. Write 'not stated' for what a posting does not say. No notes section, footer or summary " +
-  "holds what a company does or its news, and none is left out to save space. company_news is one recent " +
-  "headline about the company's business restated in one sentence by a language model: a pointer, not a " +
-  "verified fact. Add nothing to it and leave any judgement of the company to the person.";
-// find_jobs' results by company, each company once with what is known of it
-// and its postings under it: the flat list repeated the company in every
-// posting, and agents showed it as a table of jobs with the companies' news
-// in a notes section (2026-11-24). Companies keep the order of their best
-// posting. salary_context goes up to the company when its postings share one.
-const COMPANY_FIELDS = ["company", "slug", "tier", "company_size", "company_about", "company_news"];
+// How an agent is asked to show find_jobs' results: in the answer's own
+// shape, one block per company.
+const SHOW_AS = "Show each entry of companies as one block: the company's name in bold and its median base " +
+  "(salary_context: the figure and how many people it comes from; when it is not for the posting's role, " +
+  "say for which roles), joined by a middle dot, then a table of its postings: position, place (location " +
+  "and workplace), level and experience (seniority and years_asked), posted (posted_at or first_seen); add " +
+  "a salary column when a posting states one, and a median column when the postings of a company carry " +
+  "their own salary_context. Write 'not stated' for what a posting does not say.";
+// find_jobs' results by company, each company once with its postings under
+// it: the flat list repeated the company in every posting. Companies keep the
+// order of their best posting. salary_context goes up to the company when its
+// postings share one.
+const COMPANY_FIELDS = ["company", "slug", "tier"];
 function byCompany(jobs) {
   const groups = new Map();
   for (const job of jobs) {
@@ -550,22 +498,6 @@ function byCompany(jobs) {
 }
 // The postings of a find_jobs answer as one list, each with its company's fields again.
 export const flatJobs = (out) => (out?.companies ?? []).flatMap(({ postings, ...c }) => postings.map((j) => ({ ...c, ...j })));
-const BY_SLUG = new WeakMap();
-const companyBySlug = (data, slug) => {
-  if (!BY_SLUG.has(data)) BY_SLUG.set(data, new Map(data.companies.filter((c) => c.levels).map((c) => [c.levels, c])));
-  return BY_SLUG.get(data).get(slug) ?? null;
-};
-// An employer the site knows only by its job board (data.employers, from
-// data/remote-boards.json) has no salaries here and so no slug on its
-// postings: it is found by the board in the posting's id, and carries the
-// same size, sentence and news as a listed company.
-const BY_BOARD = new WeakMap();
-const employerOf = (data, job) => {
-  const listed = companyBySlug(data, job?.slug);
-  if (listed) return listed;
-  if (!BY_BOARD.has(data)) BY_BOARD.set(data, new Map((data.employers ?? []).map((e) => [e.board, e])));
-  return BY_BOARD.get(data).get(String(job?.id ?? "").split(":").slice(0, 2).join(":").toLowerCase()) ?? null;
-};
 
 // A company's figures as the table shows them, flagged when fewer than
 // min_group people are behind them.
@@ -584,20 +516,17 @@ export async function topCompanies(data, args = {}, env = {}) {
   if (!found?.length) return { selection, result: null, reason: "no company has salaries for " +
     "this selection; widen it (drop region or years)", ...note };
   const want = norm(args.search);
-  const sizes = resolveSizes(data, args.company_size);
   const rows = [];
   for (const r of found) {
     const a = rowOf(table, r), c = data.companies[a.c];
     if (want && !norm(c.name).includes(want)) continue;
-    if (sizes && !sizes.has(c.size)) continue;
-    rows.push({ company: c.name, url: c.url, ...companyFigures(data, a), company_size: c.size ?? null });
+    rows.push({ company: c.name, url: c.url, ...companyFigures(data, a) });
   }
   const shown = rows.slice(0, limit);
   const ranked = data.min_ranked ?? 3;
   const close = want && !rows.length
     ? closeNames(found.map((r) => data.companies[rowOf(table, r).c]), args.search) : [];
-  return { selection, ...(sizes ? { company_size: [...sizes], company_size_note: SIZE_NOTE } : {}),
-           companies_listed: rows.length,
+  return { selection, companies_listed: rows.length,
            order: `By median base, highest first, as on the site's companies table; a company with ` +
              `fewer than ${ranked} salaries in the selection comes after every company with ${ranked} or more.`,
            ...(shown.some((x) => x.few) ? { few_note: fewNote(data) } : {}),
@@ -677,12 +606,11 @@ export async function company(data, name, args = {}, env = {}) {
   const exact = companies.filter(([c]) => norm(c.name) === want || (c.levels && norm(c.levels) === want));
   if (exact.length) matches = exact;
   if (want && !matches.length) {
-    // Known only by its board: no salaries, and the rest as for any company.
+    // Known only by its board (data.employers, from data/remote-boards.json): no salaries.
     const known = (data.employers ?? []).filter((e) => norm(e.name) === want || norm(e.levels ?? "") === want);
     if (known.length === 1) {
       const [e] = known, open = await openPostings(env, e.name);
-      return { company: e.name, url: e.url, cities: [], salaries_in_spain: 0,
-               company_size: sizeOf(e), ...contextOf(e), selection, groups: [],
+      return { company: e.name, url: e.url, cities: [], salaries_in_spain: 0, selection, groups: [],
                reason: "no salaries in Spain on file for this company: the site lists it for its job " +
                  "board, which posts work open to Spain" + (open ? `, ${open} posting${open === 1 ? "" : "s"} ` +
                  `today (find_jobs with company '${e.name}')` : "") + ". salary_stats gives the market " +
@@ -735,8 +663,7 @@ export async function company(data, name, args = {}, env = {}) {
     return { company: o.name, url: o.url, salaries_in_spain: o.n ?? null,
              selection_figures: r ? companyFigures(data, rowOf(table, r)) : null };
   });
-  return { company: c.name, url: c.url, cities: c.cities, salaries_in_spain: c.n ?? null,
-           company_size: sizeOf(c), ...contextOf(c), selection,
+  return { company: c.name, url: c.url, cities: c.cities, salaries_in_spain: c.n ?? null, selection,
            groups, ...(groups.length ? {} : { reason: "no salaries at this company for the selection; " +
              "drop role, region or years" }),
            ...(related.length ? { related_companies: related, related_note: "Listed apart on the site under a " +
@@ -761,7 +688,6 @@ export function filters(data) {
   return {
     roles: data.roles.map((r) => ({ slug: r.slug, name: r.name })),
     regions: data.regions, years: data.years,
-    company_sizes: data.sizes?.buckets ?? null, company_sizes_as_of: data.sizes?.as_of ?? null,
     min_group: data.min_group,
     min_ranked: data.min_ranked ?? null,
     quartile_min: data.quartile_min ?? null, round_eur: data.round_eur ?? null,
@@ -1112,7 +1038,7 @@ function prepared(data, index) {
 }
 
 // One result as find_jobs returns it.
-function posting({ p, role, context, basis, matched, viaKeywords, size, employer }, also, withTerms) {
+function posting({ p, role, context, basis, matched, viaKeywords }, also, withTerms) {
   const job = p.job;
   return {
     id: job.id, title: job.title, company: job.company, slug: job.slug, tier: job.tier ?? null,
@@ -1120,10 +1046,7 @@ function posting({ p, role, context, basis, matched, viaKeywords, size, employer
     workplace: job.workplace ?? null, department: job.department ?? null,
     posted_at: job.posted_at ?? null, ...(!job.posted_at && job.seen ? { first_seen: job.seen } : {}), url: job.url, ats: job.ats, salary: job.salary ?? null,
     role, roles: p.roles, seniority: p.seniority, years_asked: p.years, keywords: [...p.keywords],
-    salary_context: context, company_size: size ?? null,
-    ...(employer?.about ? { company_about: { es: employer.about.es, en: employer.about.en } } : {}),
-    ...(employer?.latest ? { company_news: { es: employer.latest.es, en: employer.latest.en, date: employer.latest.date,
-                                             source: employer.latest.source ?? null, url: employer.latest.url } } : {}),
+    salary_context: context,
     ...(p.longOpen ? { long_open: true } : {}),
     ...(basis ? { min_salary_checked_against: basis } : {}),
     ...(withTerms ? { matched_terms: matched } : {}),
@@ -1139,7 +1062,6 @@ function posting({ p, role, context, basis, matched, viaKeywords, size, employer
 const NEUTRAL = {
   min_salary_eur: { minSalary: null }, years: { years: null }, seniority: { seniority: null },
   workplace: { workplace: null }, region: { inRegion: () => true, inCity: null },
-  company_size: { sizes: null },
   company: { company: "" }, role: { roleTest: () => true, special: null, classified: false },
   query: { terms: [], tellingTerms: false },
 };
@@ -1232,7 +1154,6 @@ export async function findJobs(data, args = {}, env = {}) {
   const limit = resolveJobLimit(args.limit);
   const exclude = resolveExclude(args.exclude);
   const company = words(args.company);
-  const sizes = resolveSizes(data, args.company_size);
   // Without the companies table the postings still come, with no salary_context.
   const [index, table] = await Promise.all([jobIndex(env),
     companyTable(env).catch((e) => { if (e instanceof Unavailable) return null; throw e; })]);
@@ -1251,9 +1172,9 @@ export async function findJobs(data, args = {}, env = {}) {
   // One pass over the index with a set of filters; the no-match advice runs
   // it again with one filter dropped at a time.
   const filtersSet = { company, terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
-                       sizes, special, classified, roleSlug };
+                       special, classified, roleSlug };
   const pass = (g) => {
-    let excluded = 0, unknownPay = 0, yearsUnstated = 0, unknownSize = 0;
+    let excluded = 0, unknownPay = 0, yearsUnstated = 0;
     const found = [];
     for (const p of prepared(data, index)) {
       const job = p.job;
@@ -1279,8 +1200,6 @@ export async function findJobs(data, args = {}, env = {}) {
       if (g.seniority && p.seniority !== g.seniority && !(g.seniority === "mid" && p.seniority === null)) continue;
       if (g.levels && !g.levels.has(p.seniority ?? "mid")) continue;
       if (g.years && p.years && p.years[0] > g.years.years) continue;
-      const employer = employerOf(data, job), size = employer?.size ?? null;
-      if (g.sizes && !g.sizes.has(size)) { if (!size) unknownSize++; continue; }
       const jobRole = g.special ? g.special.slug
         : g.classified && p.roles.includes(g.roleSlug) ? g.roleSlug : p.roles[0] ?? null;
       const context = salaryContext(data, table, job, jobRole, jobRole ? [jobRole, ...p.roles] : p.roles);
@@ -1293,8 +1212,7 @@ export async function findJobs(data, args = {}, env = {}) {
       }
       if (g.years && !p.years) yearsUnstated++;
       const figure = own ? (own[0] + own[1]) / 2 : context?.for_this_role ? context.company_median_base_eur : null;
-      found.push({ figure, posted: job.posted_at ?? "", p, role: jobRole, context, basis, matched, viaKeywords, score, distinct,
-                   size, employer });
+      found.push({ figure, posted: job.posted_at ?? "", p, role: jobRole, context, basis, matched, viaKeywords, score, distinct });
     }
     // A city keeps the postings that name it; when none does, the whole region stays.
     const named = g.inCity ? found.filter((f) => g.inCity.test(f.p)) : [];
@@ -1309,9 +1227,9 @@ export async function findJobs(data, args = {}, env = {}) {
       if (groups.has(f.p.group)) groups.get(f.p.group).also.push(f.p.job);
       else groups.set(f.p.group, { f, also: [] });
     }
-    return { found, named, results: [...groups.values()], excluded, unknownPay, yearsUnstated, unknownSize };
+    return { found, named, results: [...groups.values()], excluded, unknownPay, yearsUnstated };
   };
-  const { found, named, results, excluded, unknownPay, yearsUnstated, unknownSize } = pass(filtersSet);
+  const { found, named, results, excluded, unknownPay, yearsUnstated } = pass(filtersSet);
   const jobs = results.slice(0, limit).map(({ f, also }) => posting(f, also, terms.length > 0));
   // A query word no result matches: "software architect" under role software-engineer gave 344
   // Software Engineers through "software" alone, architects being solution architects (2026-11-13).
@@ -1337,8 +1255,7 @@ export async function findJobs(data, args = {}, env = {}) {
                years: years?.read ?? null,
                ...(years ? { years_rule: `postings asking at most ${years.read} years of experience, by the ` +
                  "figure in their description; postings that state none are kept" } : {}),
-               company: company || null, company_size: sizes ? [...sizes] : null,
-               min_salary_eur: minSalary, excluded },
+               company: company || null, min_salary_eur: minSalary, excluded },
     postings_in_index: index.jobs.length, postings_matched: found.length,
     matches: results.length, returned: jobs.length,
     ...(unmatched.length ? { unmatched_terms: unmatched, unmatched_note: "No posting under these filters " +
@@ -1351,14 +1268,12 @@ export async function findJobs(data, args = {}, env = {}) {
       "job_questions and exclude)",
     ...(minSalary !== null ? { left_out_without_salary_figure: unknownPay } : {}),
     ...(years ? { kept_without_years_figure: yearsUnstated } : {}),
-    ...(sizes ? { left_out_without_company_size: unknownSize, company_size_note: SIZE_NOTE } : {}),
     ...(jobs.some((j) => j.long_open) ? { long_open_note: `long_open: true marks a posting first published over ${LONG_OPEN_DAYS} ` +
       "days ago (or, when its board gives no date, first_seen in this index that long ago) and still listed, ranked after the others that match as well: often an opening the company keeps " +
       "open all year, sometimes one it never took down. Say so when you show it." } : {}),
     ...(results.length ? {} : noMatch({ data, index, args, filtersSet, pass, withTerms: terms.length > 0,
       dropped: { min_salary_eur: minSalary !== null, years: Boolean(years), seniority: Boolean(seniority),
-                 workplace: Boolean(workplace), region: Boolean(regionAsked), company_size: Boolean(sizes),
-                 query: terms.length > 0,
+                 workplace: Boolean(workplace), region: Boolean(regionAsked), query: terms.length > 0,
                  role: Boolean(role), company: Boolean(company) } })),
     ...(results.length > jobs.length ? { more: `${results.length - jobs.length} more match; narrow the ` +
         "filters, or call again with the ids shown so far (also_posted_as included) added to exclude." } : {}),
@@ -2814,10 +2729,8 @@ export function applicationGuide(args = {}, env = {}) {
         "what they say. Ask in one message for what is missing: CV, roles, regions or remote, " +
         "workplace, the salary they ask for, work authorization.",
       "Call find_jobs with their preferences, and pass every job id in the Applications table in exclude.",
-      "Show the shortlist as find_jobs' show_as says: one block per company (name, size and median; what " +
-      "it does; its news), then a table of its postings. Nothing about a company goes in a notes section " +
-      "apart from it. " +
-      "Let the person choose. " +
+      "Show the shortlist as find_jobs' show_as says: one block per company (its name and median), then a " +
+        "table of its postings. Let the person choose. " +
         "Record the ones they turn down too, so they are excluded next time.",
       "Call job_questions for each chosen posting. Draft the who=agent answers, and a cover letter " +
         "where the form takes one, from the CV and the state document.",

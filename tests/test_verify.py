@@ -16,7 +16,6 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import enrich  # noqa: E402
 import lib  # noqa: E402
 import verify  # noqa: E402
 
@@ -78,11 +77,48 @@ check("a miss older than RECHECK_DAYS is asked about again",
 check("no salary reaches the issue", "50000" not in verify.issue_body(todo))
 
 BODY = verify.issue_body(todo)
-me = enrich.ANSWERER
+me, other = verify.ANSWERER, "someone-else"
 
 
-def said(body: str) -> dict:
-    return {"author": {"login": me}, "body": body}
+def said(body: str, login: str = me) -> dict:
+    return {"author": {"login": login}, "body": body}
+
+
+good_comment = "Here:\n```json\n" + json.dumps(example) + "\n```"
+check("the last JSON block of a comment is read",
+      verify.json_block("x\n```json\n{\"a\": 1}\n```\n```json\n{\"a\": 2}\n```") == {"a": 2})
+check("a block left open at the end is read", verify.json_block("```json\n{\"a\": 1}\n") == {"a": 1})
+check("no answer yet leaves the issue pending",
+      verify.reply([said("hi", other), said("looking")]) == ("pending", None))
+check("the answerer's last JSON is read", verify.reply([said(good_comment)]) == ("answer", example))
+check("another account's JSON is ignored and does not hide the answer",
+      verify.reply([said(good_comment), said(good_comment.replace("acme", "evil"), other)]) == ("answer", example))
+check("a comment without JSON after the answer does not hide it",
+      verify.reply([said(good_comment), said("thanks")]) == ("answer", example))
+check("NEEDS_HUMAN is read as such",
+      verify.reply([said("NEEDS_HUMAN: two companies share the name")]) == ("needs-human", None))
+check("an answer this script already replied to is handled",
+      verify.reply([said(good_comment), said(verify.MARK + "\nNot stored")]) == ("handled", None))
+check("a new answer after a rejection is read again",
+      verify.reply([said(verify.MARK + "\nNot stored"), said(good_comment)]) == ("answer", example))
+check("a JSON block that does not parse is an answer to send back",
+      verify.reply([said("```json\n{oops\n```")]) == ("answer", None))
+split = lambda slugs: "```json\n" + json.dumps({"companies": [{"slug": slug} for slug in slugs]}) + "\n```"
+check("an answer split over comments is read whole, the newest item winning",
+      verify.reply([said(split(["a", "b"])), said(split(["b", "c"]))])
+      == ("answer", {"companies": [{"slug": "a"}, {"slug": "b"}, {"slug": "c"}]}))
+check("a comment that is JSON without a fence is an answer",
+      verify.reply([said(json.dumps(example))]) == ("answer", example))
+check("answers before this script's note are not read again",
+      verify.reply([said(split(["a"])), said(verify.MARK), said(split(["b"]))])
+      == ("answer", {"companies": [{"slug": "b"}]}))
+
+saved_gh = verify.gh
+verify.gh = lambda *args, **kw: json.dumps([{"number": n} for n in range(verify.OPEN_MAX - 3)])
+check("there is room for issues only up to OPEN_MAX open ones", verify.room() == 3)
+verify.gh = lambda *args, **kw: json.dumps([{"number": n} for n in range(verify.OPEN_MAX + 40)])
+check("with more open than that there is room for none", verify.room() == 0)
+verify.gh = saved_gh
 
 
 def run_collect(items: list[dict], on_file: list[dict]):
@@ -91,11 +127,11 @@ def run_collect(items: list[dict], on_file: list[dict]):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         names = ("issues", "comments_of", "note")
-        kept = {n: getattr(enrich, n) for n in names}
+        kept = {n: getattr(verify, n) for n in names}
         kept_lib = (lib.load_companies, lib.save_companies, verify.NONE)
-        enrich.issues = lambda label: [{"number": 7, "title": "t", "body": BODY}]
-        enrich.comments_of = lambda number: [said("```json\n" + json.dumps({"companies": items}) + "\n```")]
-        enrich.note = lambda number, text, label=None: notes.append((text, label))
+        verify.issues = lambda label: [{"number": 7, "title": "t", "body": BODY}]
+        verify.comments_of = lambda number: [said("```json\n" + json.dumps({"companies": items}) + "\n```")]
+        verify.note = lambda number, text, label=None: notes.append((text, label))
         lib.load_companies = lambda: on_file
         lib.save_companies = lambda companies: saved.append(companies)
         verify.NONE = tmp / "verify.json"
@@ -103,7 +139,7 @@ def run_collect(items: list[dict], on_file: list[dict]):
             verify.collect(False, str(tmp / "closing.json"))
         finally:
             for n, v in kept.items():
-                setattr(enrich, n, v)
+                setattr(verify, n, v)
             lib.load_companies, lib.save_companies, verify.NONE = kept_lib
         book = tmp / "verify.json"
         none = json.loads(book.read_text())["none"] if book.exists() else {}

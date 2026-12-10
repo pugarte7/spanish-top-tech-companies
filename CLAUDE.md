@@ -21,6 +21,9 @@ After any data change: `python3 scripts/validate.py && python3 scripts/site.py
 - Never commit the CSV, link to it, or put one person's salary in anything
   public. Only aggregates are published, in `data/`; the digest and its issue
   carry company aggregates only.
+- `contacts.json` rides in the same encrypted blob and nothing here reads
+  it: never commit it or put it in a public issue or log, and remove anyone
+  who asks.
 - A row holds only `lib.ENTRY_COLUMNS`: role, specialization and title are
   taxonomy slugs or empty, never free text. No submission ids, exact days or
   teams. Keep the attribution, and remove anything someone asks to have
@@ -50,63 +53,15 @@ After any data change: `python3 scripts/validate.py && python3 scripts/site.py
   LinkedIn page of each through `instinct/verify/` (`verify` issues in the
   private repo) and `scripts/verify.py collect` types them into the CSV's
   empty fields only; a miss is dated in `data/verify.json` and not asked
-  again for 180 days.
+  again for 180 days. Change its `brief.md` and `schema.json` together. The
+  agent sees only the private repo's newest 100 issues, so no more than
+  `verify.OPEN_MAX` are ever open there, whatever their label.
 - A company with fewer than `MIN_GLOBAL` (5) submissions worldwide, summed
   over its roles, loses its Levels.fyi rows (`fetch_spain.prune_unproven()`).
   Rows from other sources are never screened. A missing or stale count judges nothing.
 - A company stays on file while it has any row. `validate.py` refuses a
   company with no entries, not a low median.
 - An unknown company gets close names offered and nothing about why.
-
-## Company size and contacts
-
-- `data/sizes.json` (public) maps a slug to `[bucket, employees]`, or
-  `[null, employees, 1]` for a figure that is only one office or the Spanish
-  subsidiary; `site.py` adds it to the built data.json for `company_size`.
-- `contacts.json` (private, beside the CSV, in the private repo) holds a
-  recruiter, or the hiring manager or lead a posting is for (`jobs`). An
-  email only where it was published for candidates, a LinkedIn profile
-  otherwise; never guessed, never from a data broker, never behind a login.
-- Contacts are stored and nothing more: no MCP tool, page or file gives
-  them, and the deploy does not read them. Never commit them or put them in
-  a public issue or log. Remove anyone who asks.
-- New companies are asked about through `instinct/` (brief and schema for the
-  outside agent): `enrich.yml` opens issues of up to 50 companies in the private
-  repo and `scripts/enrich.py collect` checks and stores the answers. Change
-  `brief.md` and `schema.json` together.
-- The agent sees only the private repo's newest 100 issues, so no more than
-  `enrich.OPEN_MAX` are ever open there, whatever their label.
-- The agent corrects itself with a new comment: a later answer in the same
-  issue replaces what the earlier one left (`enrich.corrects()`), for sizes,
-  contacts and descriptions, also in issues closed in the last
-  `CORRECTION_DAYS`.
-
-## What a company does and its latest news
-
-- The employers of `data/remote-boards.json` are asked about too
-  (`lib.unlisted_employers()`): size, sentence and news, under Levels.fyi's
-  slug or the name's, with their job board as the only address. Nothing of
-  it is shown yet: `site.py` reads these files for `data.json`'s companies
-  only. News waits for the sentence, since a name alone finds namesakes.
-
-- `data/about.json` (public): slug to one sentence, `es` and `en`, on what the
-  company does. Written by the outside agent through `instinct/about/` (brief
-  and schema, changed together): `about.yml` opens `about` issues in the
-  private repo, 50 companies each, and `scripts/about.py collect` checks and
-  stores the answers. A first answer never overwrites a sentence on file, so a
-  hand correction stays. No model of ours writes it.
-- `data/news.json` (public): slug to one sentence on the most recent headline
-  about the company's business, with the headline's date, outlet and link.
-  `scripts/news.py` reads Google News and asks a small model through
-  OpenRouter (`OPENROUTER_API_KEY`; Keychain account `openrouter`); `news.yml`
-  runs it on Tuesdays. The model picks a headline by number and the link comes
-  from the feed, never from the model.
-- News is facts of the business only: a round, an acquisition, layoffs, an
-  opening, a contract, results, a launch. Never investigations, fines,
-  lawsuits, breaches, strikes, share price or opinion: the prompt in
-  `news.py` is the rule, and widening it is the maintainer's call.
-- `site.py` adds both to the built data.json; `company_salaries` returns them
-  as `about` and `latest_news` with a note that the news is a pointer.
 
 ## The digest's lists
 
