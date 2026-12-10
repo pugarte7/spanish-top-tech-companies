@@ -103,7 +103,7 @@ Submit it to [Levels.fyi](https://www.levels.fyi/salaries/add). It is anonymous 
 
 The server is called `tech-pay-spain`. Your agent picks the tool, you do not have to name it.
 
-- `find_jobs` searches the day's open postings by text, role, region, workplace, level, years of experience, company, company size and minimum salary. When nothing matches, it says which filter is in the way and suggests the closest ones.
+- `find_jobs` searches the day's open postings by text, role, region, workplace, level, years of experience, company and minimum salary. When nothing matches, it says which filter is in the way and suggests the closest ones.
 - `job_questions` reads a posting's application form live: each question, whether it is required and whether it is yours or the agent's to answer.
 - `application_guide` gives the procedure for applying on someone's behalf and the template for the notes the agent keeps.
 - `report_application` records how each application went and what sending it took. It carries nothing about you.

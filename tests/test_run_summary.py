@@ -6,27 +6,27 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
 import run_summary
 
-RUN = {"databaseId": 7, "workflowName": "about", "event": "schedule", "conclusion": "success",
+RUN = {"databaseId": 7, "workflowName": "verify", "event": "schedule", "conclusion": "success",
        "startedAt": "2026-11-22T22:00:00Z", "updatedAt": "2026-11-22T22:28:30Z", "headSha": "0123456789abcdef"}
-LOG = """about\tStore\t2026-11-22T22:01:00Z ##[group]Run python3 scripts/run_summary.py Stored "$(tail -1 out.txt)"
-about\tStore\t2026-11-22T22:01:01Z RUN_SUMMARY {"Stored": "20 sentences stored, 0 sent back"}
-about\tAsk\t2026-11-22T22:02:00Z RUN_SUMMARY {"Asked": "727 companies without a sentence"}\r
-about\tAsk\t2026-11-22T22:02:01Z RUN_SUMMARY {not json}
+LOG = """verify\tStore\t2026-11-22T22:01:00Z ##[group]Run python3 scripts/run_summary.py Stored "$(tail -1 out.txt)"
+verify\tStore\t2026-11-22T22:01:01Z RUN_SUMMARY {"Stored": "20 companies verified, 0 not found"}
+verify\tAsk\t2026-11-22T22:02:00Z RUN_SUMMARY {"Asked": "727 companies to verify"}\r
+verify\tAsk\t2026-11-22T22:02:01Z RUN_SUMMARY {not json}
 """
 
 line = run_summary.line(RUN, LOG)
-assert line == {"at": "2026-11-22T22:28:30Z", "workflow": "about", "run": 7, "event": "schedule",
+assert line == {"at": "2026-11-22T22:28:30Z", "workflow": "verify", "run": 7, "event": "schedule",
                 "conclusion": "success", "failed": [], "minutes": 28, "sha": "0123456",
-                "summary": {"Stored": "20 sentences stored, 0 sent back",
-                            "Asked": "727 companies without a sentence"}}, line
+                "summary": {"Stored": "20 companies verified, 0 not found",
+                            "Asked": "727 companies to verify"}}, line
 # A run with no log, or cut before it started, still leaves its line.
 bare = run_summary.line({"workflowName": "refresh", "conclusion": "failure"}, "")
 assert bare["summary"] == {} and bare["minutes"] is None and bare["sha"] == "", bare
 # The steps that failed are named, so the line says where a run broke.
 broke = run_summary.line({**RUN, "conclusion": "failure", "jobs": [{"steps": [
-    {"name": "Set up job", "conclusion": "success"}, {"name": "Read the headlines", "conclusion": "failure"},
-    {"name": "Commit data/news.json", "conclusion": "skipped"}]}]}, "")
-assert broke["failed"] == ["Read the headlines"], broke
+    {"name": "Set up job", "conclusion": "success"}, {"name": "Store what the agent found", "conclusion": "failure"},
+    {"name": "Commit data/verify.json", "conclusion": "skipped"}]}]}, "")
+assert broke["failed"] == ["Store what the agent found"], broke
 
 # The crawl's refusals are counted by what was said, whatever the host.
 CRAWL = """jobs:   a.wd1.myworkdayjobs.com refused Acme ([browser_error] Browserbase answered HTTP 402 creating a session); retrying in 15s

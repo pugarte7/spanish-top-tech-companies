@@ -560,26 +560,22 @@ BOARD_URLS = {
 
 
 def unlisted_employers(data: dict) -> list[dict]:
-    """The employers of data/remote-boards.json shaped like data.json's
-    companies, for the scripts that ask what a company is: its size, what it
-    does, its news. The slug is Levels.fyi's when the entry has one, else the
-    name's, and an employer whose slug a listed company holds is left out.
-    The only address on file is the job board, as `web`, `url` and `careers`;
-    `board` is the key its postings carry in jobs.json. site.py puts them in
-    data.json's `employers` with what was gathered, which the MCP gives as
-    it does a listed company's."""
+    """The employers of data/remote-boards.json that data.json does not list,
+    each with its name, a slug and an address: the site has no salaries for
+    them, and site.py puts them in the built data.json's `employers` so that
+    company_salaries can say so. The slug is Levels.fyi's when the entry has
+    one, else the name's, and an employer whose slug a listed company holds
+    is left out. The only address on file is the job board."""
     path = ROOT / "data" / "remote-boards.json"
     if not path.exists():
         return []
     taken = {c.get("levels") for c in data.get("companies", [])}
     out = []
-    for key, entry in sorted(json.loads(path.read_text(encoding="utf-8")).items()):
+    for _, entry in sorted(json.loads(path.read_text(encoding="utf-8")).items()):
         slug = entry.get("levels") or slugify(entry["name"])
         template = BOARD_URLS.get(entry["ats"])
         if not slug or slug in taken or not template:
             continue
         taken.add(slug)
-        url = template.format(entry["board"])
-        out.append({"name": entry["name"], "levels": slug, "web": url, "url": url, "careers": url,
-                    "linkedin": None, "n": 0, "board": key})
+        out.append({"name": entry["name"], "levels": slug, "url": template.format(entry["board"])})
     return out

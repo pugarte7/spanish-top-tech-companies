@@ -1184,9 +1184,9 @@ def test_remote_boards_need_levels_or_pay() -> None:
     check("and the run says it was refused", (report["blocked"], report["unread"]), (True, 3))
 
 
-def test_unlisted_employers_are_asked_about() -> None:
+def test_unlisted_employers_get_a_slug_and_an_address() -> None:
     """The employers known only by their board get a slug and their board's
-    address, so their size, what they do and their news can be asked for."""
+    address, so company_salaries can name them."""
     print("unlisted employers")
     import tempfile
     root = lib.ROOT
@@ -1204,9 +1204,9 @@ def test_unlisted_employers_are_asked_about() -> None:
         finally:
             lib.ROOT = root
     check("Levels.fyi's slug or the name's, never a listed company's, only where the board has an address",
-          [(c["levels"], c["web"], c["board"]) for c in found],
-          [("far-labs", "https://jobs.ashbyhq.com/far", "ashby:far"),
-           ("known-co", "https://boards.greenhouse.io/knownco", "greenhouse:knownco")])
+          found,
+          [{"name": "Far Labs", "levels": "far-labs", "url": "https://jobs.ashbyhq.com/far"},
+           {"name": "Known", "levels": "known-co", "url": "https://boards.greenhouse.io/knownco"}])
 
 
 def test_site_dates_and_minimum_base() -> None:
@@ -1309,7 +1309,7 @@ def main() -> int:
                  test_job_boards_follow_the_ranking,
                  test_refresh_writes_what_a_deploy_reads,
                  test_remote_boards_need_levels_or_pay,
-                 test_unlisted_employers_are_asked_about,
+                 test_unlisted_employers_get_a_slug_and_an_address,
                  test_site_dates_and_minimum_base,
                  test_floor_aliases_and_exclusions,
                  test_normalization,
