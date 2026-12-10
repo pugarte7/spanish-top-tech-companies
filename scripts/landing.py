@@ -42,13 +42,16 @@ MOON_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="cu
 
 # The page's words. **Two asterisks** around words put them in the blue; the
 # answers under `faq` take none. `sub` holds {agent} where the swapping logo
-# goes; an answer may hold {readme}, the link to the README.
+# goes; an answer may hold {readme}, the link to the README. `search` is the
+# <title>, written for what people type into a search engine; `title` is the
+# headline a link preview shows.
 TEXT = {
     "es": {
         "name": "Spanish Top Tech Companies",
         "title": "Aplica a miles de trabajos en tech con tu agente · Spanish Top Tech Companies",
-        "description": ("Un servidor MCP gratuito: tu agente (Claude Code, Codex, Cursor y los demás) busca "
-                        "entre miles de ofertas tech en España y aplica por ti, con tu visto bueno."),
+        "search": "Trabajo tech en España y en remoto: tu agente de IA aplica por ti · Spanish Top Tech Companies",
+        "description": ("Servidor MCP gratuito para Claude Code, Codex o Cursor: tu agente busca trabajo tech en "
+                        "España o en remoto, te dice lo que paga cada empresa y aplica con tu sí."),
         "h1": "Aplica a **miles de trabajos** en tech con tu agente",
         "sub": "Haz que {agent} aplique por ti. **Gratis.**",
         "agents": "tu agente", "cta": "Conéctalo a tu agente", "github": "Ver en GitHub",
@@ -75,7 +78,7 @@ TEXT = {
                  "preguntas de opinión son tuyas."),
                 ("¿Qué datos míos se guardan?", "Ninguno. Tu CV, tus respuestas y tus candidaturas se quedan en tu "
                  "agente, de cada llamada solo se cuenta una estadística anónima."),
-                ("¿De dónde salen las ofertas?", "De los portales de empleo de las propias empresas, más de 400, "
+                ("¿De dónde salen las ofertas?", "De los portales de empleo de las propias empresas, más de 800, "
                  "leídos cada día: puestos en España o en remoto abiertos a España o Europa."),
                 ("¿Con qué agentes funciona?", "Con cualquiera que admita MCP: Claude Code, Codex, Cursor, Hermes, "
                  "Grok, Instinct y los demás."),
@@ -86,8 +89,9 @@ TEXT = {
     "en": {
         "name": "Spanish Top Tech Companies",
         "title": "Apply to thousands of tech jobs with your agent · Spanish Top Tech Companies",
-        "description": ("A free MCP server: your agent (Claude Code, Codex, Cursor and the rest) searches "
-                        "thousands of tech openings in Spain and applies for you, with your approval."),
+        "search": "Tech jobs in Spain and remote: your AI agent applies for you · Spanish Top Tech Companies",
+        "description": ("A free MCP server for Claude Code, Codex or Cursor: your agent finds tech jobs in Spain "
+                        "or remote, tells you what each company pays and applies with your yes."),
         "h1": "Apply to **thousands of tech jobs** with your agent",
         "sub": "Have {agent} apply for you. **Free.**",
         "agents": "your agent", "cta": "Connect it to your agent", "github": "See it on GitHub",
@@ -114,7 +118,7 @@ TEXT = {
                  "questions are yours to answer."),
                 ("What data of mine is stored?", "None. Your CV, your answers and your applications stay with your "
                  "agent, each call is only counted as an anonymous statistic."),
-                ("Where do the postings come from?", "From the companies' own job boards, more than 400, read "
+                ("Where do the postings come from?", "From the companies' own job boards, more than 800, read "
                  "every day: roles in Spain or remote ones open to Spain or Europe."),
                 ("Which agents does it work with?", "Any that supports MCP: Claude Code, Codex, Cursor, Hermes, "
                  "Grok, Instinct and the rest."),
@@ -141,6 +145,17 @@ def faq_ld(lang: str) -> dict:
         {"@type": "Question", "name": q,
          "acceptedAnswer": {"@type": "Answer", "text": a.replace("{readme}", f"GitHub ({REPO})")}}
         for q, a in t["faq"]]}
+
+
+def site_ld(lang: str, url: str) -> dict:
+    """The site and the server as schema.org WebSite and SoftwareApplication:
+    Google takes the name it shows beside a result from the first."""
+    t = TEXT[lang]
+    return {"@context": "https://schema.org", "@graph": [
+        {"@type": "WebSite", "name": t["name"], "url": url, "inLanguage": lang},
+        {"@type": "SoftwareApplication", "name": t["name"], "description": t["description"], "url": url,
+         "applicationCategory": "BusinessApplication", "operatingSystem": "Any", "isAccessibleForFree": True,
+         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}]}
 
 
 def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
@@ -170,7 +185,7 @@ def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(t['title'])}</title>
+<title>{e(t['search'])}</title>
 <meta name="description" content="{e(t['description'])}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{e(t['name'])}">
