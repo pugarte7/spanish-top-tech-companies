@@ -5,6 +5,12 @@
   "outputDirectory": "_site",
   "regions": ["fra1"],
   "git": { "deploymentEnabled": false },
+  "functions": {
+    "api/crawl.js": { "experimentalTriggers": [{ "type": "schedule/v1beta" }] }
+  },
+  "schedules": {
+    "daily-crawl": { "schedule": "17 5 * * *", "timezone": "Europe/Madrid", "function": "api/crawl" }
+  },
   "redirects": [
     { "source": "/", "destination": "/es/", "permanent": false },
     { "source": "/es/:old(salarios|empresas)", "destination": "/es/", "permanent": false },
