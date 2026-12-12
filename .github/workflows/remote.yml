@@ -7,9 +7,9 @@ name: remote boards
 # Greenhouse, Ashby, Lever, Teamtailor, SmartRecruiters, Recruitee, BambooHR,
 # Personio, Pinpoint, Rippling, Gem and Factorial and reads each one, for at
 # most 330 minutes: an ATS not finished by then goes on from another place
-# next time. scripts/remote_levels.py keeps those whose posting
-# states pay or that Levels.fyi knows with a salary in Spain, in
-# data/remote-boards.json. site.py adds
+# next time. scripts/remote_levels.py keeps those with a posting in a
+# technical role or stating pay, or that Levels.fyi knows with a salary in
+# Spain, in data/remote-boards.json. site.py adds
 # that file to the boards the daily deploy crawls, so nothing is deployed
 # from here: the next daily build reads the new boards.
 #
@@ -74,7 +74,7 @@ jobs:
           npm ci --omit=dev -q
           node scripts/remote_boards.mjs --minutes 330
 
-      - name: Keep the ones that state pay or Levels.fyi knows in Spain
+      - name: Keep the ones with a technical posting, stated pay or a salary in Spain on Levels.fyi
         id: judge
         if: steps.paused.outputs.skip != 'true'
         env:

@@ -3,10 +3,10 @@
 // could work for, and writes the candidates scripts/remote_levels.py judges.
 // A company gets into the daily crawl without a salary in Spain on file when
 // it has a posting open to Spain (an office or hybrid job in Spain, or remote
-// work naming Spain or Europe) and either one of those states its pay, read
-// as the daily crawl reads it (the board's pay fields, or a euro figure the
-// description gives), or Levels.fyi knows the company and has a salary of
-// its in Spain.
+// work naming Spain or Europe) and one of those is in a technical role
+// (TECH_ROLES) or states its pay, read as the daily crawl reads it (the
+// board's pay fields, or a euro figure the description gives), or Levels.fyi
+// knows the company and has a salary of its in Spain.
 //
 //   node scripts/remote_boards.mjs                    # every ATS below
 //   node scripts/remote_boards.mjs --ats ashby,lever
@@ -142,15 +142,29 @@ export function rotated(list, day = Math.floor(Date.now() / 86_400_000)) {
   return [...list.slice(start), ...list.slice(0, start)];
 }
 
+/** The roles that let a board in with no salary on file: a posting in one of
+ * them, open to Spain, makes its employer one for this site ("meteria
+ * cualquier empresa", 2026-12-12). Software, data, IT, security and hardware.
+ * Product, design, presales and project management are left out of the test,
+ * not of the crawl: read off a title they are also an interior designer and
+ * an events project manager, and 83 boards of the 395 that test let in had
+ * nothing else technical. */
+export const TECH_ROLES = new Set(["software-engineer", "software-engineering-manager", "data-scientist",
+  "data-science-manager", "data-analyst", "solution-architect", "security-analyst", "information-technologist",
+  "hardware-engineer", "technical-program-manager"]);
+export const technical = (row) => (row.roles ?? []).some((role) => TECH_ROLES.has(role));
+
 /** One board's verdict: how many of its postings the daily crawl would list
- * for an employer with no salary here (`open`), how many of those state their
- * pay, and the hosts its postings mention. `toEntry` is jobs.mjs's entry for
- * such a board, so pay counts here exactly when the crawl would show it. */
+ * for an employer with no salary here (`open`), how many of those are in a
+ * technical role and how many state their pay, and the hosts its postings
+ * mention. `toEntry` is jobs.mjs's entry for such a board, so a role and pay
+ * count here exactly when the crawl would show them. */
 export function judge(jobs, toEntry) {
   const rows = jobs.map(toEntry).filter(Boolean);
   const paid = rows.filter((row) => row.salary);
-  return { postings: jobs.length, open: rows.length, paid: paid.length,
-           sample: (paid.length ? paid : rows).slice(0, 2).map((row) => `${row.title} | ${row.location}`.slice(0, 160)),
+  const tech = rows.filter(technical);
+  return { postings: jobs.length, open: rows.length, paid: paid.length, tech: tech.length,
+           sample: (paid.length ? paid : tech.length ? tech : rows).slice(0, 2).map((row) => `${row.title} | ${row.location}`.slice(0, 160)),
            hosts: rows.length ? hostsIn(jobs) : [],
            pages: [...new Set(rows.map((row) => urlHost(row.url)).filter(Boolean))] };
 }

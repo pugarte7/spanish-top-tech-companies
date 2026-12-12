@@ -1057,7 +1057,7 @@ assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3"
   assert.deepEqual(rendered, [], "no browser when the HTML links a board");
 }
 // --- Remote boards: employers with no salary in Spain on file ---------------
-const { boardOf, cause, causes, hostsIn, judge, notHeld, rotated } = await import("../scripts/remote_boards.mjs");
+const { boardOf, cause, causes, hostsIn, judge, notHeld, rotated, technical } = await import("../scripts/remote_boards.mjs");
 assert.deepEqual([{ code: "not_found" }, { code: "timeout" }, { code: "retryable_http", details: { status: 429 } },
                   { code: "http_error", details: { status: 403 } }, new TypeError("no jobs")].map(cause),
                  ["gone", "timeout", "refused 429", "refused 403", "unread TypeError"],
@@ -1079,6 +1079,13 @@ assert.equal(entry(farJobs[0], remoteBoard, null, spoonsAts.location).tier, null
 const asRemote = (job) => entry(job, remoteBoard, null, spoonsAts.location);
 const verdict = judge(farJobs, asRemote);
 assert.deepEqual([verdict.postings, verdict.open, verdict.paid], [4, 3, 1], "a posting open to Spain makes a board a candidate, and its pay is counted");
+// Roles are read against the site's own list, as the run reads them from data.json.
+const withRoles = (job) => entry(job, remoteBoard, null, spoonsAts.location, new Set(["software-engineer", "project-manager", "product-designer"]));
+assert.equal(judge(farJobs, withRoles).tech, 3, "and so are its technical postings, which let a board in with no pay stated");
+const untechnical = judge([posting("11", ["Madrid, Spain"], { title: "Events Project Manager" }), posting("12", ["Madrid, Spain"], { title: "Interior Designer" }),
+                           posting("13", ["Berlin, Germany"])], withRoles);
+assert.deepEqual([untechnical.open, untechnical.tech], [2, 0], "a project manager or a designer does not make a board technical, nor an engineer elsewhere");
+assert.deepEqual([{ roles: ["sales", "data-analyst"] }, { roles: ["product-manager"] }, {}].map(technical), [true, false, false]);
 assert.ok(verdict.hosts.includes("far.dev") && verdict.hosts.includes("jobs.ashbyhq.com"));
 assert.deepEqual(hostsIn([{ descriptionText: "v1.2 and e.g. nothing", url: "https://www.acme.com/x" }]), ["acme.com"]);
 assert.deepEqual(verdict.pages, ["jobs.ashbyhq.com"], "the hosts its open postings are on");
