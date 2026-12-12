@@ -120,6 +120,69 @@ export function htmlText(html) {
 // Who answers a question. Categories only the person may decide, from the label
 // (and, for a box to tick, its options); the question classifier, cut
 // down, with Spanish forms. Order matters: the first match names the category.
+// What agents wrote in report_application after sending on a board: first the
+// ones whose form the server cannot read (November 2026: 871 forms asked for on
+// SmartRecruiters, SuccessFactors and Phenom in a week, 25 applications sent),
+// then, from the reports of the month to 2026-12-12, the three boards most
+// applications go to, where they stop after the form is filled: Ashby's
+// challenge on Submit (22 of 143 applications from a headless or scripted
+// browser, 2 of 99 from one with a window), Teamtailor's emailed link and
+// Greenhouse's emailed code. Each line is something several reports agree on;
+// job_questions hands them out with the questions.
+const BOARD_NOTES = {
+  greenhouse: [
+    "After Submit the form may ask for an 8-character security code emailed to the applicant, and the " +
+      "application is not sent until it is typed in. Keep the page open meanwhile: read the code with the mail " +
+      "access the person gave you, or ask them for it.",
+    "A challenge on Submit came up more often in a headless or scripted browser than in one with a window. " +
+      "It is the person's to do.",
+  ],
+  ashby: [
+    "On Submit a headless or scripted browser often gets a reCAPTCHA image challenge, or a submit that does " +
+      "nothing: the page stays on the filled form with no message, which is not sent. A browser with a window " +
+      "rarely does. The challenge is the person's to do.",
+    "An employer may cap applications (one per posting in 90 or 365 days, or two across its roles in 90 days): " +
+      "the form says so at the top and refuses a submit over the cap, so read it before filling.",
+    "Field ids start with a digit: select them as [id=\"...\"] or by label, since radio ids change on each load. " +
+      "Yes/No questions are buttons, the location is a combobox (type, then pick the option) and the CV input " +
+      "is #_systemfield_resume. A form with no cover letter field takes it in its additional information box.",
+  ],
+  teamtailor: [
+    "After Submit the site may go to /email_verification_needed: the application completes only when the link " +
+      "emailed to the applicant is opened, more often on a second application with the same email. Until then it " +
+      "is uncertain, not sent: open the link with the mail access the person gave you, or ask them to.",
+    "\"You already applied for this job\" (\"Ya has solicitado este trabajo\") after Submit means an earlier " +
+      "application is on file: do not submit again.",
+    "Close the cookie banner before Submit: with it open the click may do nothing. The salary field is a slider " +
+      "with an \"Edit number\" input.",
+  ],
+  smartrecruiters: [
+    "No account is needed. The form has two pages: the second, with the employer's screening questions and the " +
+      "privacy consent, appears only once the first is filled.",
+    "The fields are web components in shadow DOM: plain DOM queries and coordinate clicks miss them. Use " +
+      "locators or accessibility refs that reach into shadow roots.",
+    "Upload the CV first: the site parses it and overwrites the name and the city, so check both afterwards. " +
+      "If the file input cannot be reached, put the file in a temporary input and dispatch a drop on the " +
+      "Easy Apply dropzone.",
+    "City is taken only when picked from the field's own suggestions. The message to the hiring team " +
+      "refuses semicolons.",
+    "The site sits behind bot protection that answers a headless browser with a 403 page: use a browser with " +
+      "a window here. A slider check is the person's to do; if the site still refuses, hand the application over.",
+  ],
+  successfactors: [
+    "Start from the Apply button on the posting's page, which opens a menu; the apply link on its own may " +
+      "land on the site's home page.",
+    "The person types the email and password of the account. Fill the form after that: what was filled before " +
+      "the account existed is lost. Some sites create the account inside the form itself.",
+    "A second application on the same site comes prefilled from the profile, the earlier cover letter included: replace it.",
+    "Attachments go through a plus button whose menu holds the upload-from-device file input. Comboboxes open " +
+      "from their arrow or with Alt+Down, date fields want real clicks and typing, and number fields such as " +
+      "salary take digits only.",
+    "The privacy statement may be accepted in a dialog opened from a link, not with a checkbox, and some sites " +
+      "email a one-time code after Submit.",
+  ],
+};
+
 const QUESTION_CATEGORIES = [
   ["bot-check", /\bare you (a |an )?(human|robot|bot|ai|artificial intelligence)\b|\bnot a robot\b|\b(completed|written|filled|submitted) (by|with|using) (an? )?(ai|bot|automated)\b|\b(used?|using) (an? )?(ai|chatgpt|llm)\b.{0,40}\b(questionnaire|application|answers?|form)\b|\beres (un )?(robot|humano)\b/],
   ["work-authorization", /\b(authoriz|authoris)\w* to work\b|\bwork (authoriz|authoris)|\bright to work\b|\blegally (able|allowed|entitled) to work\b|\b(entitled|eligible|permitted) to work\b|\bwork(ing)? permit\b|\bpermit to work\b|\bpermiso de trabajo\b|\bautorizaci\w* (para|de) trabaj/],
@@ -226,7 +289,7 @@ async function greenhouseForm(env, board, external, job) {
   const own = /^(job-)?boards(\.eu)?\.greenhouse\.io$/i.test(hostOf(job.url));
   return { apply_url: own ? job.url : `https://job-boards.greenhouse.io/embed/job_app?for=` +
              `${encodeURIComponent(board)}&token=${encodeURIComponent(external)}`,
-           questions, description: htmlText(p.content), captcha: null,
+           questions, description: htmlText(p.content), captcha: null, board_notes: BOARD_NOTES.greenhouse,
            location: [p.location?.name, ...labels(p.offices, "location")] };
 }
 
@@ -275,7 +338,8 @@ async function ashbyForm(env, board, external) {
   const posting = p?.data?.jobPosting;
   if (!isObject(posting)) throw new BoardError("the board no longer has this posting; it may have closed");
   return { apply_url: `https://jobs.ashbyhq.com/${encodeURIComponent(board)}/${encodeURIComponent(external)}/application`,
-           questions: ashbyQuestions(posting), description: htmlText(posting.descriptionHtml), captcha: null };
+           questions: ashbyQuestions(posting), description: htmlText(posting.descriptionHtml), captcha: null,
+           board_notes: BOARD_NOTES.ashby };
 }
 
 const attribute = (tag, name) => {
@@ -615,7 +679,7 @@ async function teamtailorForm(env, board, external, job) {
   let description = null;
   try { description = jobPostingText(await fetchBoard(env, job.url, { text: true, site })); } catch { /* the form is what matters */ }
   return { apply_url: apply, questions, description,
-           captcha: /h-captcha|g-recaptcha|recaptcha|turnstile/i.test(page),
+           captcha: /h-captcha|g-recaptcha|recaptcha|turnstile/i.test(page), board_notes: BOARD_NOTES.teamtailor,
            source: "Teamtailor career site's application page, read now" };
 }
 
@@ -670,20 +734,22 @@ async function workdayForm(env, board, external, job) {
   const own = u.hostname.startsWith(`${tenant}.`);
   const shared = WORKDAY_SHARED.test(u.hostname) && u.pathname.includes(`/recruiting/${tenant}/${site}/job/`);
   if (!path || !(own || shared)) throw new BoardError("the posting's URL is not a Workday job page");
+  const api = `https://${u.hostname}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/job/${path}`;
   let p;
   try {
-    p = await fetchBoard(env, `https://${u.hostname}/wday/cxs/${encodeURIComponent(tenant)}/` +
-                              `${encodeURIComponent(site)}/job/${path}`);
+    p = await fetchBoard(env, api);
   } catch (e) {
     if (!(e instanceof BoardError) || !WORKDAY_REFUSED.has(e.status)) throw e;
-    // Workday turns the server away (429 from Vercel on 2026-11-16 while the same
-    // URL answered from Spain): the steps are the same on every Workday form, so
-    // the answer goes on without the posting, which the person's browser still reads.
+    // Workday turns the server's address away: 429 to every one of twelve employers'
+    // postings from Vercel on 2026-12-12, at once, while each answered from Spain. The
+    // steps are the same on every Workday form, so the answer goes on without the
+    // posting, and gives the address of its public data for the agent to read itself.
     return { apply_url: `${job.url.replace(/\/+$/, "")}/apply`, questions: workdaySteps(job.company, true),
              description: null, captcha: null, account_required: true, employer_questions: "unknown",
-             refused: e.status, standard_steps: true, same_unread: true,
+             refused: e.status, standard_steps: true, same_unread: true, posting_data: api,
              source: `Workday's standard steps; Workday refused this server (${e.status}), so the posting ` +
-                     "was not read: open url in the browser for its text and whether the employer adds questions" };
+                     "was not read. Workday answers a person's own connection: fetch posting_data from your side " +
+                     "for the posting's text and whether the employer adds questions, or open url in the browser" };
   }
   const info = p?.jobPostingInfo;
   if (!isObject(info) || info.canApply === false) {
@@ -853,38 +919,6 @@ async function ripplingForm(env, board, external) {
            location: Array.isArray(post.workLocations) ? post.workLocations : [],
            source: "Rippling public job board API, read now" };
 }
-
-// What agents wrote in report_application after sending on a board whose form
-// the server cannot read (November 2026: 871 forms asked for on SmartRecruiters,
-// SuccessFactors and Phenom in a week, 25 applications sent). Each line is
-// something several reports agree on; job_questions hands them out with the steps.
-const BOARD_NOTES = {
-  smartrecruiters: [
-    "No account is needed. The form has two pages: the second, with the employer's screening questions and the " +
-      "privacy consent, appears only once the first is filled.",
-    "The fields are web components in shadow DOM: plain DOM queries and coordinate clicks miss them. Use " +
-      "locators or accessibility refs that reach into shadow roots.",
-    "Upload the CV first: the site parses it and overwrites the name and the city, so check both afterwards. " +
-      "If the file input cannot be reached, put the file in a temporary input and dispatch a drop on the " +
-      "Easy Apply dropzone.",
-    "City is taken only when picked from the field's own suggestions. The message to the hiring team " +
-      "refuses semicolons.",
-    "The site sits behind bot protection that answers a headless browser with a 403 page: use a browser with " +
-      "a window here. A slider check is the person's to do; if the site still refuses, hand the application over.",
-  ],
-  successfactors: [
-    "Start from the Apply button on the posting's page, which opens a menu; the apply link on its own may " +
-      "land on the site's home page.",
-    "The person types the email and password of the account. Fill the form after that: what was filled before " +
-      "the account existed is lost. Some sites create the account inside the form itself.",
-    "A second application on the same site comes prefilled from the profile, the earlier cover letter included: replace it.",
-    "Attachments go through a plus button whose menu holds the upload-from-device file input. Comboboxes open " +
-      "from their arrow or with Alt+Down, date fields want real clicks and typing, and number fields such as " +
-      "salary take digits only.",
-    "The privacy statement may be accepted in a dialog opened from a link, not with a checkbox, and some sites " +
-      "email a one-time code after Submit.",
-  ],
-};
 
 // SmartRecruiters publishes the posting but not its form: the form's
 // configuration takes an API key, and the apply page sits behind DataDome, which
