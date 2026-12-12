@@ -353,7 +353,7 @@ const typo = await toolCall("company_salaries", { name: "Glvo" });
 report("a name the site does not list says so and offers close names", typo.isError === true &&
   /The site has no salaries for a company named 'Glvo'/.test(typo.content[0].text) &&
   /Close names on the site: Glovo/.test(typo.content[0].text), typo.content[0].text);
-const nothing = await toolCall("company_salaries", { name: "Zzyzx Quantum Holdings" });
+const nothing = await toolCall("company_salaries", { name: "Zzyzx Qwfp Holdings" });
 report("with nothing close, it points to top_companies' search", nothing.isError === true &&
   /has no salaries/.test(nothing.content[0].text) && /top_companies with search/.test(nothing.content[0].text) &&
   /another spelling finds nothing/.test(nothing.content[0].text) && !/another spelling/.test(typo.content[0].text),
@@ -1799,6 +1799,22 @@ const solo = await company(withSolo, "solo", {}, soloEnv);
 report("company_salaries answers for an employer known only by its board: no salaries, and where its postings are",
   solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.groups.length === 0 &&
   /find_jobs with company 'Solo'/.test(solo.reason), solo);
+// The names agents asked for and the site holds written another way.
+const named = { ...data, employers: [{ name: "Trading212", url: "https://jobs.ashbyhq.com/trading212" },
+  { name: "Palantir Technologies", url: "https://jobs.lever.co/palantir" }, { name: "Cast AI", url: "https://boards.greenhouse.io/castai" },
+  { name: "Sigma Software", url: "https://x.example" }, { name: "Sigma Labs", url: "https://y.example" }] };
+const namedEnv = { jobs: { ...index, jobs: [...index.jobs, { ...soloJob, id: "ashby:trading212:1", company: "Trading212" }] }, companies: table };
+const employerOf = async (name) => { try { return (await company(named, name, {}, namedEnv)).company; } catch (e) { return e.message; } };
+report("an employer is found by its name whatever its spacing, and by its first words when one starts so",
+  await employerOf("Trading 212") === "Trading212" && await employerOf("trading212") === "Trading212" &&
+  await employerOf("Palantir") === "Palantir Technologies" && await employerOf("cast.ai") === "Cast AI" &&
+  /several|no salaries for a company named 'Sigma'/.test(await employerOf("Sigma")) &&
+  /Close names on the site: .*Palantir Technologies/.test(await employerOf("Palantir Tech")),
+  [await employerOf("Trading 212"), await employerOf("Palantir"), await employerOf("cast.ai"), await employerOf("Sigma"), await employerOf("Palantir Tech")]);
+const spacedName = flat(await answer(named, { jsonrpc: "2.0", id: 1, ...tool("find_jobs", { company: "Trading 212", limit: 5 }) }, namedEnv))
+  .result.structuredContent;
+report("find_jobs takes a company's name whatever its spacing",
+  spacedName.returned === 1 && spacedName.companies[0].company === "Trading212" && !spacedName.company_note, spacedName);
 
 // --- A role written as a title, a search with all its results set aside, presales ----
 // Read from the title alone, as a posting stored before the crawl kept roles, level and keywords.

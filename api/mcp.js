@@ -27,7 +27,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.3.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.3.1" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -569,8 +569,8 @@ function distance(a, b) {
 // Up to five listed companies whose names are close to one the site does not
 // list: the name with a typo or two, a listed name inside it ("Glovo Spain"),
 // or one of its words nearly right ("Santander Bank" finds "Banco Santander").
-// Only the listed companies are compared, so nothing says whether an unlisted
-// one is on file.
+// Only the names the site publishes are compared, so nothing says whether
+// an unlisted one is on file.
 const GENERIC = new Set(("bank banco group grupo tech technologies technology tecnologia labs spain " +
   "espana iberia solutions software digital consulting systems services global data cloud company " +
   "inc ltd gmbh corp holding international").split(" "));
@@ -617,15 +617,23 @@ export async function company(data, name, args = {}, env = {}) {
   const [key, selection, note] = select(data, args, table);
   if (blank(name)) throw new QueryError("name is required: a company such as Glovo");
   const want = norm(name);
+  // Spacing and punctuation aside: "Trading 212" is Trading212 and "cast.ai" is Cast AI.
+  const squash = (s) => plainWords(s).replace(/ /g, "");
+  const flat = squash(name);
   // Every company the table lists; data.json names each, with its salaries in Spain.
   const listed = new Set((table.cells["||"] ?? []).map((r) => r[0]));
   const companies = data.companies.map((c, i) => [c, i]).filter(([, i]) => listed.has(i));
   let matches = companies.filter(([c]) => norm(c.name).includes(want));
-  const exact = companies.filter(([c]) => norm(c.name) === want || (c.levels && norm(c.levels) === want));
+  const exact = companies.filter(([c]) => norm(c.name) === want || (flat && squash(c.name) === flat) ||
+    (c.levels && norm(c.levels) === want));
   if (exact.length) matches = exact;
+  const employers = data.employers ?? [];
   if (want && !matches.length) {
     // Known only by its board (data.employers, from data/remote-boards.json): no salaries.
-    const known = (data.employers ?? []).filter((e) => norm(e.name) === want || norm(e.levels ?? "") === want);
+    // By its name, or as the one employer whose name starts with it: "Palantir" is Palantir Technologies.
+    let known = employers.filter((e) => (flat && squash(e.name) === flat) || norm(e.levels ?? "") === want);
+    if (!known.length && flat.length >= 3)
+      known = employers.filter((e) => plainWords(e.name).startsWith(`${plainWords(name)} `));
     if (known.length === 1) {
       const [e] = known, open = await openPostings(env, e.name);
       return { company: e.name, url: e.url, cities: [], salaries_in_spain: 0, selection, groups: [],
@@ -636,7 +644,7 @@ export async function company(data, name, args = {}, env = {}) {
     }
   }
   if (!want || !matches.length) {
-    const close = closeNames(companies.map(([c]) => c), name);
+    const close = closeNames([...companies.map(([c]) => c), ...employers], name);
     const open = want ? await openPostings(env, name) : 0;
     throw new QueryError(`The site has no salaries for a company named '${name}'. It lists the ` +
       "companies with salaries in Spain on Levels.fyi that pass its rules (a LinkedIn page or a " +
@@ -1038,6 +1046,8 @@ function prepared(data, index) {
     const title = words(job.title);
     list.push({
       job, title, where: words(job.location), slug: words(job.slug), company: words(job.company),
+      // The name without spaces or punctuation: "Trading 212" asks for Trading212.
+      flat: plainWords(job.company).replace(/ /g, ""),
       text: words([job.title, job.company, job.department, job.location].filter(Boolean).join(" ")),
       // Read from the description by jobs.mjs; from the title alone for a posting stored before them.
       keywords: new Set(Array.isArray(job.keywords) ? job.keywords : keywordsOf(job.title)),
@@ -1135,7 +1145,8 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped }) {
   const list = prepared(data, index);
   if (dropped.company) {
     const want = words(args.company);
-    const listed = list.some((p) => p.slug === want || p.company.includes(want));
+    const flat = plainWords(args.company).replace(/ /g, "");
+    const listed = list.some((p) => p.slug === want || p.company.includes(want) || (flat && p.flat === flat));
     if (!listed) {
       const counts = new Map();
       for (const p of list) counts.set(p.job.company, (counts.get(p.job.company) ?? 0) + 1);
@@ -1220,7 +1231,7 @@ export async function findJobs(data, args = {}, env = {}) {
 
   // One pass over the index with a set of filters; the no-match advice runs
   // it again with one filter dropped at a time.
-  const filtersSet = { company, terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
+  const filtersSet = { company, flat: plainWords(args.company).replace(/ /g, ""), terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
                        special, classified, roleSlug };
   const pass = (g) => {
     let excluded = 0, unknownPay = 0, yearsUnstated = 0;
@@ -1228,7 +1239,7 @@ export async function findJobs(data, args = {}, env = {}) {
     for (const p of prepared(data, index)) {
       const job = p.job;
       if (!g.everyId && exclude.has(job.id)) { excluded++; continue; }
-      if (g.company && p.slug !== g.company && !p.company.includes(g.company)) continue;
+      if (g.company && p.slug !== g.company && !p.company.includes(g.company) && !(g.flat && p.flat === g.flat)) continue;
       const matched = [], viaKeywords = [];
       let score = 0, distinct = 0, telling = 0;
       if (g.terms.length) {
