@@ -1122,11 +1122,11 @@ def test_companies_table_shows_any_data() -> None:
 
 
 def test_remote_boards_need_levels_or_pay() -> None:
-    """remote_levels.py keeps a board stating pay, or one Levels.fyi knows, by
-    its domain, with a salary in Spain; the rest wait RECHECK_DAYS, and hand
-    edits stay. Knowing the employer abroad once kept 70 boards with no
-    figure for Spain to show."""
-    print("remote boards: Levels.fyi or stated pay")
+    """remote_levels.py keeps a board with a technical posting, one stating
+    pay, or one Levels.fyi knows, by its domain, with a salary in Spain; the
+    rest wait RECHECK_DAYS, and hand edits stay. Knowing the employer abroad
+    once kept 70 boards with no figure for Spain to show."""
+    print("remote boards: a technical posting, Levels.fyi or stated pay")
     import fetch_spain
     import remote_levels as rl
     check("a posting names the domain", rl.owns("acme-jobs", "acme.com", ["careers.acme.com"]), True)
@@ -1160,28 +1160,61 @@ def test_remote_boards_need_levels_or_pay() -> None:
             "ashby:still": board("still", name="Still", via="levels", seen="2026-11-01"),
             "ashby:mine": board("mine", name="Mine", via="hand", seen="2026-09-01"),
             "lever:quiet": {"ats": "lever", "board": "quiet", "name": "Quiet", "via": "pay", "seen": "2026-09-01"},
-            "ashby:here": board("here", name="Here", via="pay", seen="2026-11-01")}
+            "ashby:here": board("here", name="Here", via="pay", seen="2026-11-01"),
+            "ashby:builds": board("builds", name="Builds", via="tech", seen="2026-11-01"),
+            "ashby:built": board("built", name="Built", via="tech", seen="2026-11-01"),
+            "ashby:pays-or-builds": board("pays-or-builds", name="Either", via="pay", seen="2026-11-01")}
     none = {"ashby:struck": "no", "ashby:lately": "2026-11-01", "ashby:long-ago": "2026-06-01",
-            "ashby:paid-now": "2026-11-01"}
+            "ashby:paid-now": "2026-11-01", "ashby:tech-now": "2026-11-01", "ashby:agency": "no"}
     candidates = {"incomplete": ["lever"], "boards": [
         board("here"), board("known"), board("paid", paid=1), board("nobody"), board("unread"),
         board("struck", paid=1), board("lately"), board("long-ago"), board("paid-now", paid=2),
-        board("office", paid=1), board("still"), board("refused"), board("after", paid=1), board("after-unpaid")]}
-    report = rl.decide(candidates, kept, none, "2026-11-20", lookup)
-    check("kept: seen again, known to Levels.fyi, or stating pay",
+        board("office", paid=1), board("still"), board("refused"), board("after", paid=1), board("after-unpaid"),
+        board("builds", tech=2), board("built"), board("pays-or-builds", tech=1), board("tech-now", tech=1),
+        board("bask-health-1", tech=3), board("agency", tech=9), board("after-tech", tech=1)]}
+    report = rl.decide(candidates, kept, none, "2026-11-20", lookup,
+                       lambda c: "Bask Health" if c["board"] == "bask-health-1" else None)
+    check("kept: seen again, known to Levels.fyi, with a technical posting or stating pay",
           {k: (v["via"], v["seen"]) for k, v in sorted(kept.items())},
-          {"ashby:after": ("pay", "2026-11-20"), "ashby:here": ("pay", "2026-11-01"), "ashby:still": ("levels", "2026-11-20"),
+          {"ashby:after": ("pay", "2026-11-20"), "ashby:after-tech": ("tech", "2026-11-20"),
+           "ashby:bask-health-1": ("tech", "2026-11-20"), "ashby:builds": ("tech", "2026-11-20"),
+           "ashby:built": ("tech", "2026-11-01"), "ashby:here": ("pay", "2026-11-01"),
+           "ashby:still": ("levels", "2026-11-20"),
            "ashby:known": ("levels", "2026-11-20"), "ashby:mine": ("hand", "2026-09-01"),
            "ashby:office": ("pay", "2026-11-20"), "ashby:paid": ("pay", "2026-11-20"), "ashby:paid-now": ("pay", "2026-11-20"),
+           "ashby:pays-or-builds": ("pay", "2026-11-20"), "ashby:tech-now": ("tech", "2026-11-20"),
            "lever:quiet": ("pay", "2026-09-01")})
+    check("a new board takes the name its ATS publishes, or its own words",
+          (kept["ashby:bask-health-1"]["name"], kept["ashby:tech-now"]["name"]), ("Bask Health", "Tech Now"))
     check("a board unseen for DROP_DAYS leaves, unless hand-kept or its ATS was cut short",
           report["dropped"], ["Old"])
-    check("the rest wait, an unread or refused answer judging nothing", none,
-          {"ashby:struck": "no", "ashby:lately": "2026-11-01", "ashby:long-ago": "2026-11-20",
+    check("the rest wait, an unread or refused answer judging nothing, and a board struck off stays out", none,
+          {"ashby:struck": "no", "ashby:agency": "no", "ashby:lately": "2026-11-01", "ashby:long-ago": "2026-11-20",
            "ashby:nobody": "2026-11-20"})
     check("nobody stating pay or asked about lately is asked, nor anyone after a refusal", asked,
           ["known", "nobody", "unread", "long-ago", "refused"])
     check("and the run says it was refused", (report["blocked"], report["unread"]), (True, 3))
+    check("a board's page names its employer under the ATS's wrapping",
+          [rl.title_name(page) for page in (
+              "<title>Jobs at Alpaca</title>", "<title>Trading212 Jobs</title>", "<title>Jobgether</title>",
+              "<title>Bask Health - Current Openings</title>",
+              '<title>BambooHR</title><meta property="og:site_name" content="Safran">',
+              "<title>GRADIANT - Ofertas de empleo, oficinas y equipo</title>", "<html></html>",
+              "<title>Trabajos en KREIOS SPACE</title>", "<title>Call Center Jobs bei Avedo</title>",
+              "<title>Hostaway Careers | 100% Remote Roles</title>", "<title>Join the Kevel Team!</title>",
+              "<title>Redirect to https://careers.tether.io/</title>", "<title>INVENSITY Stellenportal</title>")],
+          ["Alpaca", "Trading212", "Jobgether", "Bask Health", "Safran", "GRADIANT", None,
+           "KREIOS SPACE", "Avedo", "Hostaway", "Kevel", None, "INVENSITY"])
+    check("without the company's legal form, which nobody says",
+          [rl.plain_name(name) for name in ("Wiz, Inc.", "Drees & Sommer SE", "Campmany Abogados, SLP", "MIRA L.L.C",
+                                            "Holaluz-Clidom S.A.", "Bertelsmann-Jobs", "Cast AI", "Poka EN")],
+          ["Wiz", "Drees & Sommer", "Campmany Abogados", "MIRA", "Holaluz-Clidom", "Bertelsmann", "Cast AI", "Poka EN"])
+    check("and the name counts only when it reads like the board's own",
+          [rl.fits(name, slug) for name, slug in (
+              ("Bask Health", "bask-health-1"), ("AECOM", "aecom2"), ("Keywords Studios", "keywords-intl1"),
+              ("Innovamat", "innovamat.teamtailor.com"), ("Demo Datos", "pasiona"),
+              ("Current Openings", "kevel-careers"), ("Careers", "acme"), (None, "acme"))],
+          [True, True, True, True, False, False, False, False])
 
 
 def test_unlisted_employers_get_a_slug_and_an_address() -> None:

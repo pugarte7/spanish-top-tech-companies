@@ -138,17 +138,22 @@ pauses the refresh until its "Refresh paused" issue is closed.
   Test a "blocked" site with Node's fetch, not macOS curl.
 - `data/remote-boards.json` adds employers with no salary in Spain to that
   crawl: a board with a posting open to Spain (an office or hybrid job in
-  Spain, or remote work naming Spain or Europe) is kept when one of them
-  states its pay, read as the daily crawl reads it, or when Levels.fyi knows
-  the employer (`MIN_GLOBAL` anywhere) and has a salary of its in Spain.
-  One rule for every employer, remote or not: what the site asks of its own
-  companies, or stated pay. Knowing the employer abroad alone is not enough.
+  Spain, or remote work naming Spain or Europe) is kept when one of them is
+  in a technical role (`TECH_ROLES` in `remote_boards.mjs`: software, data,
+  IT, security, hardware) or states its pay, read as the daily crawl reads
+  it, or when Levels.fyi knows the employer (`MIN_GLOBAL` anywhere) and has a
+  salary of its in Spain. The technical posting is the test for getting in;
+  once in, every posting of the board open to Spain is listed, as for a
+  listed company. Knowing the employer abroad alone is not enough.
   `remote.yml` writes it twice a month (`scripts/remote_boards.mjs`,
   `scripts/remote_levels.py`). A Levels.fyi match needs its domain in the
-  postings or in the board's name, never the name alone. `"via": "hand"`
-  keeps an entry whatever a run finds; `"no"` in
-  `data/remote-boards-none.json` strikes a board off. Nothing of these
-  employers reaches `data.json` or a median.
+  postings or in the board's name, never the name alone. A new entry takes
+  the name its ATS publishes for the board; a wrong one is corrected by hand
+  in the file and stays. `"via": "hand"` keeps an entry whatever a run finds;
+  `"no"` in `data/remote-boards-none.json` strikes a board off, which is
+  where a recruiter's, an aggregator's or a referrals-only board goes: its
+  postings are other employers'. Nothing of these employers reaches
+  `data.json` or a median.
 
 ## Site, README and MCP
 
