@@ -51,7 +51,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { updateHistory } from "../api/_history.js";
-import { jobConditions } from "../api/_search.js";
+import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
 import { classify, frontline, payAsked } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
@@ -514,7 +514,7 @@ export function summary(index) {
     for (const role of new Set(job.roles ?? [])) roles[role] = (roles[role] ?? 0) + 1;
   }
   return { version: VERSION, generated_at: index.generated_at, postings: index.jobs.length,
-           companies: companies.size, boards: index.boards.queried, remote,
+           companies: companies.size, boards: index.boards.queried, remote, index_quality: indexQuality(index),
            roles: Object.fromEntries(Object.entries(roles).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) };
 }
 

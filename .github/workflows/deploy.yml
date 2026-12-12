@@ -109,6 +109,10 @@ jobs:
         if: env.VERCEL_TOKEN != ''
         run: test -s _site/api/v1/jobs.json || { echo "::error::no jobs.json was built; not deploying"; exit 1; }
 
+      - name: Check search results against the built job index
+        if: env.VERCEL_TOKEN != ''
+        run: node tests/search-quality.test.mjs --built
+
       # A deploy takes 10-20 seconds. On 2026-11-10 Vercel's side hung for an
       # hour on "Downloading deployment files" and then failed; a rerun went
       # through at once. So each try gets five minutes, and there are three.

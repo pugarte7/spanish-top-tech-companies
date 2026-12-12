@@ -247,12 +247,55 @@ export function yearsAsked(text) {
 
 export const REMOTE = /\b(remote|remoto|teletrabajo|anywhere)\b/;
 
-// The posting's way of working; a null in the index is read from the location.
+// A title can be the only indication of the work arrangement. Match mode
+// labels and explicit phrases, avoiding topics like hybrid cloud, remote
+// monitoring, on-site SEO or hybrid vehicles.
+function titleWorkplace(title) {
+  const t = norm(title);
+  if (!t || /\b(?:not|no|non|sin) (?:fully |100 ?% )?(?:remote|remoto|teletrabajo|hybrid|hibrido)\b/.test(t)) return null;
+  const hybrid = /\b(?:hybrid|hibrid[oa])\b(?! (?:cloud|vehicles?|cars?|engines?|electric|power|plants?|systems?|solutions?)\b)/.test(t)
+    && /(?:^(?:hybrid|hibrido)\b|[(|/,]\s*(?:hybrid|hibrid[oa])\b|\b(?:hybrid|hibrido)\s*\)?$|\b(?:modelo|modalidad) hibrid[oa]\b)/.test(t);
+  const onsite = /(?:^(?:presencial|on ?site)\b(?! seo)|[(|/,]\s*(?:presencial|on ?site)\b|\b(?:presencial|on ?site)\s*\)?$)/.test(t);
+  const remote = /\b(?:remote|remoto|teletrabajo)\b/.test(t);
+  if ((hybrid || onsite) && remote && /\b(?:or|o|and|y)\b|(?:remote|remoto|hybrid|hibrido)\s*\//.test(t)) return null;
+  if (hybrid && onsite) return null;
+  if (hybrid) return "hybrid";
+  if (onsite) return "onsite";
+  if (remote && !/\b(?:canada|us only|uk only|usa|united states)\b/.test(t) &&
+      /(?:\((?:remote|remoto)(?:[,)]| esp)|(?:^|[,.|/ ])(?:remote|remoto)$)/.test(t)) return "remote";
+  return workplaceAsked(t);
+}
+
+// Reuse the same decision for new crawls and older snapshots. A remote
+// checkbox must not erase a stated attendance requirement. Keep both
+// signals when they differ, including on repeated index normalization.
+export function workplaceEvidence(job, description, crawling = false) {
+  if (job.workplace_source) return { workplace: job.workplace, workplace_source: job.workplace_source,
+    ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }) };
+  const title = titleWorkplace(job.title);
+  // Separate offices can have different modes. An on-site office abroad
+  // says nothing about a "Remote Spain" entry on the same board.
+  const places = String(job.location ?? "").split(";").map(words);
+  const spanishRemote = places.some(p => REMOTE.test(p) && /\b(spain|espana|esp)\b/.test(p));
+  const where = places.join(" ");
+  const home = places.some(p => /^(?:home based|work from home|home office|virtual) (?:spain|espana|esp|es)$/.test(p) ||
+    /^home based (?:europe|emea|worldwide)$/.test(p));
+  const otherArea = /\b(?:canada|americas|apac|us only|uk only|usa|united states)\b/.test(words(job.title));
+  const location = spanishRemote || (home && !otherArea) ? "remote" : /\b(hybrid|hibrid[oa])\b/.test(where) ? "hybrid"
+    : /\b(onsite|on site|presencial)\b/.test(where) ? "onsite"
+    : REMOTE.test(where) ? "remote" : null;
+  const source = crawling ? "board" : "index";
+  const signals = [[source, job.workplace], ["title", title], ["location", location],
+    ["description", workplaceAsked(description)]].filter(([, value]) => value);
+  if (!signals.length) return { workplace: null };
+  const chosen = signals.find(([, mode]) => mode !== "remote") ?? signals[0];
+  const conflict = signals.find(([, mode]) => mode !== chosen[1]);
+  return { workplace: chosen[1], ...(chosen[0] !== "index" && { workplace_source: chosen[0] }),
+    ...(conflict && { workplace_conflict: { source: conflict[0], workplace: conflict[1] } }) };
+}
+
 export function workplaceOf(job) {
-  if (job.workplace) return job.workplace;
-  const where = words(job.location);
-  if (/\b(hybrid|hibrido)\b/.test(where)) return "hybrid";
-  return REMOTE.test(where) ? "remote" : null;
+  return workplaceEvidence(job).workplace;
 }
 
 // The way of working a description states, or null: "hybrid model", "2 days
@@ -666,6 +709,6 @@ export function classify(job, description, known) {
   const years = yearsAsked(description);
   return { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(years),
            years, regions: regionsOf(job.location),
-           workplace: workplaceOf(job) ?? workplaceAsked(description),
+           ...workplaceEvidence(job, description, true),
            keywords: keywordsOf(job.title, description) };
 }

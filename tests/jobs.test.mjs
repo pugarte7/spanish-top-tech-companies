@@ -40,7 +40,7 @@ function checkIndex(index, name) {
   const ids = new Set();
   for (const job of index.jobs) {
     const at = `${name} ${job.id}`;
-    assert.deepEqual(Object.keys(job).filter((key) => key !== "aliases" && key !== "conditions"), KEYS, at);
+    assert.deepEqual(Object.keys(job).filter((key) => !["aliases", "conditions", "workplace_source", "workplace_conflict"].includes(key)), KEYS, at);
     assert.ok(job.id.startsWith(`${job.ats}:`) && job.id.split(":").length >= 3, at);
     assert.ok(!ids.has(job.id), `${at}: duplicate`);
     ids.add(job.id);
@@ -412,7 +412,9 @@ assert.deepEqual(historyCopy.events, []);
 assert.equal(summaryPath("_site/api/v1/jobs.json"), "_site/api/v1/jobs-summary.json");
 const brief = JSON.parse(readFileSync(join(tmp, "copy-summary.json"), "utf8"));
 assert.deepEqual(brief, summary(fixture));
-assert.deepEqual(Object.keys(brief), ["version", "generated_at", "postings", "companies", "boards", "remote", "roles"]);
+assert.deepEqual(Object.keys(brief), ["version", "generated_at", "postings", "companies", "boards", "remote", "index_quality", "roles"]);
+assert.equal(brief.index_quality.postings, fixture.jobs.length);
+assert.equal(brief.index_quality.known.workplace, fixture.jobs.filter(j => j.workplace).length);
 assert.equal(brief.postings, fixture.jobs.length);
 assert.equal(brief.generated_at, fixture.generated_at);
 const perRole = Object.values(brief.roles);

@@ -1831,9 +1831,10 @@ report("form_access tells a form behind a sign-in or off the API from one read",
 // --- find_jobs by company ------------------------------------------------------------
 // Clients cache the tool list and keep installed copies of the skill, so a call may
 // carry an argument the tool does not take: company_size is one they send.
-const unsized = (await run("find_jobs", {})).structuredContent;
-report("an argument a tool does not declare is ignored: company_size changes no answer",
-  JSON.stringify((await run("find_jobs", { company_size: "51-200" })).structuredContent) === JSON.stringify(unsized) &&
+const unsized = await run("find_jobs", { company_size: "51-200" });
+report("search refuses unsupported filters and names them without returning unfiltered jobs",
+  unsized.isError && /company_size/.test(unsized.content[0].text) && !unsized.structuredContent);
+report("salary rankings still tolerate outdated arguments",
   JSON.stringify((await run("top_companies", { company_size: "huge", limit: 5 })).structuredContent) ===
     JSON.stringify((await run("top_companies", { limit: 5 })).structuredContent));
 
