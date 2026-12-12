@@ -50,6 +50,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
+import { jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
 import { classify, frontline, payAsked } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
@@ -216,7 +217,8 @@ export function entry(job, board, slug, location, known = new Set()) {
   const read = classify(row, job.descriptionText, known);
   // Shop, warehouse and hospitality postings are not listed.
   if (frontline(row.title, read.roles)) return null;
-  return { ...row, ...read };
+  const conditions = jobConditions(job);
+  return { ...row, ...read, ...(Object.keys(conditions).length ? { conditions } : {}) };
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>

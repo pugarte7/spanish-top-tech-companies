@@ -40,7 +40,7 @@ function checkIndex(index, name) {
   const ids = new Set();
   for (const job of index.jobs) {
     const at = `${name} ${job.id}`;
-    assert.deepEqual(Object.keys(job).filter((key) => key !== "aliases"), KEYS, at);
+    assert.deepEqual(Object.keys(job).filter((key) => key !== "aliases" && key !== "conditions"), KEYS, at);
     assert.ok(job.id.startsWith(`${job.ats}:`) && job.id.split(":").length >= 3, at);
     assert.ok(!ids.has(job.id), `${at}: duplicate`);
     ids.add(job.id);

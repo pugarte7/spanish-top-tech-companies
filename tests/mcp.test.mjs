@@ -108,8 +108,8 @@ const titles = (r) => out(r).jobs.map((j) => j.title);
 const expected = [
   ["initialize keeps a known version", (r) => r.result.protocolVersion === "2025-06-18" && r.result.instructions],
   ["initialize offers the newest handshake version", (r) => r.result.protocolVersion === "2025-11-25"],
-  ["tools/list lists the eight tools", (r) => r.result.tools.map((t) => t.name).join() ===
-    "salary_stats,top_companies,company_salaries,list_filters,find_jobs,job_questions,report_application,application_guide"],
+  ["tools/list lists the available tools", (r) => r.result.tools.map((t) => t.name).join() ===
+    "salary_stats,top_companies,company_salaries,list_filters,find_jobs,match_jobs,job_questions,report_application,application_guide"],
   ["ping", (r) => JSON.stringify(r.result) === "{}"],
   ["all of Spain", (r) => out(r).result.people === data.cells["||"].n],
   ["names resolve and years are bucketed", (r) => JSON.stringify(out(r).selection) ===
@@ -187,7 +187,7 @@ const expected = [
     /^First a Chromium.*Claude in Chrome.*Playwright/.test(out(r).sending.get_a_browser.order) &&
     /headless/.test(out(r).sending.get_a_browser.in_the_background) &&
     out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --headless/.test(x)) &&
-    out(r).rules.some((x) => /location question.*Spain/.test(x)) &&
+    out(r).rules.some((x) => /location question.*ask the person.*Never assume Spain/.test(x)) &&
     out(r).sending.with_a_browser.some((x) => /email through an MCP server/.test(x))],
   ["application_guide for one client", (r) => /~\/job-search\.md/.test(out(r).state_document.where) &&
     out(r).sending.get_a_browser.how.length === 2 && /chrome/.test(out(r).sending.get_a_browser.how[0])],

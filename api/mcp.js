@@ -15,6 +15,7 @@
 // board's public API (job_questions). Nothing about the person who applies
 // reaches this server: the agent keeps that in a document of its own.
 
+import { QueryError, constraints, extraFilters, listOf, pageOf, project, strings } from "./_search.js";
 import { byPostingId, uniqueIndex } from "./_postings.js";
 import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
@@ -28,7 +29,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.4.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.5.0" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -171,6 +172,7 @@ const TOOLS = {
                          "median base for the role. Label these as possibilities or estimates." },
         exclude: { type: "array", items: { type: "string" }, description: "Job ids to leave out: " +
                    "postings already applied to, shown or turned down." },
+        ...extraFilters,
         limit: { type: "integer", minimum: 1, maximum: JOB_MAX, default: JOB_DEFAULT } } } }),
     run: (data, args, env) => findJobs(data, args, env),
     measure: (out) => ({ result_count: out.matches,
@@ -182,6 +184,17 @@ const TOOLS = {
                            // a company the index does not hold, or filters no posting meets.
                            empty_reason: out.no_match.in_exclude ? "all_excluded"
                              : out.no_match.company_note ? "company_not_listed" : "filters" } : {}) }),
+  },
+  match_jobs: {
+    define: data => ({ title: "Match postings to skills",
+      description: "Rank by share of supplied skills mentioned. Send professional keywords only, never a CV. At least one skill must match. Roles are alternatives. All find_jobs filters apply.",
+      inputSchema: { type: "object", required: ["skills"], properties: {
+        ...TOOLS.find_jobs.define(data).inputSchema.properties,
+        skills: listOf("Professional skills to compare, without personal details."),
+        roles: listOf("Any of these role names, slugs or specializations.", 8),
+      } } }),
+    run: (data, args, env) => findJobs(data, args, env, true),
+    measure: out => ({ result_count: out.matches }),
   },
   job_questions: {
     define: () => ({ title: "One posting's application form",
@@ -282,13 +295,6 @@ export const tools = (data, env = {}) => Object.entries(TOOLS).filter(([, tool])
 });
 
 // --- Queries over data.json -----------------------------------------------------
-
-// A caller's mistake, answered as a tool error. `kind` is for PostHog only:
-// validation, not_found (no such company or posting), upstream (a job board
-// failed) or rate_limited. A posting its board says has closed is not_found too.
-class QueryError extends Error {
-  constructor(message, kind = "validation") { super(message); this.kind = kind; }
-}
 
 // Left out, or nothing but spaces: the schema's "omit for all".
 const blank = (v) => v === undefined || v === null || String(v).trim() === "";
@@ -506,14 +512,14 @@ const COMPANY_FIELDS = ["company", "slug", "tier"];
 function byCompany(jobs) {
   const groups = new Map();
   for (const job of jobs) {
-    const key = job.slug ?? `${job.ats}:${job.company}`;
+    const key = job.slug ?? `${job.ats ?? ""}:${job.company}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(job);
   }
   return [...groups.values()].map((own) => {
     const [first] = own, shared = own.every((j) => JSON.stringify(j.salary_context) === JSON.stringify(first.salary_context));
     return { ...Object.fromEntries(COMPANY_FIELDS.filter((f) => f in first).map((f) => [f, first[f]])),
-             ...(shared ? { salary_context: first.salary_context } : {}),
+             ...((shared && "salary_context" in first) ? { salary_context: first.salary_context } : {}),
              postings: own.map((j) => Object.fromEntries(Object.entries(j).filter(([k]) =>
                !COMPANY_FIELDS.includes(k) && !(shared && k === "salary_context")))) };
   });
@@ -1090,7 +1096,7 @@ function prepared(data, index) {
 }
 
 // One result as find_jobs returns it.
-function posting({ p, role, context, salaryMatch, matched, viaKeywords }, also, withTerms) {
+function posting({ p, role, context, match, salaryMatch, matched, viaKeywords }, also, withTerms) {
   const job = p.job;
   return {
     id: job.id, title: job.title, company: job.company, slug: job.slug, tier: job.tier ?? null,
@@ -1098,7 +1104,7 @@ function posting({ p, role, context, salaryMatch, matched, viaKeywords }, also, 
     workplace: job.workplace ?? null, department: job.department ?? null,
     posted_at: job.posted_at ?? null, ...(!job.posted_at && job.seen ? { first_seen: job.seen } : {}), url: job.url, ats: job.ats, salary: job.salary ?? null,
     role, roles: p.roles, seniority: p.seniority, years_asked: p.years, keywords: [...p.keywords],
-    salary_context: context,
+    salary_context: context, ...(match && { match }), ...(job.conditions && { conditions: job.conditions }),
     ...(p.longOpen ? { long_open: true } : {}),
     ...(salaryMatch ? { min_salary_checked_against: salaryMatch === "estimate" ? "company_median" : "posting",
                         salary_match: salaryMatch } : {}),
@@ -1132,7 +1138,7 @@ const levelsNear = (level) => {
 };
 function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped }) {
   const set = Object.keys(NEUTRAL).filter((k) => dropped[k]);
-  if (!set.length) return { no_match: { reason: "today's index has no posting outside exclude" } };
+  if (!set.length) return { no_match: { reason: "No opening meets these constraints outside exclude. Review required skills, dates and job conditions." } };
   const without = set.map((k) => ({ drop: k, matches: pass({ ...filtersSet, ...NEUTRAL[k] }).results.length }));
   // With no company, role or query asked (remote internships), there is no topic to keep.
   const topical = TOPICAL.some((t) => dropped[t]);
@@ -1207,7 +1213,15 @@ function readRole(data, text, inTitles) {
   return part.slug || part.special || !inTitles(whole.written) ? part : whole;
 }
 
-export async function findJobs(data, args = {}, env = {}) {
+function compileSkill(label) {
+  const term = words(label);
+  if (!term) throw new QueryError("Expected a skill, language or phrase");
+  const keyword = keywordOf(term);
+  const pattern = termPattern([...(SYNONYM_OF.get(term) ?? [term]), ...(KEYWORD_FORMS.get(keyword) ?? [])]);
+  return { label, matches: p => pattern.test(p.title) || (keyword && p.keywords.has(keyword)) };
+}
+
+export async function findJobs(data, args = {}, env = {}, profile = false) {
   const [regionRead, inRegion, inCity] = regionFilter(data, args.region);
   const regionAsked = blank(args.region) ? null : String(args.region);
   const workplace = resolveWorkplace(args.workplace);
@@ -1223,6 +1237,16 @@ export async function findJobs(data, args = {}, env = {}) {
   // Without the companies table the postings still come, with no salary_context.
   const [index, table] = await Promise.all([jobIndex(env),
     companyTable(env).catch((e) => { if (e instanceof Unavailable) return null; throw e; })]);
+  const advanced = constraints(args, index, compileSkill, employerFilter, profile);
+  const roles = profile ? strings(args.roles, "roles", 8).map(role => {
+    const special = specialization(role);
+    if (special) {
+      const pattern = termPattern(special.names);
+      return p => pattern.test(p.title);
+    }
+    const slug = resolveRole(data, role);
+    return p => p.roles.includes(slug);
+  }) : [];
   // Whole words: as a part of one, "cto" was in every director and "java" in every javascript.
   const inTitles = (text) => { const named = termPattern([text]); return prepared(data, index).some((p) => named.test(p.title)); };
   const read = blank(args.role) ? null : readRole(data, String(args.role), inTitles);
@@ -1266,6 +1290,7 @@ export async function findJobs(data, args = {}, env = {}) {
         excluded++;
         continue;
       }
+      if (!advanced.test(item) || (roles.length && !roles.some(check => check(item)))) continue;
       const job = g.employer ? g.employer(item.job) : item.job;
       if (!job) continue;
       const p = job === item.job ? item : { ...item, job };
@@ -1317,7 +1342,8 @@ export async function findJobs(data, args = {}, env = {}) {
       }
       if (g.years && !p.years) yearsUnstated++;
       const figure = own ? (own[0] + own[1]) / 2 : context?.for_this_role ? context.company_median_base_eur : null;
-      found.push({ salaryMatch, figure, posted: job.posted_at ?? "", p, role: jobRole, context, matched, viaKeywords, score, distinct });
+      const match = advanced.evidence(p);
+      found.push({ match, salaryMatch, figure, posted: job.posted_at ?? "", p, role: jobRole, context, matched, viaKeywords, score, distinct });
     }
     // A city keeps the postings that name it; when none does, the whole region stays.
     const named = g.inCity ? found.filter((f) => g.inCity.test(f.p)) : [];
@@ -1326,7 +1352,12 @@ export async function findJobs(data, args = {}, env = {}) {
     const payRank = { minimum: 2, maximum: 1, estimate: 0 };
     const preferred = g.years && !g.seniority ? levelOfYears([g.years.years, null]) : null;
     const fit = (p) => !preferred ? 0 : p.seniority === preferred ? 2 : p.years ? 1 : 0;
-    found.sort((a, b) => b.distinct - a.distinct || b.score - a.score || fit(b.p) - fit(a.p) ||
+    const explicit = advanced.sort === "newest" ? (a, b) => (Date.parse(b.posted) || 0) - (Date.parse(a.posted) || 0)
+      : advanced.sort === "salary" ? (a, b) => (b.figure ?? -1) - (a.figure ?? -1) : () => 0;
+    found.sort((a, b) => explicit(a, b) ||
+      (b.match?.skill_coverage_pct ?? 0) - (a.match?.skill_coverage_pct ?? 0) ||
+      b.distinct - a.distinct || b.score - a.score ||
+      (b.match?.preferred?.length ?? 0) - (a.match?.preferred?.length ?? 0) || fit(b.p) - fit(a.p) ||
       (payRank[b.salaryMatch] ?? 0) - (payRank[a.salaryMatch] ?? 0) || a.p.longOpen - b.p.longOpen ||
       (b.figure ?? -1) - (a.figure ?? -1) ||
       String(b.posted).localeCompare(String(a.posted)) || a.p.job.id.localeCompare(b.p.job.id));
@@ -1343,13 +1374,17 @@ export async function findJobs(data, args = {}, env = {}) {
   // A search repeated every day with all it has shown in exclude: when the only matches are
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
-  const jobs = results.slice(0, limit).map(({ f, also }) => posting(f, also, terms.length > 0));
+  const { page, remaining, next_cursor } = pageOf(args,
+    [profile, index.generated_at, data.data_as_of, Boolean(table)], results, limit);
+  const jobs = page.map(({ f, also }) => posting(f, also, terms.length > 0));
   // A query word no result matches: "software architect" under role software-engineer gave 344
   // Software Engineers through "software" alone, architects being solution architects (2026-11-13).
   const unmatched = results.length ? terms.filter((t) => !found.some((f) => f.matched.includes(t.term))).map((t) => t.term) : [];
-  return {
+  const response = {
     generated_at: index.generated_at ?? null, salary_data_as_of: data.data_as_of || data.generated,
-    filters: { query: asked.map((t) => t.term).join(" ") || null,
+    ...(next_cursor && { next_cursor }),
+    ...(profile && { scoring: "Percentage of the supplied skills mentioned in titles or indexed keywords. A mention may be optional. Unmentioned skills are unknown." }),
+    filters: { ...advanced.filters, ...(roles.length && { roles: args.roles }), query: asked.map((t) => t.term).join(" ") || null,
                ...(terms.length ? { query_rule: "a posting matches any of the words (whole words, synonyms " +
                  "included) in its title, company or location, or among the keywords read from its description; " +
                  "matched_terms says which, matched_in_keywords which only through the keywords (check those " +
@@ -1396,9 +1431,9 @@ export async function findJobs(data, args = {}, env = {}) {
       dropped: { min_salary_eur: minSalary !== null, years: Boolean(years), seniority: Boolean(seniority),
                  workplace: Boolean(workplace), region: Boolean(regionAsked), query: terms.length > 0,
                  role: Boolean(role) && !roleAsQuery, company: Boolean(company) } })),
-    ...(results.length > jobs.length ? { more: `${results.length - jobs.length} more match; narrow the ` +
-        "filters, or call again with the ids shown so far (also_posted_as included) added to exclude." } : {}),
-    order: ORDER + " The postings are then given by company: companies in the order of their best posting, each with its postings in that order.",
+    ...(remaining ? { more: `${remaining} more match. Repeat these filters with next_cursor as cursor.` } : {}),
+    order: (advanced.sort === "relevance" ? ORDER : "First by " + advanced.sort + " descending.") +
+      " Results are grouped by company in order of its best posting.",
     classification_note: "roles, seniority, years_asked and keywords are read from each posting when the index " +
       "is built: roles from the title, best first (the first is the one salary_context looks up); seniority " +
       "from the title, else from years_asked (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff), null when " +
@@ -1434,6 +1469,14 @@ export async function findJobs(data, args = {}, env = {}) {
     ...(jobs.length ? { show_as: SHOW_AS } : {}),
     companies: byCompany(jobs),
   };
+  if (args.compact || advanced.fields.length) {
+    for (const k of ["order", "classification_note", "salary_note", "show_as", "grouped", "unmatched_note"]) delete response[k];
+    delete response.filters.query_rule;
+    const shorten = j => project(j, advanced.fields);
+    response.companies = byCompany(jobs.map(shorten));
+    if (response.no_match?.suggestions) response.no_match.suggestions = response.no_match.suggestions.map(shorten);
+  }
+  return response;
 }
 
 // --- Jobs: one posting's application form, read live --------------------------------
@@ -1823,8 +1866,7 @@ export function applicationGuide(args = {}, env = {}) {
         "history, salary expectations, demographics, veteran or disability status, consents and legal " +
         "attestations, bot checks) are answered by the person. Ask them together in one message; an " +
         "answer recorded in the state document is reused only for the same question.",
-      "A location question whose right answer is not among its options, or not known from the CV or " +
-        "the state document, is answered Spain.",
+      "For a location question with an unknown or unavailable answer, ask the person or leave it blank if optional. Never assume Spain.",
       "Optional demographic questions (pronouns, gender, ethnicity, age, disability, veteran status) " +
         "are left empty, or \"prefer not to say\" where the form forces a choice, unless the state " +
         "document holds the person's own answer. Never work one out from a name, a photo or the CV.",
@@ -1971,6 +2013,7 @@ async function answer(data, id, method, params, version, env) {
 
 // Why a tool call failed, kept beside the reply for analytics() and never sent.
 const ERROR_KIND = new WeakMap();
+const TOOL_MS = new WeakMap();
 
 // Agents send a required value under a name of their own: in the week to
 // 2026-11-21, 49 calls to job_questions and company_salaries were refused with
@@ -1984,6 +2027,7 @@ function filled(schema, args) {
     typeof args[k] === "string" && !blank(args[k]));
   const out = { ...args };
   for (const key of missing) {
+    if (schema.properties[key]?.type !== "string") continue;
     const fits = stray.filter((k) => key !== "id" || (JOB_ID.test(args[k].trim()) && !/^https?:/i.test(args[k].trim())));
     if (fits.length !== 1) continue;
     out[key] = args[fits[0]];
@@ -2001,6 +2045,7 @@ async function callTool(data, id, params, extra, env) {
   const tool = typeof name === "string" && Object.hasOwn(TOOLS, name) && offered(TOOLS[name], env) ? TOOLS[name] : null;
   if (!tool) return error(id, INVALID_PARAMS, `unknown tool '${name}'`);
   let result, kind;
+  const started = Date.now();
   try {
     const out = await tool.run(data, filled(tool.define(data).inputSchema, args), env);
     result = { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out };
@@ -2010,6 +2055,7 @@ async function callTool(data, id, params, extra, env) {
     kind = e.kind;
   }
   const reply = { jsonrpc: "2.0", id, result: { ...result, ...extra } };
+  TOOL_MS.set(reply, Date.now() - started);
   if (kind) ERROR_KIND.set(reply, kind);
   return reply;
 }
@@ -2175,22 +2221,33 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
       let measured = {};
       try { measured = out && TOOLS[params.name].measure ? TOOLS[params.name].measure(out) : {}; }
       catch (e) { console.error(e); }
-      const intent = typeof context === "string" && context.trim() && context.trim() !== "{}"
+      if (out && ["find_jobs", "match_jobs", "similar_jobs"].includes(params.name)) {
+        const rows = flatJobs(out);
+        measured.unmatched_term_count = out.unmatched_terms?.length ?? 0;
+        measured.returned_count = out.returned;
+        measured.company_not_found = Boolean(out.no_match?.company_note);
+        for (const kind of ["minimum", "maximum", "estimate"])
+          measured["salary_match_" + kind] = rows.filter(j => j.salary_match === kind).length;
+      }
+      const privateInput = ["match_jobs", "salary_benchmark"].includes(params.name);
+      const intent = !privateInput && typeof context === "string" && context.trim() && context.trim() !== "{}"
         ? redact(context) : undefined;
       events.push(event("$mcp_tool_call", {
         ...common, $mcp_tool_name: params.name, $mcp_resource_name: params.name,
         $mcp_tool_description: defined.description,
-        $mcp_is_error: failed, $mcp_duration_ms: duration,
+        $mcp_is_error: failed, $mcp_duration_ms: TOOL_MS.get(reply) ?? duration,
+        request_duration_ms: duration, batch_size: messages.length,
+        response_bytes: reply ? Buffer.byteLength(JSON.stringify(reply)) : 0,
         $mcp_error_type: failed
           ? (reply?.result?.isError ? ERROR_KIND.get(reply) ?? "validation" : "internal") : undefined,
-        $mcp_error_message: failed
+        $mcp_error_message: failed && !privateInput
           ? redact(reply?.result?.content?.[0]?.text ?? reply?.error?.message ?? "no reply") : undefined,
         $mcp_intent: intent, $mcp_intent_source: intent && "context_parameter",
-        ...(intent && MAINTAINER.test(intent) ? { internal: true } : {}),
+        ...(typeof context === "string" && MAINTAINER.test(context) ? { internal: true } : {}),
         $mcp_input_keys: [...new Set(Object.keys(sent)
           .map((k) => (k === "context" || declared(k) ? k : "[redacted]")))],
         $mcp_parameters: { request: { method: "tools/call", params: { name: params.name,
-          arguments: Object.fromEntries(Object.entries(args).filter(([k]) => declared(k))
+          arguments: Object.fromEntries(Object.entries(args).filter(([k]) => !privateInput && k !== "cursor" && declared(k))
             .map(([k, v]) => [k, typeof v === "string" ? (k === "id" && JOB_ID.test(v) ? cut(v) : redact(v, 256))
               : Array.isArray(v) && k === "exclude" ? `${v.length} ids`
               : v === null || typeof v !== "object" ? v : "[redacted]"])) } } },
