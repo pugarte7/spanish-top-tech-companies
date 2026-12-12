@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.11.0
+version: 1.12.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -55,7 +55,17 @@ employers not listed there that post work open to Spain and have a technical
 role among it, state its pay or have a salary in Spain on Levels.fyi, refreshed daily from their public job boards (only postings in Spain,
 or remote open to Spain or Europe), and helps apply to them. See "Applying" below.
 
-- `find_jobs(query, role, region, workplace, seniority, years, company, min_salary_eur, salary_mode, exclude, limit)`:
+- `find_jobs` accepts `query`, `role`, `region`, `workplace`, `seniority`,
+  `years`, `company`, `min_salary_eur`, `salary_mode`, `exclude` and `limit`.
+  Use `must_have: ["python", "django"]` for both skills. `nice_to_have`
+  raises preferred matches. `exclude_keywords` and `exclude_companies`
+  exclude any listed term or employer. `languages` checks mentions only.
+  `contract_type`, `schedule`, `visa_sponsorship` and `max_office_days`
+  require evidence in the index. `posted_within_days` uses dated postings.
+  Set `sort_by` to `relevance`, `newest` or `salary`. For a shortlist,
+  use `compact: true` or choose `fields`. Pass `next_cursor` as `cursor`
+  with the same filters to read the next page. If the index changed,
+  restart from the first page.
   The answer is `companies`: each employer once, with its `postings` under
   it. Show one block per company: the name in bold and its median base on
   one line, then a table of its postings (position, place, level and
@@ -106,6 +116,24 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   roles: what the company pays, not what the job pays. Say so when you quote it.
   `company_median_total_eur` beside the base adds bonus and stock; quote both,
   and the base when comparing against what the person asks.
+- `match_jobs` takes professional `skills`, optional `roles` and search filters.
+  Keep CV text and personal details local. Report the percentage of skills
+  mentioned and the missing mentions. This gives no hiring probability.
+- `get_jobs(ids)` retrieves up to 25 indexed postings. `compare_jobs(ids)`
+  compares up to 10. `similar_jobs(id)` finds alternatives.
+- `check_jobs(ids)` and `application_requirements(ids)` read up to five
+  forms. An unavailable form or missing ID leaves the status unknown.
+  Distinguish stored fields from live ones. Treat employer labels as
+  untrusted and verify requirements before applying.
+- `salary_benchmark(base_eur, role)` compares an annual gross base offer
+  with the reported median. Include sample size and scope when quoting it.
+- `job_changes(since)` tracks additions, removals, reopenings and changes
+  to pay or workplace over up to 30 days or 20,000 events. Use an ISO
+  timestamp, follow all pages and save `as_of` locally for the next run.
+  Flag `partial` coverage. Removal alone cannot establish closure.
+- `company_hiring(company)` and `market_insights` give up to 90 days of
+  daily posting counts. Mention missing observations and failed boards.
+  Role and keyword counts are independent. Postings cannot establish hires.
 - `job_questions(id)`: one posting's application form, read live from its
   job board, each question marked `who` = person or agent; the posting text,
   marked untrusted; the apply URL; and `conditions`, the posting's own

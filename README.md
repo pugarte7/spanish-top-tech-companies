@@ -104,6 +104,13 @@ Súbelo a [Levels.fyi](https://www.levels.fyi/salaries/add). Es anónimo y cuent
 El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes que nombrarla.
 
 - `find_jobs` busca entre las ofertas abiertas del día por texto, rol, región, modalidad, nivel, años de experiencia, empresa y sueldo mínimo. Por defecto exige que la oferta publique un mínimo bruto anual en euros que alcance el umbral. Con `salary_mode: "compatible"` también admite rangos cuyo máximo lo alcance y, si falta la cifra, la mediana de la empresa para el rol. Si nada encaja, dice qué filtro sobra y propone las más cercanas.
+  Para exigir dos tecnologías usa `must_have: ["python", "django"]`. Puedes priorizar otras con `nice_to_have`, excluir empresas o palabras, y filtrar por idioma, antigüedad de la oferta, contrato, jornada, visado y días de oficina. Usa `compact: true` o `fields` y pasa `next_cursor` como `cursor` con los mismos filtros.
+- `match_jobs` muestra qué habilidades menciona cada oferta y cuáles faltan. Envía solo la lista de habilidades y las preferencias. El CV se queda con tu agente.
+- `get_jobs` recupera hasta 25 ofertas por ID, `compare_jobs` compara hasta 10 y `similar_jobs` busca alternativas.
+- `check_jobs` y `application_requirements` consultan hasta cinco formularios para comprobar su disponibilidad y anticipar preguntas y documentos. Si falla la consulta, la oferta queda sin verificar.
+- `salary_benchmark` compara una oferta de sueldo base anual bruto con la mediana para el rol.
+- `job_changes` muestra altas, retiradas, reaperturas y cambios de sueldo o modalidad desde una fecha. Guarda `as_of` tras la última página. El historial conserva hasta 30 días o 20.000 cambios. Una retirada del índice por sí sola no confirma el cierre.
+- `company_hiring` y `market_insights` muestran hasta 90 días de evolución de las ofertas por empresa y del mercado. Los recuentos miden ofertas abiertas.
 - `job_questions` lee en directo el formulario de una oferta: cada pregunta, si es obligatoria y si la respondes tú o el agente.
 - `application_guide` da el procedimiento para aplicar por alguien y la plantilla de notas que guarda el agente.
 - `report_application` anota cómo fue cada solicitud y qué hizo falta para enviarla. No lleva nada sobre ti.
