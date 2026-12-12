@@ -169,7 +169,7 @@ const LEVEL_TITLES = [
   ["lead", /\b(lead|tech lead|team lead|leader|lider)\b/, /\blead (generation|gen)\b/],
   ["senior", /\b(senior|sr|snr|iii)\b/],
   ["junior", /\b(junior|jr|graduate|grad|entry level|new grad)\b/],
-  ["mid", /\b(mid|mid level|intermediate|ii)\b/],
+  ["mid", /\b(mid level|mid|intermediate|ii)\b/],
 ];
 
 // The level the years a posting asks imply, for a title that names none:
@@ -186,6 +186,16 @@ export function seniorityOf(title) {
   const t = words(title);
   for (const [level, pattern, unless] of LEVEL_TITLES) if (pattern.test(t) && !unless?.test(t)) return level;
   return null;
+}
+
+// A title's level and the title without the words that name it: "Junior
+// Software Engineer" is junior and "software engineer". find_jobs reads a role
+// written with its level this way.
+export function levelAndRest(title) {
+  const t = words(title);
+  for (const [level, pattern, unless] of LEVEL_TITLES) if (pattern.test(t) && !unless?.test(t))
+    return { level, rest: t.replace(new RegExp(pattern.source, "g"), " ").replace(/\s+/g, " ").trim() };
+  return { level: null, rest: t };
 }
 
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
