@@ -27,7 +27,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.1.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.1.1" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -1871,6 +1871,10 @@ async function answer(data, id, method, params, version, env) {
   if (method === "tools/list")
     return ok({ ...modern, tools: tools(data, env), ttlMs: TTL_MS, cacheScope: "public" });
   if (method === "tools/call") return callTool(data, id, params, modern, env);
+  // This revision removed ping, and Hermes Agent still sends one every 180 seconds to keep a
+  // server alive. Told it is no method, it lists the tools instead, 16 KB each time: 36,136
+  // lists in the week to 2026-12-12, half of all the server got, beside 46 tool calls.
+  if (method === "ping") return ok(modern);
   return error(id, METHOD_NOT_FOUND, `method not found: ${method}`);
 }
 
