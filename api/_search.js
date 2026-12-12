@@ -54,7 +54,7 @@ export function searchArguments(input, properties) {
 const choice = (...values) => ({ type: "string", enum: values });
 const outputFields = ["url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
-  "conditions", "workplace_source", "workplace_conflict", "ats", "department", "location_classes", "slug", "tier"];
+  "conditions", "location_match", "workplace_source", "workplace_conflict", "ats", "department", "location_classes", "slug", "tier"];
 export const extraFilters = {
   must_have: listOf("Every skill or phrase must occur in the title or indexed keywords."),
   nice_to_have: listOf("Prefer these skills. Missing skills do not disqualify a posting."),
@@ -62,6 +62,8 @@ export const extraFilters = {
   exclude_companies: listOf("Company names or slugs. Excluding a brand covers shared postings."),
   languages: listOf("Every language must be mentioned in the posting. A mention may be optional.", 8),
   posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Published within this many days of the index date. Undated postings are excluded." },
+  location_scope: { ...choice("auto", "local", "spain", "international"), default: "auto",
+    description: "With a city or region, local requires it. Spain also includes nationwide remote jobs. International adds potential European and global matches. Auto includes nationwide when workplace is remote." },
   contract_type: choice("permanent", "temporary", "internship", "freelance"),
   schedule: choice("full_time", "part_time"),
   visa_sponsorship: choice("yes", "no"),
@@ -132,7 +134,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
 
 export function project(job, fields) {
   const keys = fields.length ? fields : ["location", "workplace", "posted_at", "first_seen", "salary", "seniority"];
-  return Object.fromEntries(["id", "company", "title", ...keys, "workplace_conflict", "match", "salary_match", "min_salary_checked_against"]
+  return Object.fromEntries(["id", "company", "title", ...keys, "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against"]
     .filter(k => job[k] != null).map(k => [k, job[k]]));
 }
 

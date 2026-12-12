@@ -154,7 +154,7 @@ const TOOLS = {
                 "is read as seniority. Text that is neither filters titles by those words as written, " +
                 "and is searched like query when no title holds them." },
         region: { type: "string", description: "Spanish region code or name as in the salary " +
-                  "tools (MD, Madrid, CT, Cataluña), spain, or remote." },
+                  "tools (MD, Madrid, CT, Cataluña), city, Spain or remote. A city with remote work includes nationwide remote openings." },
         workplace: { type: "string", enum: ["remote", "hybrid", "onsite"],
                      description: "Mode inferred from board, title, location or description. A stated attendance requirement takes priority over a remote label. Check workplace_conflict." },
         seniority: { type: "string", enum: SENIORITIES, description: "The level the title names: " +
@@ -832,19 +832,40 @@ function resolveWorkplace(workplace) {
   return found;
 }
 
-// A region filter: how it was read, a test on a prepared posting, and for a
-// city, the city with a test that a posting names it.
-function regionFilter(data, region) {
-  if (blank(region)) return [null, () => true, null];
+// A Spanish city names a place of work by default. Combined with remote,
+// it also names where the candidate lives. Keep country-wide evidence
+// separate from a local office and from the wider international option.
+function regionFilter(data, region, workplace, scope = "auto") {
   const want = words(region);
-  if (/^(remote|remoto|teletrabajo|remote spain|remoto espana)$/.test(want)) return ["remote", (p) => p.workplace === "remote", null];
-  if (/^(spain|espana|es)$/.test(want))
-    return ["spain", (p) => (p.job.location_classes ?? []).some((c) => /spain|^es$/i.test(String(c))) ||
-      /\b(spain|espana)\b/.test(p.where), null];
-  const { code, city } = resolvePlace(data, region);
+  if (blank(region) || REMOTE_PLACE.test(want)) {
+    if (scope !== "auto") throw new QueryError("location_scope needs a city, Spanish region or Spain");
+    return blank(region) ? [null, () => true, null] : ["remote", p => p.workplace === "remote", null];
+  }
+  const country = WHOLE_COUNTRY.test(want);
+  const { code, city } = country ? { code: "spain", city: null } : resolvePlace(data, region);
   const names = city ? placeNames(code, city) : [];
-  return [code, (p) => p.regions.includes(code),
-          city && { city, test: (p) => names.some((n) => hasPhrase(p.where, n)) }];
+  const wider = scope === "spain" || scope === "international" || (scope === "auto" && workplace === "remote");
+  const match = p => {
+    const classes = p.job.location_classes ?? [];
+    const inside = country
+      ? classes.some(c => ["spain", "remote-spain", "es"].includes(String(c).toLowerCase())) ||
+        /\b(spain|espana)\b/.test(p.where) || p.regions.length > 0
+      : p.regions.includes(code);
+    if (inside && !city) return country ? "spain" : "region";
+    if (city && names.some(n => hasPhrase(p.where, n))) return "city";
+    if (wider && p.workplace === "remote") {
+      if (classes.includes("remote-spain") ||
+          (!p.regions.length && /^(?:remote )?(?:spain|espana|esp)(?: remote)?$/.test(p.where)))
+        return "remote_spain";
+      if (scope === "international") {
+        if (classes.includes("remote-europe")) return "remote_europe";
+        if (classes.includes("remote-global")) return "remote_global";
+      }
+    }
+    // Preserve the old, labelled regional fallback for ordinary city searches.
+    return inside && city && !wider && scope === "auto" ? "region_fallback" : false;
+  };
+  return [code, match, city];
 }
 
 const SENIORITY_ALIASES = { internship: "intern", becario: "intern", practicas: "intern", trainee: "intern",
@@ -1095,10 +1116,11 @@ function prepared(data, index) {
 }
 
 // One result as find_jobs returns it.
-function posting({ p, role, context, match, salaryMatch, matched, viaKeywords }, also, withTerms) {
+function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords }, also, withTerms) {
   const job = p.job;
   return {
     id: job.id, title: job.title, company: job.company, slug: job.slug, tier: job.tier ?? null,
+    ...(typeof locationMatch === "string" && { location_match: locationMatch }),
     location: job.location ?? null, location_classes: job.location_classes ?? [],
     workplace: job.workplace ?? null, workplace_source: job.workplace_source ?? (job.workplace ? "index" : "unknown"),
     ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }), department: job.department ?? null,
@@ -1224,9 +1246,9 @@ function compileSkill(label) {
 export async function findJobs(data, input = {}, env = {}, profile = false) {
   const schema = (profile ? TOOLS.match_jobs : TOOLS.find_jobs).define(data).inputSchema;
   const { args, applied } = searchArguments(input, schema.properties);
-  const [regionRead, inRegion, inCity] = regionFilter(data, args.region);
-  const regionAsked = blank(args.region) ? null : String(args.region);
   const workplace = resolveWorkplace(args.workplace);
+  const [regionRead, inRegion, inCity] = regionFilter(data, args.region, workplace, args.location_scope);
+  const regionAsked = blank(args.region) ? null : String(args.region);
   if (regionRead === "remote" && workplace && workplace !== "remote")
     throw new QueryError("The region requests remote work but workplace requires attendance. Choose one mode.");
   const seniorityAsked = resolveSeniority(args.seniority);
@@ -1315,7 +1337,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
         if (!matched.length || (g.tellingTerms && !telling)) continue;
         if (g.terms.some((t) => t.must && !matched.includes(t.term))) continue;
       }
-      if (!g.roleTest(p) || !g.inRegion(p)) continue;
+      const locationMatch = g.inRegion(p);
+      if (!locationMatch || !g.roleTest(p)) continue;
       if (g.workplace && p.workplace !== g.workplace) continue;
       if (g.seniority && p.seniority !== g.seniority && !(g.seniority === "mid" && p.seniority === null)) continue;
       if (g.levels && !g.levels.has(p.seniority ?? "mid")) continue;
@@ -1348,10 +1371,11 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       if (g.years && !p.years) yearsUnstated++;
       const figure = own ? (own[0] + own[1]) / 2 : context?.for_this_role ? context.company_median_base_eur : null;
       const match = advanced.evidence(p);
-      found.push({ match, salaryMatch, figure, posted: job.posted_at ?? "", p, role: jobRole, context, matched, viaKeywords, score, distinct });
+      found.push({ match, locationMatch, salaryMatch, figure, posted: job.posted_at ?? "", p, role: jobRole, context, matched, viaKeywords, score, distinct });
     }
     // A city keeps the postings that name it; when none does, the whole region stays.
-    const named = g.inCity ? found.filter((f) => g.inCity.test(f.p)) : [];
+    const named = g.inCity && found.some(f => f.locationMatch === "city")
+      ? found.filter(f => f.locationMatch !== "region_fallback") : [];
     if (named.length) found.splice(0, found.length, ...named);
     // For equal relevance prefer matching experience, then stronger evidence of pay.
     const payRank = { minimum: 2, maximum: 1, estimate: 0 };
@@ -1373,9 +1397,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       if (groups.has(key)) groups.get(key).also.push(f.p.job);
       else groups.set(key, { f, also: [] });
     }
-    return { found, named, results: [...groups.values()], excluded, unknownPay, yearsUnstated };
+    return { found, results: [...groups.values()], excluded, unknownPay, yearsUnstated };
   };
-  const { found, named, results, excluded, unknownPay, yearsUnstated } = pass(filtersSet);
+  const { found, results, excluded, unknownPay, yearsUnstated } = pass(filtersSet);
   // A search repeated every day with all it has shown in exclude: when the only matches are
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
@@ -1405,8 +1429,10 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
                ...(read?.level ? { role_level: `'${read.level}' in role was read as the level` +
                  (seniority === read.level ? ": seniority " + read.level : `; seniority stays ${seniority}, as asked`) } : {}),
                region: regionRead,
-               ...(inCity ? { city: inCity.city, city_applied: named.length ? "postings that name the city"
-                 : "no posting names the city, so the whole region" } : {}),
+               ...(inCity ? { city: inCity, city_applied: found.some(f => f.locationMatch === "region_fallback")
+                 ? "no posting names the city, so the whole region"
+                 : found.some(f => String(f.locationMatch).startsWith("remote_"))
+                   ? "city or broader remote scope as shown by location_match" : "postings that name the city" } : {}),
                workplace: workplace || null,
                seniority: seniority || null,
                ...(seniority ? { seniority_rule: "the level the title names, else the one the years its description asks imply (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff)" +
@@ -1416,6 +1442,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
                  "figure in their description. Without a figure or an explicit seniority filter, under 3 years " +
                  "keeps intern, junior and unknown, and under 5 also keeps mid. Matching levels rank first for equal relevance." } : {}),
                company: company || null, min_salary_eur: minSalary, ...(minSalary !== null ? { salary_mode: salaryMode } : {}), excluded },
+    ...(jobs.some(j => ["remote_europe", "remote_global"].includes(j.location_match)) && {
+      location_note: "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.",
+    }),
     postings_in_index: index.jobs.length, postings_matched: found.length,
     matches: results.length, returned: jobs.length,
     ...(unmatched.length ? { unmatched_terms: unmatched, unmatched_note: "No posting under these filters " +
@@ -1479,7 +1508,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // posting that violates a required skill, visa condition or exclusion.
   if (response.no_match && !seen) {
     const advice = response.no_match;
-    const strict = Object.keys(advanced.filters).filter(k => !["nice_to_have", "sort_by"].includes(k));
+    const strict = Object.keys(advanced.filters).filter(k => !["nice_to_have", "sort_by", "location_scope"].includes(k));
     if (roles.length) strict.push("roles");
     for (const drop of strict) {
       const relaxed = { ...filtersSet, constraints: makeConstraints({ ...args, [drop]: undefined }), skipRoles: drop === "roles" };

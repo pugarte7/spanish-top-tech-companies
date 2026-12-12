@@ -78,6 +78,29 @@ assert.deepEqual(ids(await call("find_jobs", { remote: true }, { ...env, jobs: c
 const corrected = updateHistory(fixed, null, updateHistory(conflicting, null, null, new Set()), new Set());
 assert.equal(corrected.daily[0].remote, 1);
 assert.deepEqual(corrected.events, []);
+// A local search may also take nationwide remote work. European and
+// global labels by themselves only qualify with explicit opt-in.
+const places = [
+  ["Barcelona", "spain", "remote"], ["Girona", "spain", "remote"],
+  ["Remote Spain", "remote-spain", "remote"], ["Remote Europe", "remote-europe", "remote"],
+  ["Remote", "remote-global", "remote"], ["Madrid", "remote-spain", "hybrid"],
+  ["Spain", "spain", "remote"], ["Barcelona", "spain", "hybrid"],
+].map(([location, category, workplace], i) => job(i + 1, ["python"], { location, location_classes: [category], workplace }));
+const placeEnv = { ...env, jobs: { ...jobs, jobs: places } };
+const fromBcn = async options => call("find_jobs", { region: "Barcelona", workplace: "remote", ...options }, placeEnv);
+const nearby = await fromBcn({ compact: true });
+assert.deepEqual(ids(nearby).sort(), [places[0].id, places[2].id, places[6].id]);
+assert.deepEqual(flatJobs(nearby).map(j => j.location_match).sort(), ["city", "remote_spain", "remote_spain"]);
+assert.deepEqual(ids(await fromBcn({ location_scope: "local" })), [places[0].id]);
+assert.equal((await fromBcn({ region: "Sabadell", location_scope: "local" })).matches, 0);
+assert.deepEqual(ids(await fromBcn({ workplace: "hybrid" })), [places[7].id]);
+const wider = await fromBcn({ location_scope: "international" });
+assert.equal(wider.matches, 5);
+assert.match(wider.location_note, /unconfirmed/);
+assert.equal((await fromBcn({ region: "CT" })).matches, 4);
+assert.equal((await call("match_jobs", { skills: ["python"], remote: true, location: "Barcelona" }, placeEnv)).matches, 3);
+assert.equal((await call("similar_jobs", { id: places[0].id, remote: true, location: "Barcelona" }, placeEnv)).matches, 2);
+assert((await respond(data, request("find_jobs", { location_scope: "local" }), placeEnv)).result.isError);
 const remotePage = await search({ remote: true, limit: 1 });
 assert.deepEqual(remotePage.applied_aliases, { remote: "workplace" });
 assert.deepEqual(ids(await search({ workplace: "remote", cursor: remotePage.next_cursor })), [c.id]);

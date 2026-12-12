@@ -1,6 +1,6 @@
 // Read-only operations over a shortlist. No personal data or form answers.
 import { byPostingId } from "./_postings.js";
-import { QueryError, searchArguments } from "./_search.js";
+import { QueryError, extraFilters, searchArguments } from "./_search.js";
 import { KEYWORD_FORMS, words } from "./_classify.js";
 
 function batch(title, description, max, run) {
@@ -43,7 +43,7 @@ function compare(job) {
 export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection, findJobs, annotations }) {
   const similarProperties = {
     id: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
-    region: { type: "string" }, min_salary_eur: { type: "integer", minimum: 0 },
+    region: { type: "string" }, location_scope: extraFilters.location_scope, min_salary_eur: { type: "integer", minimum: 0 },
     limit: { type: "integer", minimum: 1, maximum: 50 },
   };
   function collection(title, description, max, read, live = false) {
