@@ -250,14 +250,24 @@ landed.
   board's fields or the description.
 - `remote_levels.py` keeps a candidate that states pay without asking
   Levels.fyi, and asks about the rest: `MIN_GLOBAL` submissions anywhere and
-  one in Spain, what the listed companies are asked. Knowing an employer
+  one in Spain, what the listed companies are asked. A candidate with a
+  posting in a technical role (`judge()` counts them, `TECH_ROLES`) is kept
+  whatever Levels.fyi answers: pay and Levels.fyi alone let in a car
+  workshop and a dental chain and kept out the employers agents asked
+  about most. Product, design, presales and project management do not count
+  for the test: read off a title they are also an interior designer and an
+  events project manager. Knowing an employer
   abroad alone used to keep a remote board: most of those postings had no
   pay and nothing of the foreign salaries could be shown. It guesses
   Levels.fyi's slug from the board's name, so a namesake can answer: the
   match counts only with Levels.fyi's domain in the postings or in the
   board's name. A refusal exits 3 and opens the refresh's pause issue. A
-  board unseen for 45 days leaves (one kept for its pay, unseen stating
-  it), unless its ATS was read incompletely or the entry is `via: hand`.
+  board unseen for 45 days leaves (one kept for its pay or its technical
+  postings, unseen showing either), unless its ATS was read incompletely or
+  the entry is `via: hand`. A new entry is named by `published_name()`: the
+  ATS's API where it has the field, else the board page's `og:site_name` or
+  title, without the tagline, the ATS's wrapping or the legal form, and only
+  when it reads like the board's own (`fits()`); otherwise the board's words.
 - `boards.mjs` probes only companies with no board that
   `data/boards-none.json` does not show as checked in the last 7 days;
   `--all` re-probes everyone (a few hours); `--render` loads the page in
