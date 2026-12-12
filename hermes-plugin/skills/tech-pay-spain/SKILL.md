@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.10.0
+version: 1.11.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -55,7 +55,7 @@ employers not listed there that post work open to Spain and have a technical
 role among it, state its pay or have a salary in Spain on Levels.fyi, refreshed daily from their public job boards (only postings in Spain,
 or remote open to Spain or Europe), and helps apply to them. See "Applying" below.
 
-- `find_jobs(query, role, region, workplace, seniority, years, company, min_salary_eur, exclude, limit)`:
+- `find_jobs(query, role, region, workplace, seniority, years, company, min_salary_eur, salary_mode, exclude, limit)`:
   The answer is `companies`: each employer once, with its `postings` under
   it. Show one block per company: the name in bold and its median base on
   one line, then a table of its postings (position, place, level and
@@ -77,8 +77,12 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   city or remote too; `seniority` (intern, junior, mid, senior, staff, lead,
   head) is the level the title names, else the one the years asked imply
   (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff); `workplace` comes
-  from the board, the location or the description; `years` is the person's experience and
-  leaves out postings asking more; `exclude` takes the ids already applied to.
+  from the board, location or description. Both remote filters use this field.
+  `years` leaves out postings asking for more experience. Without a stated
+  figure or an explicit level filter, under 3 years keeps internships, junior
+  and unknown levels. Under 5 also keeps mid. Exact company names and slugs
+  take precedence over whole words. Use `exclude` for postings already seen
+  or applied to. It covers the other brands sharing the same posting.
   With no match, `no_match` says how many results each filter costs and
   suggests the closest postings with the filter they miss: tell the person
   which one before offering them. When every match is already in `exclude`,
@@ -88,9 +92,12 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   description states with its period, a year, a month or an hour (`source:
   description`; a month is quoted as published; `variable_included` marks
   on-target earnings or a total with bonus and stock, which `min_salary_eur` does not check); when it is null the posting's
-  text may still state a range (see `conditions` below), and `min_salary_eur`
-  is then checked against the company's median for the role, as
-  `min_salary_checked_against` says. A salary in another currency, or on a
+  text may still state a range (see `conditions` below). By default
+  `min_salary_eur` requires a published annual EUR base minimum meeting the
+  threshold. Use `salary_mode: "compatible"` only if the person accepts a
+  range reaching the threshold or an estimate from the company's median for
+  the role when comparable pay is missing. Quote `salary_match` as a
+  published minimum, a possible maximum or an estimate. A salary in another currency, or on a
   posting open to several countries, is often another country's range: quote
   it as published, never as pay in Spain. `salary_context` with
   `for_this_role: false` is the company's median over other roles

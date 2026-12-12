@@ -79,7 +79,13 @@ def companies(jobs: list[dict], careers: dict) -> list[dict]:
     groups = collections.defaultdict(list)
     for job in jobs:
         # A company the site has no salaries for has no slug in the index.
-        groups[job.get("slug") or lib.slugify(job["company"])].append(job)
+        # A shared posting counts once on each brand's page, once in the global index.
+        seen = set()
+        for brand in [job, *job.get("aliases", [])]:
+            slug = brand.get("slug") or lib.slugify(brand["company"])
+            if slug not in seen:
+                groups[slug].append(job if brand is job else {**job, **brand})
+                seen.add(slug)
     count = lambda values: collections.Counter(values).most_common()
     out = [{"slug": slug, "name": count(p["company"] for p in mine)[0][0], "total": len(mine),
             "remote": sum(p.get("workplace") == "remote" for p in mine),

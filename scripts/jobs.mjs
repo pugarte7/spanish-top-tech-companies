@@ -50,6 +50,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
+import { uniqueIndex } from "../api/_postings.js";
 import { classify, frontline, payAsked } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 
@@ -331,7 +332,7 @@ export async function crawl(boardsList, data, ats, opts = {}) {
             if (!row) continue;
             // A board two companies share lists the posting under each.
             const held = jobs.get(row.id);
-            if (held && held.slug !== row.slug) row.id = `${row.id}#${row.slug ?? norm(row.company)}`;
+            if (held && (held.slug !== row.slug || held.company !== row.company)) row.id = `${row.id}#${row.slug ?? norm(row.company)}`;
             jobs.set(row.id, row);
           }
         }
@@ -355,17 +356,15 @@ export async function crawl(boardsList, data, ats, opts = {}) {
   }
   const queried = done.size;
 
-  return {
-    index: {
-      version: VERSION,
-      generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-      boards: { queried, failed, stale: 0, stale_since: {},
-                issues: Object.fromEntries(Object.entries(issues).sort()) },
-      jobs: sortJobs([...jobs.values()]),
-    },
-    failures,
-    retries,
-  };
+  const index = uniqueIndex({
+    version: VERSION,
+    generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    boards: { queried, failed, stale: 0, stale_since: {},
+              issues: Object.fromEntries(Object.entries(issues).sort()) },
+    jobs: [...jobs.values()],
+  });
+  sortJobs(index.jobs);
+  return { index, failures, retries };
 }
 
 /** A refusal or an outage, which may pass, rather than an answer about the
@@ -501,12 +500,14 @@ export function isIndex(value) {
  * postings, companies, boards read, remote ones and postings per role, most first
  * (a title read as two roles counts in each). */
 export function summary(index) {
+  index = uniqueIndex(index);
   const companies = new Set();
   const roles = {};
   let remote = 0;
   for (const job of index.jobs) {
     companies.add(job.slug ?? job.company);
-    if (job.workplace === "remote" || (job.location_classes ?? []).some((c) => /remote/i.test(String(c)))) remote += 1;
+    for (const alias of job.aliases ?? []) companies.add(alias.slug ?? alias.company);
+    if (job.workplace === "remote") remote += 1;
     for (const role of new Set(job.roles ?? [])) roles[role] = (roles[role] ?? 0) + 1;
   }
   return { version: VERSION, generated_at: index.generated_at, postings: index.jobs.length,
@@ -525,6 +526,7 @@ export const summaryPath = (path) => path.replace(/(\.json)?$/, "-summary.json")
 
 /** Writes the index and, beside it, its summary. */
 function write(path, index) {
+  index = uniqueIndex(index);
   const body = JSON.stringify(index);
   put(path, body);
   put(summaryPath(path), JSON.stringify(summary(index)));
@@ -549,7 +551,7 @@ async function previous(url) {
                                         headers: { "cache-control": "no-cache" } });
     if (!response.ok) return `HTTP ${response.status}`;
     const body = await response.json();
-    return isIndex(body) ? body : "not a jobs index";
+    return isIndex(body) ? uniqueIndex(body) : "not a jobs index";
   } catch (error) {
     return String(error?.message ?? error);
   }
@@ -570,8 +572,9 @@ const log = (message) => process.stderr.write(`jobs: ${message}\n`);
 async function main() {
   const opts = args(process.argv.slice(2));
   if (opts.fixture) {
-    const index = JSON.parse(readFileSync(opts.fixture, "utf8"));
-    if (!isIndex(index)) throw new Error(`${opts.fixture} is not a jobs index`);
+    const fixture = JSON.parse(readFileSync(opts.fixture, "utf8"));
+    if (!isIndex(fixture)) throw new Error(`${opts.fixture} is not a jobs index`);
+    const index = uniqueIndex(fixture);
     log(`${index.jobs.length} postings from ${opts.fixture} -> ${opts.out} (${write(opts.out, index)} bytes)`);
     return;
   }

@@ -15,10 +15,11 @@
 // board's public API (job_questions). Nothing about the person who applies
 // reaches this server: the agent keeps that in a document of its own.
 
+import { byPostingId, uniqueIndex } from "./_postings.js";
 import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
-import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, REMOTE, SENIORITIES, keywordsOf, levelAndRest, norm,
-  placeNames, plainWords, regionsOf, seniorityOf, titleRoles, words, workplaceOf } from "./_classify.js";
+import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
+  placeNames, plainWords, regionsOf, seniorityOf, titleRoles, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
 const MODERN = "2026-07-28";
@@ -27,7 +28,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.3.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.4.0" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -159,12 +160,15 @@ const TOOLS = {
                      "director, VP, chief); for a title that names none, the years the description asks " +
                      "(0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff). mid also takes postings with no level." },
         years: { type: "string", description: "The person's years of experience, a number such as 3, " +
-                 "a range such as 3-4 or a bucket such as 2-4: leaves out postings whose description asks for more. Postings " +
-                 "that state no figure stay." },
-        company: { type: "string", description: "Company name or slug, e.g. Glovo." },
-        min_salary_eur: { type: "integer", minimum: 0, description: "Gross euros a year. Checked " +
-                          "against the posting's own salary when it states one in EUR a year, " +
-                          "else against the company's median base for the role." },
+                 "a range such as 3-4 or a bucket such as 2-4. Excludes higher requirements. With no stated " +
+                 "years, uses the level for early-career searches unless you set seniority." },
+        company: { type: "string", description: "Company name or slug. Exact names first, else whole words." },
+        min_salary_eur: { type: "integer", minimum: 0, description: "Minimum annual gross base in EUR. " +
+                          "By default the posting must state a minimum at least this high." },
+        salary_mode: { type: "string", enum: ["minimum", "compatible"], default: "minimum",
+                       description: "With min_salary_eur, minimum requires a published floor. Compatible also " +
+                         "accepts a published maximum reaching it or, without annual EUR base pay, the company's " +
+                         "median base for the role. Label these as possibilities or estimates." },
         exclude: { type: "array", items: { type: "string" }, description: "Job ids to leave out: " +
                    "postings already applied to, shown or turned down." },
         limit: { type: "integer", minimum: 1, maximum: JOB_MAX, default: JOB_DEFAULT } } } }),
@@ -705,10 +709,8 @@ export async function company(data, name, args = {}, env = {}) {
 // cannot be read, since this only adds a hint to an answer.
 async function openPostings(env, name) {
   try {
-    const want = words(name);
     const index = await jobIndex(env);
-    return index.jobs.filter((j) => isObject(j) && (words(j.slug) === want ||
-      words(j.company) === want)).length;
+    return index.jobs.filter(employerFilter(index, name)).length;
   } catch { return 0; }
 }
 
@@ -792,9 +794,28 @@ const knownRoles = (data) => KNOWN.get(data) ?? KNOWN.set(data, new Set(data.rol
 // The role a title reads as, among those data.json has; null when none fits.
 export const titleRole = (data, title) => titleRoles(title, knownRoles(data))[0] ?? null;
 
-const isRemote = (job) => job.workplace === "remote" ||
-  (job.location_classes ?? []).some((c) => /remote/i.test(String(c))) ||
-  (!job.workplace && REMOTE.test(words(job.location)));
+// Resolve the employer before other filters or exclusions. SAP must not turn
+// into Osapiens when the last SAP posting is excluded.
+function employerFilter(index, name) {
+  const want = plainWords(name), flat = want.replace(/ /g, "");
+  const exact = new Set(), partial = new Set();
+  const names = new Map();
+  for (const job of index.jobs) {
+    names.set(job.company, job.slug);
+    for (const alias of job.aliases ?? []) names.set(alias.company, alias.slug);
+  }
+  for (const [company, slug] of names) {
+    const label = plainWords(company);
+    if (flat && (label.replace(/ /g, "") === flat || plainWords(slug) === want)) exact.add(company);
+    else if ((flat === "ey" && slug === "ernst-and-young") || (want && hasPhrase(label, want))) partial.add(company);
+  }
+  const matches = exact.size ? exact : partial;
+  return (job) => {
+    if (matches.has(job.company)) return job;
+    const alias = job.aliases?.find((a) => matches.has(a.company));
+    return alias && { ...job, ...alias };
+  };
+}
 
 const WORKPLACES = { remote: "remote", remoto: "remote", teletrabajo: "remote", hybrid: "hybrid",
   hibrido: "hybrid", onsite: "onsite", "on site": "onsite", office: "onsite", "in office": "onsite",
@@ -811,7 +832,7 @@ function resolveWorkplace(workplace) {
 function regionFilter(data, region) {
   if (blank(region)) return [null, () => true, null];
   const want = words(region);
-  if (/^(remote|remoto|teletrabajo|remote spain|remoto espana)$/.test(want)) return ["remote", (p) => p.remote, null];
+  if (/^(remote|remoto|teletrabajo|remote spain|remoto espana)$/.test(want)) return ["remote", (p) => p.workplace === "remote", null];
   if (/^(spain|espana|es)$/.test(want))
     return ["spain", (p) => (p.job.location_classes ?? []).some((c) => /spain|^es$/i.test(String(c))) ||
       /\b(spain|espana)\b/.test(p.where), null];
@@ -962,14 +983,15 @@ async function jobIndex(env) {
     throw new Unavailable("The job index (/api/v1/jobs.json) could not be read right now; " +
       "try again later. The salary tools still answer.");
   }
-  return index;
+  return uniqueIndex(index);
 }
 
 const ORDER = "With a query, the postings that match it best first: those matching more of its words " +
   "(a word in more than one posting in five, such as engineer or ai, does not count, and a posting " +
   "matching only such words or a level such as senior is left out when the query has another), " +
   "then a rarer word counts for more than a common one (angular more than engineer), and a word in " +
-  "the title for more than one among the keywords. Then highest salary " +
+  "the title for more than one among the keywords. With years, ties favor a matching level. " +
+  "With a salary filter, a published minimum ranks above a possible maximum, then an estimate. Then highest salary " +
   "figure first: the posting's own salary when it states one in EUR a " +
   "year (the middle of its range), else the company's median base for the posting's role. " +
   "Postings with neither come after, and ties go newest first.";
@@ -1045,10 +1067,9 @@ function prepared(data, index) {
     if (!isObject(job) || typeof job.id !== "string") continue;
     const title = words(job.title);
     list.push({
-      job, title, where: words(job.location), slug: words(job.slug), company: words(job.company),
-      // The name without spaces or punctuation: "Trading 212" asks for Trading212.
-      flat: plainWords(job.company).replace(/ /g, ""),
-      text: words([job.title, job.company, job.department, job.location].filter(Boolean).join(" ")),
+      job, title, where: words(job.location),
+      text: words([job.title, job.company, ...(job.aliases ?? []).map((a) => a.company),
+                   job.department, job.location].filter(Boolean).join(" ")),
       // Read from the description by jobs.mjs; from the title alone for a posting stored before them.
       keywords: new Set(Array.isArray(job.keywords) ? job.keywords : keywordsOf(job.title)),
       roles: Array.isArray(job.roles) ? job.roles : titleRoles(job.title, known),
@@ -1056,10 +1077,10 @@ function prepared(data, index) {
         : seniorityOf(job.title),
       years: Array.isArray(job.years) && Number.isFinite(job.years[0]) ? job.years : null,
       regions: Array.isArray(job.regions) ? job.regions : regionsOf(job.location),
-      workplace: workplaceOf(job), remote: isRemote(job), eur: postingEur(job),
+      workplace: job.workplace ?? null, eur: postingEur(job),
       // One opening posted once per office or country is one result: same company, same
       // title once the places it names are left out.
-      group: `${words(job.slug || job.company)}|${openingTitle(job)}`,
+      opening: openingTitle(job),
       // An undated posting's age is how long the index has listed it (jobs.mjs's seen).
       longOpen: asOf - Date.parse(job.posted_at || job.seen || "") > LONG_OPEN_DAYS * 86_400_000,
     });
@@ -1069,7 +1090,7 @@ function prepared(data, index) {
 }
 
 // One result as find_jobs returns it.
-function posting({ p, role, context, basis, matched, viaKeywords }, also, withTerms) {
+function posting({ p, role, context, salaryMatch, matched, viaKeywords }, also, withTerms) {
   const job = p.job;
   return {
     id: job.id, title: job.title, company: job.company, slug: job.slug, tier: job.tier ?? null,
@@ -1079,7 +1100,8 @@ function posting({ p, role, context, basis, matched, viaKeywords }, also, withTe
     role, roles: p.roles, seniority: p.seniority, years_asked: p.years, keywords: [...p.keywords],
     salary_context: context,
     ...(p.longOpen ? { long_open: true } : {}),
-    ...(basis ? { min_salary_checked_against: basis } : {}),
+    ...(salaryMatch ? { min_salary_checked_against: salaryMatch === "estimate" ? "company_median" : "posting",
+                        salary_match: salaryMatch } : {}),
     ...(withTerms ? { matched_terms: matched } : {}),
     ...(withTerms && viaKeywords.length ? { matched_in_keywords: viaKeywords } : {}),
     also_posted_as: also.map((j) => ({ id: j.id, location: j.location ?? null, url: j.url })),
@@ -1093,7 +1115,7 @@ function posting({ p, role, context, basis, matched, viaKeywords }, also, withTe
 const NEUTRAL = {
   min_salary_eur: { minSalary: null }, years: { years: null }, seniority: { seniority: null },
   workplace: { workplace: null }, region: { inRegion: () => true, inCity: null },
-  company: { company: "" }, role: { roleTest: () => true, special: null, classified: false },
+  company: { employer: null }, role: { roleTest: () => true, special: null, classified: false },
   query: { terms: [], tellingTerms: false },
 };
 // What the person is looking for; a suggestion must keep at least one, or it
@@ -1144,12 +1166,11 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped }) {
   };
   const list = prepared(data, index);
   if (dropped.company) {
-    const want = words(args.company);
-    const flat = plainWords(args.company).replace(/ /g, "");
-    const listed = list.some((p) => p.slug === want || p.company.includes(want) || (flat && p.flat === flat));
-    if (!listed) {
+    if (!list.some((p) => filtersSet.employer(p.job))) {
       const counts = new Map();
-      for (const p of list) counts.set(p.job.company, (counts.get(p.job.company) ?? 0) + 1);
+      for (const { job } of list) {
+        for (const { company } of [job, ...(job.aliases ?? [])]) counts.set(company, (counts.get(company) ?? 0) + 1);
+      }
       const close = closeNames([...counts].map(([name, n]) => ({ name, n })), args.company);
       advice.company_note = `Today's index has no posting from '${args.company}'. It holds the open ` +
         `postings of the ${counts.size} companies the site lists whose job board it reads, kept to the ` +
@@ -1193,9 +1214,12 @@ export async function findJobs(data, args = {}, env = {}) {
   const seniorityAsked = resolveSeniority(args.seniority);
   const years = resolveJobYears(data, args.years);
   const minSalary = resolveMinSalary(args.min_salary_eur);
+  const salaryMode = args.salary_mode ?? "minimum";
+  if (!["minimum", "compatible"].includes(salaryMode)) throw new QueryError("salary_mode is minimum or compatible");
   const limit = resolveJobLimit(args.limit);
   const exclude = resolveExclude(args.exclude);
   const company = words(args.company);
+  if (!blank(args.company) && !plainWords(args.company)) throw new QueryError("company needs a name or slug");
   // Without the companies table the postings still come, with no salary_context.
   const [index, table] = await Promise.all([jobIndex(env),
     companyTable(env).catch((e) => { if (e instanceof Unavailable) return null; throw e; })]);
@@ -1231,15 +1255,20 @@ export async function findJobs(data, args = {}, env = {}) {
 
   // One pass over the index with a set of filters; the no-match advice runs
   // it again with one filter dropped at a time.
-  const filtersSet = { company, flat: plainWords(args.company).replace(/ /g, ""), terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
+  const filtersSet = { employer: company ? employerFilter(index, args.company) : null,
+                       terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
                        special, classified, roleSlug };
   const pass = (g) => {
     let excluded = 0, unknownPay = 0, yearsUnstated = 0;
     const found = [];
-    for (const p of prepared(data, index)) {
-      const job = p.job;
-      if (!g.everyId && exclude.has(job.id)) { excluded++; continue; }
-      if (g.company && p.slug !== g.company && !p.company.includes(g.company) && !(g.flat && p.flat === g.flat)) continue;
+    for (const item of prepared(data, index)) {
+      if (!g.everyId && exclude.size && (exclude.has(item.job.id) || item.job.aliases?.some((a) => exclude.has(a.id)))) {
+        excluded++;
+        continue;
+      }
+      const job = g.employer ? g.employer(item.job) : item.job;
+      if (!job) continue;
+      const p = job === item.job ? item : { ...item, job };
       const matched = [], viaKeywords = [];
       let score = 0, distinct = 0, telling = 0;
       if (g.terms.length) {
@@ -1261,32 +1290,52 @@ export async function findJobs(data, args = {}, env = {}) {
       if (g.seniority && p.seniority !== g.seniority && !(g.seniority === "mid" && p.seniority === null)) continue;
       if (g.levels && !g.levels.has(p.seniority ?? "mid")) continue;
       if (g.years && p.years && p.years[0] > g.years.years) continue;
+      // A stated requirement takes precedence. Without one, do not recommend
+      // staff roles to a beginner just because they have the highest pay.
+      if (g.years && !g.seniority && !p.years && p.seniority) {
+        if (g.years.years < 5 && !["intern", "junior", "mid"].includes(p.seniority)) continue;
+        if (g.years.years < 3 && p.seniority === "mid") continue;
+      }
       const jobRole = g.special ? g.special.slug
         : g.classified && p.roles.includes(g.roleSlug) ? g.roleSlug : p.roles[0] ?? null;
       const context = salaryContext(data, table, job, jobRole, jobRole ? [jobRole, ...p.roles] : p.roles);
       const own = p.eur;
-      let basis;
+      let salaryMatch;
       if (g.minSalary !== null) {
-        if (own) { if (own[1] < g.minSalary) continue; basis = "posting"; }
-        else if (context?.for_this_role) { if (context.company_median_base_eur < g.minSalary) continue; basis = "company_median"; }
-        else { unknownPay++; continue; }
+        const floor = own && job.salary.period === "year" ? job.salary.min : null;
+        if (Number.isFinite(floor) && floor >= g.minSalary) salaryMatch = "minimum";
+        else if (salaryMode === "minimum") {
+          if (!Number.isFinite(floor)) unknownPay++;
+          continue;
+        } else if (own) {
+          if (own[1] < g.minSalary) continue;
+          salaryMatch = "maximum";
+        } else if (context?.for_this_role) {
+          if (context.company_median_base_eur < g.minSalary) continue;
+          salaryMatch = "estimate";
+        } else { unknownPay++; continue; }
       }
       if (g.years && !p.years) yearsUnstated++;
       const figure = own ? (own[0] + own[1]) / 2 : context?.for_this_role ? context.company_median_base_eur : null;
-      found.push({ figure, posted: job.posted_at ?? "", p, role: jobRole, context, basis, matched, viaKeywords, score, distinct });
+      found.push({ salaryMatch, figure, posted: job.posted_at ?? "", p, role: jobRole, context, matched, viaKeywords, score, distinct });
     }
     // A city keeps the postings that name it; when none does, the whole region stays.
     const named = g.inCity ? found.filter((f) => g.inCity.test(f.p)) : [];
     if (named.length) found.splice(0, found.length, ...named);
-    // A long-open posting goes after the others that match as well.
-    found.sort((a, b) => b.distinct - a.distinct || b.score - a.score || a.p.longOpen - b.p.longOpen ||
+    // For equal relevance prefer matching experience, then stronger evidence of pay.
+    const payRank = { minimum: 2, maximum: 1, estimate: 0 };
+    const preferred = g.years && !g.seniority ? levelOfYears([g.years.years, null]) : null;
+    const fit = (p) => !preferred ? 0 : p.seniority === preferred ? 2 : p.years ? 1 : 0;
+    found.sort((a, b) => b.distinct - a.distinct || b.score - a.score || fit(b.p) - fit(a.p) ||
+      (payRank[b.salaryMatch] ?? 0) - (payRank[a.salaryMatch] ?? 0) || a.p.longOpen - b.p.longOpen ||
       (b.figure ?? -1) - (a.figure ?? -1) ||
       String(b.posted).localeCompare(String(a.posted)) || a.p.job.id.localeCompare(b.p.job.id));
     // The first in order speaks for its group; the others stay reachable by id.
     const groups = new Map();
     for (const f of found) {
-      if (groups.has(f.p.group)) groups.get(f.p.group).also.push(f.p.job);
-      else groups.set(f.p.group, { f, also: [] });
+      const key = words(f.p.job.slug || f.p.job.company) + "|" + f.p.opening;
+      if (groups.has(key)) groups.get(key).also.push(f.p.job);
+      else groups.set(key, { f, also: [] });
     }
     return { found, named, results: [...groups.values()], excluded, unknownPay, yearsUnstated };
   };
@@ -1323,8 +1372,9 @@ export async function findJobs(data, args = {}, env = {}) {
                  (seniority === "mid" ? "; mid also takes postings with no level" : "") } : {}),
                years: years?.read ?? null,
                ...(years ? { years_rule: `postings asking at most ${years.read} years of experience, by the ` +
-                 "figure in their description; postings that state none are kept" } : {}),
-               company: company || null, min_salary_eur: minSalary, excluded },
+                 "figure in their description. Without a figure or an explicit seniority filter, under 3 years " +
+                 "keeps intern, junior and unknown, and under 5 also keeps mid. Matching levels rank first for equal relevance." } : {}),
+               company: company || null, min_salary_eur: minSalary, ...(minSalary !== null ? { salary_mode: salaryMode } : {}), excluded },
     postings_in_index: index.jobs.length, postings_matched: found.length,
     matches: results.length, returned: jobs.length,
     ...(unmatched.length ? { unmatched_terms: unmatched, unmatched_note: "No posting under these filters " +
@@ -1366,10 +1416,10 @@ export async function findJobs(data, args = {}, env = {}) {
       "min_salary_eur does not check against). null does not mean the posting names no pay: its text may give " +
       "a range, which job_questions quotes in conditions.pay. A salary in another currency, or on a posting open to several " +
       "countries, is often another country's range (US dollars for San Francisco, zloty for Poland): " +
-      "quote it as published, with its currency and period, never as pay in Spain. min_salary_eur is " +
-      "checked against salary when it is in EUR a year, else against the company's median for the " +
-      "role (min_salary_checked_against says which), so a posting whose range is only in its text is " +
-      "judged by the median, and a posting with neither is left out. salary_context is the company's " +
+      "quote it as published, with its currency and period, never as pay in Spain. min_salary_eur requires " +
+      "a published minimum annual base in EUR by default. In compatible mode the range can start below " +
+      "the threshold if its maximum reaches it; without a comparable range, the company's median for " +
+      "the role is an estimate. salary_match says minimum, maximum or estimate. salary_context is the company's " +
       "median base in Spain as the site's companies table shows it (Levels.fyi data), its median total " +
       "compensation (base plus bonus and stock, never checked against min_salary_eur), and how many " +
       `people it comes from; few: true marks fewer than ${data.min_group}, and from one person it is ` +
@@ -1515,7 +1565,7 @@ export async function jobQuestions(data, args = {}, env = {}) {
   if (blank(args.id) || typeof args.id !== "string") throw new QueryError("id is required: a job id from find_jobs");
   const id = args.id.trim();
   const index = await jobIndex(env);
-  const job = index.jobs.find((j) => isObject(j) && j.id === id);
+  const job = byPostingId(index, id);
   if (!job) {
     // Agents come back with ids from their notes to see whether a posting is still open
     // (64 such calls in the week to 2026-12-12): when its board is still read, say what
@@ -1713,7 +1763,7 @@ export async function reportApplication(data, args = {}, env = {}) {
   const written = `${own} ${blank(args.notes) ? "" : String(args.notes)}`.replace(/\s+/g, " ").trim();
   const notes = written ? redact(written, REPORT_NOTES) : null;
   let job = null;
-  try { job = (await jobIndex(env)).jobs.find((j) => j?.id === id) ?? null; } catch { /* still counted */ }
+  try { job = byPostingId(await jobIndex(env), id); } catch { /* still counted */ }
   return { counted: true, id, status, reason, browser, steps, attempts, notes, ats: id.split(":")[0],
            company: job?.company ?? null, known_posting: job !== null,
            stored: "nothing: the site keeps no record of the person or the application",

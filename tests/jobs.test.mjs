@@ -40,7 +40,7 @@ function checkIndex(index, name) {
   const ids = new Set();
   for (const job of index.jobs) {
     const at = `${name} ${job.id}`;
-    assert.deepEqual(Object.keys(job), KEYS, at);
+    assert.deepEqual(Object.keys(job).filter((key) => key !== "aliases"), KEYS, at);
     assert.ok(job.id.startsWith(`${job.ats}:`) && job.id.split(":").length >= 3, at);
     assert.ok(!ids.has(job.id), `${at}: duplicate`);
     ids.add(job.id);
@@ -202,15 +202,24 @@ assert.deepEqual([ttJob["teamtailor:careers.vueling.com:8681660"].location, ttJo
                   ttJob["teamtailor:careers.vueling.com:8681660"].posted_at],
                  ["Viladecans, Spain", "hybrid", "https://careers.vueling.com/jobs/8681660-data-engineer", "vueling", "2026-11-06T14:14:31.000Z"]);
 assert.equal(ttJob["teamtailor:careers.vueling.com:8681661"].workplace, "remote");
-// A board two listed companies share (careers.json "shared"): each posting is
-// listed under both, the second narrowed by its title filter.
+// A shared board counts once, with the second brand only on matching titles.
 const shared = await crawl({ companies: [
   { name: "Vueling", ats: "teamtailor", board: "careers.vueling.com", tier: "B", tags: ["spain"] },
   { name: "Vueling Data", ats: "teamtailor", board: "careers.vueling.com", tier: "B", tags: ["spain"], title: "^data" },
 ] }, { ...ttData, companies: [...ttData.companies, { name: "Vueling Data", levels: "vueling-data" }] }, await loadAts(), { minutes: 1 });
-assert.deepEqual(shared.index.jobs.map((j) => [j.id, j.slug]).sort(),
-                 [["teamtailor:careers.vueling.com:8681660#vueling-data", "vueling-data"], ["teamtailor:careers.vueling.com:8681660", "vueling"],
-                  ["teamtailor:careers.vueling.com:8681661", "vueling"]]);
+checkIndex(shared.index, "shared");
+assert.equal(shared.index.jobs.length, 2);
+const branded = shared.index.jobs.find((j) => j.id.endsWith(":8681660"));
+assert.equal(branded.slug, "vueling");
+assert.deepEqual(branded.aliases, [{ id: branded.id + "#vueling-data", company: "Vueling Data", slug: "vueling-data", tier: "B" }]);
+assert.equal(summary(shared.index).companies, 2);
+assert.equal(summary(shared.index).postings, 2);
+const oldShared = { ...shared.index, jobs: [
+  { ...branded, aliases: undefined, location_classes: ["remote-europe"], workplace: "hybrid" },
+  { ...branded, aliases: undefined, ...branded.aliases[0] },
+] };
+assert.equal(summary(oldShared).postings, 1);
+assert.equal(summary(oldShared).remote, 0);
 // SmartRecruiters takes a request per posting for its text: one its list
 // already places outside Spain is not asked for.
 const SR = "https://api.smartrecruiters.com/v1/companies/Globex/postings";
