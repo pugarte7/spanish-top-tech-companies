@@ -156,8 +156,7 @@ const TOOLS = {
         region: { type: "string", description: "Spanish region code or name as in the salary " +
                   "tools (MD, Madrid, CT, Cataluña), spain, or remote." },
         workplace: { type: "string", enum: ["remote", "hybrid", "onsite"],
-                     description: "How the posting says the job is done: its board's field, its location, " +
-                       "else a phrase in its description (\"hybrid model\", \"100% remoto\"). Postings that say nothing are left out." },
+                     description: "Mode inferred from board, title, location or description. A stated attendance requirement takes priority over a remote label. Check workplace_conflict." },
         seniority: { type: "string", enum: SENIORITIES, description: "The level the title names: " +
                      "intern, junior, mid, senior, staff (staff or principal), lead, or head (head, " +
                      "director, VP, chief); for a title that names none, the years the description asks " +
@@ -1101,7 +1100,8 @@ function posting({ p, role, context, match, salaryMatch, matched, viaKeywords },
   return {
     id: job.id, title: job.title, company: job.company, slug: job.slug, tier: job.tier ?? null,
     location: job.location ?? null, location_classes: job.location_classes ?? [],
-    workplace: job.workplace ?? null, department: job.department ?? null,
+    workplace: job.workplace ?? null, workplace_source: job.workplace_source ?? (job.workplace ? "index" : "unknown"),
+    ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }), department: job.department ?? null,
     posted_at: job.posted_at ?? null, ...(!job.posted_at && job.seen ? { first_seen: job.seen } : {}), url: job.url, ats: job.ats, salary: job.salary ?? null,
     role, roles: p.roles, seniority: p.seniority, years_asked: p.years, keywords: [...p.keywords],
     salary_context: context, ...(match && { match }), ...(job.conditions && { conditions: job.conditions }),

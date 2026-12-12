@@ -1,3 +1,5 @@
+import { workplaceEvidence, workplaceOf } from "../api/_classify.js";
+import { uniqueIndex } from "../api/_postings.js";
 import { updateHistory } from "../api/_history.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -55,6 +57,27 @@ assert.deepEqual(emptyResult.result.structuredContent.no_match.without_each_filt
 const [emptyEvent] = analytics(data, {}, emptySearch, emptyResult, Date.now());
 assert.deepEqual(emptyEvent.properties.relaxable_filters, ["contract_type"]);
 assert.equal(emptyEvent.properties.empty_reason, "filters");
+// Read the same evidence on a reused production index and a new crawl.
+for (const title of ["Dev (100% remoto)", "QA – 100 % REMOTE, Spain", "Developer (REMOTO) M/F", "Dev - Fully remote"])
+  assert.equal(workplaceOf({ title }), "remote", title);
+for (const title of ["Hybrid Cloud Engineer", "Ingeniero de planta híbrida", "Remote monitoring", "On-site SEO analyst",
+  "Not fully remote", "Remote or hybrid", "Hybrid or remote", "Técnico de vehículos híbridos"])
+  assert.equal(workplaceOf({ title }), null, title);
+assert.equal(workplaceOf({ location: "Hybrid London; Remote Spain", workplace: "remote" }), "remote");
+assert.equal(workplaceEvidence({ title: "Engineer" }, "This is a fully remote role.", true).workplace_source, "description");
+const conflicting = { ...jobs, jobs: [
+  { ...a, title: "Hybrid BCN - Senior Backend Engineer" }, { ...b, title: "QA (100% remoto)", workplace: null },
+  { ...c, title: "Analista | Presencial Madrid" }, job(4, [], { title: "Analista 100% remoto", workplace: "hybrid" }),
+] };
+const fixed = uniqueIndex(conflicting);
+assert.deepEqual(fixed.jobs.map(j => j.workplace), ["hybrid", "remote", "onsite", "hybrid"]);
+assert.equal(fixed.jobs[0].workplace_conflict.workplace, "remote");
+assert.equal(fixed.jobs[1].workplace_source, "title");
+assert.deepEqual(uniqueIndex(JSON.parse(JSON.stringify(fixed))), fixed);
+assert.deepEqual(ids(await call("find_jobs", { remote: true }, { ...env, jobs: conflicting })), [b.id]);
+const corrected = updateHistory(fixed, null, updateHistory(conflicting, null, null, new Set()), new Set());
+assert.equal(corrected.daily[0].remote, 1);
+assert.deepEqual(corrected.events, []);
 const remotePage = await search({ remote: true, limit: 1 });
 assert.deepEqual(remotePage.applied_aliases, { remote: "workplace" });
 assert.deepEqual(ids(await search({ workplace: "remote", cursor: remotePage.next_cursor })), [c.id]);

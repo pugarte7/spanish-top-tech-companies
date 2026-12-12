@@ -54,7 +54,7 @@ export function searchArguments(input, properties) {
 const choice = (...values) => ({ type: "string", enum: values });
 const outputFields = ["url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
-  "conditions", "ats", "department", "location_classes", "slug", "tier"];
+  "conditions", "workplace_source", "workplace_conflict", "ats", "department", "location_classes", "slug", "tier"];
 export const extraFilters = {
   must_have: listOf("Every skill or phrase must occur in the title or indexed keywords."),
   nice_to_have: listOf("Prefer these skills. Missing skills do not disqualify a posting."),
@@ -132,7 +132,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
 
 export function project(job, fields) {
   const keys = fields.length ? fields : ["location", "workplace", "posted_at", "first_seen", "salary", "seniority"];
-  return Object.fromEntries(["id", "company", "title", ...keys, "match", "salary_match", "min_salary_checked_against"]
+  return Object.fromEntries(["id", "company", "title", ...keys, "workplace_conflict", "match", "salary_match", "min_salary_checked_against"]
     .filter(k => job[k] != null).map(k => [k, job[k]]));
 }
 

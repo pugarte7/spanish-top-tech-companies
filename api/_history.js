@@ -42,7 +42,14 @@ function change(at, type, job, before) {
 export function updateHistory(index, previous, prior, consulted, failures = []) {
   const at = index.generated_at, now = Date.parse(at);
   if (!Number.isFinite(now)) throw new Error("Missing crawl timestamp");
-  if (prior?.as_of === at) return prior;
+  if (prior?.as_of === at) {
+    // A redeploy may have reclassified existing postings. Keep the same
+    // timeline without attributing a code change to the employer.
+    const last = prior.daily.at(-1);
+    if (last?.postings === index.jobs.length && last.remote === index.jobs.filter(j => j.workplace === "remote").length)
+      return prior;
+    return { ...prior, daily: [...prior.daily.filter(d => d.at !== at), snapshot(index)] };
+  }
   const recent = (row, days) => now - Date.parse(row.at) < days * DAY;
   const daily = (prior?.daily ?? []).filter(d => recent(d, 90) && d.at.slice(0, 10) !== at.slice(0, 10));
   daily.push(snapshot(index));

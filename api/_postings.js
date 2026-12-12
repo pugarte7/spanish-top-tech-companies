@@ -1,7 +1,7 @@
 // A board can be published by several brands. Keep one opening with its
 // original board id, and remember the other company names and old ids for
 // searches, exclusions and clients with a posting saved before the merge.
-import { workplaceOf } from "./_classify.js";
+import { workplaceEvidence } from "./_classify.js";
 
 const normalized = new WeakMap();
 export function uniqueIndex(index) {
@@ -9,8 +9,9 @@ export function uniqueIndex(index) {
   const jobs = [], seen = new Map();
   for (const row of index.jobs) {
     if (!row || typeof row.id !== "string") continue;
-    const workplace = workplaceOf(row);
-    const job = workplace && workplace !== row.workplace ? { ...row, workplace } : row;
+    const evidence = workplaceEvidence(row);
+    const job = evidence.workplace !== (row.workplace ?? null) || (evidence.workplace_conflict && !row.workplace_conflict)
+      ? { ...row, ...evidence } : row;
     // Some portals link all jobs to one page. Never merge unrelated titles.
     const key = job.url && job.title ? JSON.stringify([job.url, job.title]) : null;
     const pos = key && seen.get(key);

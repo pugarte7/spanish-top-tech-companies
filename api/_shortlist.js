@@ -36,6 +36,7 @@ function details(job) {
 function compare(job) {
   const { id, company, title, url, workplace, location, seniority, years, salary, keywords, posted_at, conditions } = job;
   return { id, company, title, url, workplace, location, seniority, years_asked: years,
+    workplace_source: job.workplace_source ?? (workplace ? "index" : "unknown"), workplace_conflict: job.workplace_conflict,
     published_pay: salary ?? null, keywords, posted_at, conditions, status: "indexed" };
 }
 
