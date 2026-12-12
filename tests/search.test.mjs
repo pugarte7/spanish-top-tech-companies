@@ -56,3 +56,27 @@ assert.deepEqual(event.properties.$mcp_parameters.request.params.arguments, {});
 assert.equal(event.properties.response_bytes, Buffer.byteLength(JSON.stringify(reply)));
 assert(event.properties.$mcp_duration_ms < event.properties.request_duration_ms);
 console.log("Search, skill coverage, pagination and telemetry passed");
+
+const some = { ids: [a.id, "fixture:public:absent", b.id] };
+const rows = (await call("get_jobs", some)).results;
+assert.deepEqual(rows.map(r => r.status), ["indexed", "not_in_index", "indexed"]);
+assert.equal((await call("compare_jobs", some)).results[0].published_pay.min, 60000);
+assert.equal((await call("check_jobs", some)).results[0].status, "unverified");
+const board = { ...a, id: "greenhouse:example:678", ats: "greenhouse" };
+const mock = (status, body = {}) => ({ ...env, jobs: { ...jobs, jobs: [board] },
+  fetch: async () => new Response(JSON.stringify(body), { status }) });
+const check = { ids: [board.id] };
+assert.equal((await call("check_jobs", check, mock(404))).results[0].status, "closed");
+assert.equal((await call("check_jobs", check, mock(503))).results[0].status, "unverified");
+const requirements = await call("application_requirements", check, mock(200, {
+  title: "Engineer", absolute_url: board.url, questions: [{ label: "Resume", required: true,
+    fields: [{ name: "resume", type: "input_file" }] }],
+}));
+assert.equal(requirements.results[0].status, "form_available");
+assert.deepEqual(requirements.results[0].upload_fields, [{ label: "Resume", required: true }]);
+assert((await respond(data, request("check_jobs", { ids: Array(6).fill(a.id) }), env)).result.isError);
+assert(!ids(await call("similar_jobs", { id: a.id })).includes(a.id));
+const market = await call("salary_stats", { role: "software-engineer" });
+const benchmark = await call("salary_benchmark", { role: "software-engineer", base_eur: market.result.median_base_eur + 1000 });
+assert.equal(benchmark.difference_eur, 1000);
+console.log("Shortlist, live checks with mock boards, and benchmarks passed");

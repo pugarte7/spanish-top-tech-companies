@@ -15,6 +15,7 @@
 // board's public API (job_questions). Nothing about the person who applies
 // reaches this server: the agent keeps that in a document of its own.
 
+import { shortlistTools } from "./_shortlist.js";
 import { QueryError, constraints, extraFilters, listOf, pageOf, project, strings } from "./_search.js";
 import { byPostingId, uniqueIndex } from "./_postings.js";
 import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
@@ -279,6 +280,7 @@ const TOOLS = {
                   "claude-desktop, cursor, codex, hermes, chatgpt. Optional." } } } }),
     run: (data, args, env) => applicationGuide(args, env),
   },
+  ...shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection: SELECTION, findJobs, annotations: READ_ONLY }),
 };
 // Every tool also takes `context`, the reason for the call, which PostHog's MCP
 // Analytics groups into what agents come here for (api/_track.js). Optional, and
