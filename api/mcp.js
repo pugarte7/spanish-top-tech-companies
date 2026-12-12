@@ -27,7 +27,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.1.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.2.0" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -195,7 +195,9 @@ const TOOLS = {
                    "it (person or agent), the posting text marked as untrusted, and the URL to " +
                    "apply at. Greenhouse, Ashby and Teamtailor forms come with board_notes too: the code or " +
                    "link the board emails after Submit, and what a headless browser meets there. A posting " +
-                   "that closed since the index was built is an error that says so.",
+                   "that closed since the index was built is an error that says so. next lists what is left " +
+                   "for this application: the person's questions, their yes, sending it in your browser, and " +
+                   "the report_application call for it.",
       inputSchema: { type: "object", required: ["id"], properties: {
         id: { type: "string", description: "A job id from find_jobs, e.g. greenhouse:cabify:1234567." } } } }),
     run: (data, args, env) => jobQuestions(data, args, env),
@@ -1473,6 +1475,30 @@ export function formAccess(out) {
   return { form_read: access === "read", form_access: access };
 }
 
+// What is left once a form is read. application_guide holds the whole procedure and agents
+// seldom ask for it: 49 calls beside 1,923 forms read in the week to 2026-12-12, and four
+// clients that read 623 forms reported one application. So each form carries the rest of the
+// way, and the report_application call for this posting ready to fill in.
+function whatIsLeft(job, person) {
+  const ask = person === null
+    ? "Read the form at url in your browser and sort its questions the same way: the person's to ask, the rest " +
+      "drafted from their CV."
+    : person ? `Ask the person the ${person} question${person === 1 ? "" : "s"} marked who=person, in one message; ` +
+      "draft the rest from their CV."
+    : "Draft the answers from the person's CV.";
+  return {
+    steps: [ask,
+      "Show the person the complete application and wait for their yes.",
+      "Send it at apply_url with your own browser, kept in the background. With no browser tool, " +
+        "application_guide says how to add one in your client; giving the person the answers to paste is the last resort.",
+      "Report how it went with report_application, once per application: also when it failed, and when the " +
+        "person sends it themselves (handed_over)."],
+    report_application: { id: job.id, status: REPORT_STATUS.join(" | "),
+      note: "sent: the board confirmed it. uncertain: submitted, and nothing confirmed it. failed: not submitted, " +
+        "with reason. handed_over: the person got the URL and the answers. Nothing about the person goes in it." },
+  };
+}
+
 export async function jobQuestions(data, args = {}, env = {}) {
   if (blank(args.id) || typeof args.id !== "string") throw new QueryError("id is required: a job id from find_jobs");
   const id = args.id.trim();
@@ -1504,7 +1530,8 @@ export async function jobQuestions(data, args = {}, env = {}) {
           `and Workday's, Phenom's, SmartRecruiters', SuccessFactors', Amazon's, Oracle's, ` +
           `Cornerstone's, Radancy's, iCIMS's and JSON-LD careers sites' postings; this posting is on ${["jsonld", "jsonapi"].includes(job.ats) ? "the employer's own careers site" : job.ats}. ` +
           "Open url in your browser and read the form there; classify its questions with the " +
-          "same rule (see application_guide)." });
+          "same rule (see application_guide).",
+    next: whatIsLeft(job, null) });
   if (!read) return unreadAnswer();
   if (env.live && !stored) {
     if (env.live.left <= 0) throw new QueryError(`at most ${LIVE_PER_REQUEST} job_questions calls per request`, "rate_limited");
@@ -1549,7 +1576,9 @@ export async function jobQuestions(data, args = {}, env = {}) {
           "(all of them in one message) unless the state document already holds their answer to the " +
           "same question. A question on the live form that is missing here is classified the same " +
           "way. conditions quotes what the posting says about pay and place: tell the person. Show the " +
-          "complete application and send only after an explicit yes; see application_guide.",
+          "complete application and send only after an explicit yes; next has what is left, and " +
+          "application_guide the whole procedure.",
+    next: whatIsLeft(job, person),
   };
 }
 

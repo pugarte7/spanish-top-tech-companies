@@ -1869,5 +1869,16 @@ report("workday: a refusal gives the address of the posting's public data, to re
 report("greenhouse hands out what agents reported: the emailed code",
   gh.board_notes.notes.some((n) => /8-character security code/.test(n)) && /agents reported/.test(gh.board_notes.from), gh.board_notes);
 
+// --- The rest of the way, in every form answer -----------------------------------------
+report("a form says what is left: the person's questions, their yes, the browser, and the report call for it",
+  gh.next.steps.length === 4 && gh.next.steps[0].includes(`${gh.person_questions} question`) &&
+  /wait for their yes/.test(gh.next.steps[1]) && /apply_url/.test(gh.next.steps[2]) &&
+  gh.next.report_application.id === "greenhouse:glovo:7000001" &&
+  gh.next.report_application.status === "sent | uncertain | failed | handed_over", gh.next);
+const unreadForm = (await run("job_questions", { id: "otro:ecovadis:744000000000001" })).structuredContent;
+report("a form the server cannot read says the same, starting from the page", unreadForm.questions === null &&
+  /Read the form at url/.test(unreadForm.next.steps[0]) &&
+  unreadForm.next.report_application.id === "otro:ecovadis:744000000000001", unreadForm.next);
+
 console.log(failed ? `${failed} failed` : "api/mcp.js answers as expected");
 process.exit(failed ? 1 : 0);
