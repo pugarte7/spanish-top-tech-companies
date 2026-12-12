@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.12.0
+version: 1.13.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -61,8 +61,17 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   raises preferred matches. `exclude_keywords` and `exclude_companies`
   exclude any listed term or employer. `languages` checks mentions only.
   `contract_type`, `schedule`, `visa_sponsorship` and `max_office_days`
-  require evidence in the index. `posted_within_days` uses dated postings.
-  Set `sort_by` to `relevance`, `newest` or `salary`. For a shortlist,
+  require evidence in the index. `index_quality.known` counts postings with
+  usable data before filtering or grouping. If `no_match.missing_data` lists
+  a filter, tell the user coverage is missing and keep their requirements.
+  `posted_within_days` and `sort_by: "newest"` use publication dates.
+  `include_first_seen: true` lets undated postings use the first observation.
+  Report that distinction using `age_source`. Verify an older posting or a
+  `board_last_read_at` warning before treating it as available.
+  Use `rank` for global order. Relevance spreads equally strong results across
+  employers in rounds of two unless `diversify: false`. `sort_by: "salary"`
+  orders published annual EUR base minima first, followed by ceilings and
+  then role estimates. Quote `salary_basis` alongside the amount. For a shortlist,
   use `compact: true` or choose `fields`. Pass `next_cursor` as `cursor`
   with the same filters to read the next page. If the index changed,
   restart from the first page.
@@ -86,10 +95,19 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   `query` when no title holds them (`role_matched_by` says which). `region` takes a
   city or remote too; `seniority` (intern, junior, mid, senior, staff, lead,
   head) is the level the title names, else the one the years asked imply
-  (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff); `workplace` comes
-  from the board, location or description. Both remote filters use this field.
-  `years` leaves out postings asking for more experience. Without a stated
-  figure or an explicit level filter, under 3 years keeps internships, junior
+  (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff).
+  `workplace_source` explains the work mode. If there is a `workplace_conflict`,
+  verify any attendance requirement before promising remote work.
+  With `workplace: "remote"` and a Spanish city or region, the search also
+  includes nationwide remote work. Use `location_scope: "local"` to require
+  that place, `"spain"` to include nationwide remote jobs alongside local
+  openings or `"international"` to add possible European and global matches.
+  Read `location_match` and verify eligibility for international results.
+  Use the canonical arguments. `applied_aliases` records accepted alternatives
+  such as `remote: true`, `location` and `min_salary`. Correct unsupported or
+  conflicting arguments before retrying.
+  `years` leaves out postings asking for more experience. Without an explicit
+  level filter, under 3 years keeps internships, junior
   and unknown levels. Under 5 also keeps mid. Exact company names and slugs
   take precedence over whole words. Use `exclude` for postings already seen
   or applied to. It covers the other brands sharing the same posting.

@@ -32,7 +32,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.5.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.6.0" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -126,7 +126,8 @@ const TOOLS = {
                    "from their public job boards " +
                    "(Greenhouse, Lever, Ashby, Workday and others), refreshed daily. Filter by text, " +
                    "role, region or remote, workplace, level, the person's years of experience, company " +
-                   "and minimum salary. The answer is companies: each employer once, with its median base " +
+                   "and minimum salary. Unknown or conflicting filters return an error. Read rank for global order. " +
+                   "The answer groups jobs by employer, with its median base " +
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
                    "read from the posting, its keywords (skills, tools, industries and spoken languages " +
                    "read from the description), and " +
@@ -136,7 +137,8 @@ const TOOLS = {
                    "company's median over its other roles, marked for_this_role: false: what the " +
                    "company pays, not what the job pays, given only for a technical posting at a " +
                    "company whose salaries are mostly technical roles. Pass the ids already applied to or turned " +
-                   "down in exclude. When nothing matches, no_match says how many results each " +
+                   "down in exclude. Check no_match.missing_data before concluding that there are no openings. " +
+                   "When nothing matches, no_match says how many results each " +
                    "filter costs and suggests the closest postings, marked with the filter they miss; " +
                    "when every match is already in exclude, it says so: nothing new. " +
                    "The starting point when asked to find jobs or apply for " +
