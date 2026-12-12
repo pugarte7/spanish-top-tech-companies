@@ -7,10 +7,12 @@
   "git": { "deploymentEnabled": false },
   "redirects": [
     { "source": "/", "destination": "/es/", "permanent": false },
-    { "source": "/es/:old(salarios|empresas)", "destination": "/es/", "permanent": false },
-    { "source": "/es/salarios/:path(.*)", "destination": "/es/", "permanent": false },
-    { "source": "/en/:old(salaries|companies)", "destination": "/en/", "permanent": false },
-    { "source": "/en/salaries/:path(.*)", "destination": "/en/", "permanent": false },
+    { "source": "/es/salarios", "destination": "/es/", "permanent": true },
+    { "source": "/es/salarios/:path(.*)", "destination": "/es/", "permanent": true },
+    { "source": "/en/salaries", "destination": "/en/", "permanent": true },
+    { "source": "/en/salaries/:path(.*)", "destination": "/en/", "permanent": true },
+    { "source": "/es/empresas", "destination": "/es/", "permanent": false },
+    { "source": "/en/companies", "destination": "/en/", "permanent": false },
     { "source": "/:lang(es|en)", "destination": "/:lang/", "permanent": true },
     { "source": "/:lang(es|en)/:path((?:[^/.]+/)*[^/.]+)", "destination": "/:lang/:path/", "permanent": true }
   ],
