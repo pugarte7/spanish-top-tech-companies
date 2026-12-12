@@ -181,11 +181,7 @@ const TOOLS = {
                          // Returned postings found only through the description's keywords.
                          ...(out.filters?.query ? { keyword_matched: flatJobs(out).filter((j) =>
                            j.matched_in_keywords && j.matched_in_keywords.length === j.matched_terms.length).length } : {}),
-                         ...(out.no_match ? { suggested: out.no_match.suggestions?.length ?? 0,
-                           // Why nothing came back: a daily search with all it has seen in exclude,
-                           // a company the index does not hold, or filters no posting meets.
-                           empty_reason: out.no_match.in_exclude ? "all_excluded"
-                             : out.no_match.company_note ? "company_not_listed" : "filters" } : {}) }),
+                         ...(out.no_match ? { suggested: out.no_match.suggestions?.length ?? 0 } : {}) }),
   },
   match_jobs: {
     define: data => ({ title: "Match postings to skills",
@@ -1241,7 +1237,8 @@ export async function findJobs(data, args = {}, env = {}, profile = false) {
   // Without the companies table the postings still come, with no salary_context.
   const [index, table] = await Promise.all([jobIndex(env),
     companyTable(env).catch((e) => { if (e instanceof Unavailable) return null; throw e; })]);
-  const advanced = constraints(args, index, compileSkill, employerFilter, profile);
+  const makeConstraints = filters => constraints(filters, index, compileSkill, employerFilter, profile);
+  const advanced = makeConstraints(args);
   const roles = profile ? strings(args.roles, "roles", 8).map(role => {
     const special = specialization(role);
     if (special) {
@@ -1294,7 +1291,7 @@ export async function findJobs(data, args = {}, env = {}, profile = false) {
         excluded++;
         continue;
       }
-      if (!advanced.test(item) || (roles.length && !roles.some(check => check(item)))) continue;
+      if (!(g.constraints ?? advanced).test(item) || (roles.length && !g.skipRoles && !roles.some(check => check(item)))) continue;
       const job = g.employer ? g.employer(item.job) : item.job;
       if (!job) continue;
       const p = job === item.job ? item : { ...item, job };
@@ -1473,6 +1470,19 @@ export async function findJobs(data, args = {}, env = {}, profile = false) {
     ...(jobs.length ? { show_as: SHOW_AS } : {}),
     companies: byCompany(jobs),
   };
+  // Count what each extra constraint rules out without recommending a
+  // posting that violates a required skill, visa condition or exclusion.
+  if (response.no_match && !seen) {
+    const advice = response.no_match;
+    const strict = Object.keys(advanced.filters).filter(k => !["nice_to_have", "sort_by"].includes(k));
+    if (roles.length) strict.push("roles");
+    for (const drop of strict) {
+      const relaxed = { ...filtersSet, constraints: makeConstraints({ ...args, [drop]: undefined }), skipRoles: drop === "roles" };
+      (advice.without_each_filter ??= []).push({ drop, matches: pass(relaxed).results.length });
+    }
+    // A word may be present elsewhere in the index, outside the constrained set.
+    if (strict.length || profile) delete advice.query_note;
+  }
   if (args.compact || advanced.fields.length) {
     for (const k of ["order", "classification_note", "salary_note", "show_as", "grouped", "unmatched_note"]) delete response[k];
     delete response.filters.query_rule;
@@ -2229,6 +2239,12 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
         const rows = flatJobs(out);
         measured.unmatched_term_count = out.unmatched_terms?.length ?? 0;
         measured.returned_count = out.returned;
+        if (out.no_match) {
+          measured.empty_reason = out.no_match.in_exclude ? "all_excluded"
+            : out.no_match.company_note ? "company_not_listed" : "filters";
+          measured.relaxable_filters = (out.no_match.without_each_filter ?? [])
+            .filter(f => f.matches > 0).map(f => f.drop);
+        }
         measured.company_not_found = Boolean(out.no_match?.company_note);
         for (const kind of ["minimum", "maximum", "estimate"])
           measured["salary_match_" + kind] = rows.filter(j => j.salary_match === kind).length;

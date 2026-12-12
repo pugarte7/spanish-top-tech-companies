@@ -12,6 +12,9 @@ const job = (n, keywords, extra = {}) => ({
   url: "https://example.org/" + n, ats: "fixture", keywords, workplace: "remote",
   posted_at: "2026-12-0" + n + "T08:00:00Z", roles: ["software-engineer"], ...extra,
 });
+for (const descriptionText of ["No visa sponsorship available", "We don't offer visa sponsorship", "No ofrecemos patrocinio de visado"])
+  assert.equal(jobConditions({ descriptionText }).visa_sponsorship, "no");
+assert(!jobConditions({ descriptionText: "Visa sponsorship is available. No visa sponsorship for contractors." }).visa_sponsorship);
 const a = job(1, ["python", "django", "aws", "english"], {
   conditions: jobConditions({ employmentType: "full_time", descriptionText: "Permanent contract. We offer visa sponsorship." }),
   salary: { min: 60000, max: 80000, period: "year", currency: "EUR" },
@@ -45,6 +48,13 @@ assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "title
 for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:"python"},
   {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
   assert((await respond(data, request("find_jobs", args), env)).result.isError);
+const emptySearch = request("find_jobs", { must_have: ["python"], contract_type: "temporary" });
+const emptyResult = await respond(data, emptySearch, env);
+assert.deepEqual(emptyResult.result.structuredContent.no_match.without_each_filter,
+  [{ drop: "must_have", matches: 0 }, { drop: "contract_type", matches: 3 }]);
+const [emptyEvent] = analytics(data, {}, emptySearch, emptyResult, Date.now());
+assert.deepEqual(emptyEvent.properties.relaxable_filters, ["contract_type"]);
+assert.equal(emptyEvent.properties.empty_reason, "filters");
 const profile = { skills: ["python", "django", "aws"], roles: ["backend"], context: "private-profile" };
 const matched = await call("match_jobs", profile);
 assert.equal(flatJobs(matched)[0].match.skill_coverage_pct, 100);
@@ -69,6 +79,11 @@ const mock = (status, body = {}) => ({ ...env, jobs: { ...jobs, jobs: [board] },
 const check = { ids: [board.id] };
 assert.equal((await call("check_jobs", check, mock(404))).results[0].status, "closed");
 assert.equal((await call("check_jobs", check, mock(503))).results[0].status, "unverified");
+const unavailable = request("check_jobs", check);
+const unavailableResult = await respond(data, unavailable, mock(503));
+const [unavailableEvent] = analytics(data, {}, unavailable, unavailableResult, Date.now());
+assert.equal(unavailableEvent.properties.unverified, 1);
+assert.equal(unavailableEvent.properties.closed, 0);
 const requirements = await call("application_requirements", check, mock(200, {
   title: "Engineer", absolute_url: board.url, questions: [{ label: "Resume", required: true,
     fields: [{ name: "resume", type: "input_file" }] }],

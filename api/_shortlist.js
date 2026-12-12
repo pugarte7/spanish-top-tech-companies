@@ -20,7 +20,11 @@ function batch(title, description, max, run) {
       }
       return { generated_at: index.generated_at, results };
     },
-    measure: out => ({ result_count: out.results.filter(r => r.status !== "not_in_index").length }),
+    measure: out => {
+      const count = status => out.results.filter(r => r.status === status).length;
+      return { result_count: out.results.length - count("not_in_index"), missing_ids: count("not_in_index"),
+        forms_available: count("form_available"), unverified: count("unverified"), closed: count("closed") };
+    },
   };
 }
 

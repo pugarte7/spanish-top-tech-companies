@@ -135,8 +135,8 @@ export function jobConditions(job) {
   }) ?? ({ permanent: "permanent", temporary: "temporary" })[words(job.employmentType)];
   const schedule = unique({ full_time: /\b(full ?time|jornada completa)\b/, part_time: /\b(part ?time|media jornada|jornada parcial)\b/ });
   const visa_sponsorship = unique({
-    yes: /\b(we (offer|provide) visa sponsorship|visa sponsorship (is )?(available|provided)|ofrecemos patrocinio de visado)\b/,
-    no: /\b(no visa sponsorship|visa sponsorship (is )?(unavailable|not (available|provided|offered))|cannot (provide|offer) visa sponsorship|do not (offer|provide) visa sponsorship)\b/,
+    yes: /\b(we (offer|provide) visa sponsorship|(?<!no )visa sponsorship (is )?(available|provided)|(?<!no )ofrecemos patrocinio de visado)\b/,
+    no: /\b(no visa sponsorship|visa sponsorship (is )?(unavailable|not (available|provided|offered))|cannot (provide|offer) visa sponsorship|(do not|don t|dont) (offer|provide) visa sponsorship|no ofrecemos patrocinio de visado)\b/,
   });
   const days = [...text.matchAll(/\b([0-7]) (?:days?|dias?) (?:a |per |por |a la )?(?:week|semana) (?:in (?:the )?office|en (?:la )?oficina)\b/g)];
   const office_days = days.length === 1 ? Number(days[0][1]) : undefined;
