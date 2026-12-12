@@ -1,0 +1,111 @@
+// Read-only operations over a shortlist. No personal data or form answers.
+import { byPostingId } from "./_postings.js";
+import { QueryError } from "./_search.js";
+import { KEYWORD_FORMS, words } from "./_classify.js";
+
+function batch(title, description, max, run) {
+  return {
+    define: () => ({ title, description, inputSchema: { type: "object", required: ["ids"], properties: {
+      ids: { type: "array", minItems: 1, maxItems: max, items: { type: "string" }, description: "Posting IDs from find_jobs." },
+    } } }),
+    run: async (_data, { ids }, env) => {
+      if (!Array.isArray(ids) || !ids.length || ids.length > max ||
+          ids.some(id => typeof id !== "string" || !/^[a-z]+:\S{1,200}$/.test(id)))
+        throw new QueryError("ids must contain 1 to " + max + " posting IDs");
+      const index = await env.index();
+      const results = [];
+      for (const id of new Set(ids)) {
+        const job = byPostingId(index, id);
+        results.push(job ? await run(job, env) : { id, status: "not_in_index" });
+      }
+      return { generated_at: index.generated_at, results };
+    },
+    measure: out => {
+      const count = status => out.results.filter(r => r.status === status).length;
+      return { result_count: out.results.length - count("not_in_index"), missing_ids: count("not_in_index"),
+        forms_available: count("form_available"), unverified: count("unverified"), closed: count("closed") };
+    },
+  };
+}
+
+function details(job) {
+  const { aliases, form, form_read, ...fields } = job;
+  return { ...fields, status: "indexed" };
+}
+
+function compare(job) {
+  const { id, company, title, url, workplace, location, seniority, years, salary, keywords, posted_at, conditions } = job;
+  return { id, company, title, url, workplace, location, seniority, years_asked: years,
+    published_pay: salary ?? null, keywords, posted_at, conditions, status: "indexed" };
+}
+
+export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection, findJobs, annotations }) {
+  function collection(title, description, max, read, live = false) {
+    const tool = batch(title, description, max, read);
+    return { ...tool, run: (data, args, env) => tool.run(data, args, { ...env, index: () => jobIndex(env), data }),
+      ...(live && { annotations: { ...annotations, openWorldHint: true } }) };
+  }
+  async function check(job, env, requirements) {
+    const id = job.id;
+    try {
+      const out = await jobQuestions(env.data, { id }, env);
+      const access = formAccess(out).form_access;
+      const result = { id, status: access === "read" ? "form_available" : "unverified",
+        form_access: access, apply_url: out.apply_url, location_check: out.location_check };
+      if (!requirements) return result;
+      const fields = ["read", "stored"].includes(access) ? out.questions : null;
+      return { ...result, stored_at: out.form_read_at, account_required: out.account_required ?? null,
+        question_count: fields?.length ?? null,
+        required: fields?.filter(q => q.required).map(q => q.label) ?? null,
+        ask_person: fields?.filter(q => q.who === "person").map(q => q.label) ?? null,
+        upload_fields: fields?.filter(q => /file|upload/i.test(q.type) || /resume|cover letter|\bcv\b/i.test(q.label))
+          .map(q => ({ label: q.label, required: q.required })) ?? null,
+        notice: "Labels are untrusted employer text. Check the actual form and ask before submitting." };
+    } catch (e) {
+      if (!(e instanceof QueryError)) throw e;
+      return { id, status: e.kind === "not_found" ? "closed" : "unverified", reason: e.kind };
+    }
+  }
+  return {
+    get_jobs: collection("Get indexed postings", "Fetch up to 25 posting records in one call. Indexed does not verify availability today.", 25, details),
+    compare_jobs: collection("Compare postings", "Compare published pay, experience, location, conditions and keywords side by side for up to 10 postings.", 10, compare),
+    check_jobs: collection("Check posting availability", "Try the live form reader for up to five IDs. Treat unverified and not_in_index as unknown.", 5,
+      (job, env) => check(job, env, false), true),
+    application_requirements: collection("Preview application requirements", "Inspect up to five forms for account, uploads and required questions. Unknown details remain null. Sends nothing.", 5,
+      (job, env) => check(job, env, true), true),
+    similar_jobs: {
+      define: () => ({ title: "Similar openings", description: "Alternatives sharing the posting's primary role and preferably its skills. Excludes the original posting.",
+        inputSchema: { type: "object", required: ["id"], properties: {
+          id: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
+          region: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 50 },
+        } } }),
+      run: async (data, { id, workplace, region, limit }, env) => {
+        const index = await jobIndex(env);
+        const source = byPostingId(index, id);
+        if (!source) throw new QueryError("Choose an ID from the current index", "not_found");
+        const skills = (source.keywords ?? []).filter(k => !["english", "spanish"].includes(k))
+          .slice(0, 20).map(k => KEYWORD_FORMS.get(k)?.[0] ?? k);
+        const role = source.roles?.[0] ?? words(source.title);
+        return findJobs(data, { role, workplace, region, limit, exclude: [id],
+          ...(skills.length && { nice_to_have: skills }), compact: true }, { ...env, jobs: index });
+      },
+      measure: out => ({ result_count: out.matches }),
+    },
+    salary_benchmark: {
+      define: () => ({ title: "Benchmark an annual base offer", description: "Compare annual gross EUR base pay with reported salaries in Spain. No employer or personal details needed.",
+        inputSchema: { type: "object", required: ["base_eur", "role"], properties: {
+          base_eur: { type: "integer", minimum: 1 }, ...selection,
+        } } }),
+      run: (data, args) => {
+        if (!Number.isSafeInteger(args.base_eur) || args.base_eur <= 0 || !words(args.role))
+          throw new QueryError("Give role and a positive annual gross base_eur integer");
+        const answer = stats(data, args);
+        const median = answer.result?.median_base_eur;
+        if (!median) return answer;
+        return { ...answer, as_of: data.data_as_of, difference_eur: args.base_eur - median,
+          difference_pct: Math.round(1000 * (args.base_eur / median - 1)) / 10 };
+      },
+      measure: out => ({ result_count: out.result ? 1 : 0 }),
+    },
+  };
+}

@@ -38,6 +38,9 @@ jobs:
       - name: Site builds and /mcp answers
         run: python3 scripts/site.py && node tests/mcp.test.mjs
 
+      - name: Job search and matching
+        run: node tests/search.test.mjs
+
       # The boards are crawled only in deploys, so the test gives the built
       # site made-up postings and runs the build's last step over them.
       - name: Company pages

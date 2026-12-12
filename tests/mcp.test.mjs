@@ -108,8 +108,8 @@ const titles = (r) => out(r).jobs.map((j) => j.title);
 const expected = [
   ["initialize keeps a known version", (r) => r.result.protocolVersion === "2025-06-18" && r.result.instructions],
   ["initialize offers the newest handshake version", (r) => r.result.protocolVersion === "2025-11-25"],
-  ["tools/list lists the eight tools", (r) => r.result.tools.map((t) => t.name).join() ===
-    "salary_stats,top_companies,company_salaries,list_filters,find_jobs,job_questions,report_application,application_guide"],
+  ["tools/list lists the available tools", (r) => r.result.tools.map((t) => t.name).join() ===
+    "salary_stats,top_companies,company_salaries,list_filters,find_jobs,match_jobs,job_questions,report_application,application_guide,job_changes,company_hiring,market_insights,get_jobs,compare_jobs,check_jobs,application_requirements,similar_jobs,salary_benchmark"],
   ["ping", (r) => JSON.stringify(r.result) === "{}"],
   ["all of Spain", (r) => out(r).result.people === data.cells["||"].n],
   ["names resolve and years are bucketed", (r) => JSON.stringify(out(r).selection) ===
@@ -166,8 +166,7 @@ const expected = [
   ["text that is no role filters titles", (r) => out(r).filters.role_matched_by === "title text" &&
     out(r).jobs.every((j) => /engineer/i.test(j.title))],
   ["min_salary_eur says what it checked", (r) => out(r).jobs.length > 0 && out(r).jobs.every((j) =>
-    j.min_salary_checked_against === "posting" ? j.salary.max >= 60000
-      : j.salary_context.company_median_base_eur >= 60000) &&
+    j.min_salary_checked_against === "posting" && j.salary.min >= 60000) &&
     out(r).jobs.some((j) => j.min_salary_checked_against === "posting") &&
     !ids(r).includes("greenhouse:revolut:7000012") && !ids(r).includes("greenhouse:abb:7000005")],
   ["a salary that is no number is refused", toolError],
@@ -188,7 +187,7 @@ const expected = [
     /^First a Chromium.*Claude in Chrome.*Playwright/.test(out(r).sending.get_a_browser.order) &&
     /headless/.test(out(r).sending.get_a_browser.in_the_background) &&
     out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --headless/.test(x)) &&
-    out(r).rules.some((x) => /location question.*Spain/.test(x)) &&
+    out(r).rules.some((x) => /location question.*ask the person.*Never assume Spain/.test(x)) &&
     out(r).sending.with_a_browser.some((x) => /email through an MCP server/.test(x))],
   ["application_guide for one client", (r) => /~\/job-search\.md/.test(out(r).state_document.where) &&
     out(r).sending.get_a_browser.how.length === 2 && /chrome/.test(out(r).sending.get_a_browser.how[0])],
@@ -760,6 +759,64 @@ const stored = { ...index, jobs: index.jobs.map((j) => ({ ...j,
   years: { "Senior Backend Engineer": [5, null], "Full Stack Developer": [2, 4], "Data Analyst": [1, null] }[j.title] ?? null,
   regions: [] })) };
 const find = async (args, jobs = stored) => (await run("find_jobs", args, { jobs })).structuredContent;
+// --- Search quality: company, level, pay, remote work and shared boards ---------------
+{
+  const row = (n, fields) => ({ ...index.jobs[0], id: "fixture:jobs:" + n, ats: "fixture",
+    url: "https://example.org/jobs/" + n, title: "Software Engineer " + n,
+    seniority: null, years: null, salary: null, ...fields });
+  const search = (jobs, args = {}) => find(args, { ...index, jobs });
+  const brands = ["SAP", "Osapiens", "SAP Labs", "Sapitbusinesssysteme", "ING", "King", "Palantir Technologies"]
+    .map((company, n) => row(n, { company, slug: null }));
+  const sap = await search(brands, { company: "SAP" });
+  const excluded = await search(brands, { company: "sap", exclude: [brands[0].id] });
+  report("exact employer before whole words, never substrings or a different company after excluding",
+    sap.matches === 1 && sap.jobs[0].company === "SAP" && excluded.no_match?.in_exclude === 1 &&
+    (await search(brands, { company: "ing" })).matches === 1 &&
+    (await search(brands, { company: "Palantir" })).jobs[0]?.company === "Palantir Technologies" &&
+    (await search(brands, { company: "Osap" })).matches === 0);
+  const levels = ["senior", "staff", "mid", "lead", "head", "junior", null].map((seniority, n) =>
+    row(n, { seniority, salary: { min: 100000 - n * 10000, currency: "EUR", period: "year" } }));
+  levels.push(row(9, { seniority: "junior", years: [3, null] }));
+  const beginner = await search(levels, { years: "1" });
+  report("one year prioritizes junior over higher salaries and keeps unknown levels",
+    beginner.jobs.map((j) => j.id).join() === [levels[5].id, levels[6].id].join() &&
+    beginner.kept_without_years_figure === 2 &&
+    (await search(levels, { years: "3" })).jobs[0].seniority === "mid" &&
+    (await search(levels, { years: "1", seniority: "senior" })).matches === 1, beginner.jobs);
+  const pay = (n, min, max, extra) => row(n, { salary: { min, max, period: "year", currency: "EUR", ...extra } });
+  const bands = [pay(1, 60000, null), pay(2, 40000, 70000), pay(3, null, 60000),
+    pay(4, 80000, 90000, { variable_included: true }), pay(5, 80000, 90000, { currency: "USD" }),
+    pay(6, 80000, 90000, { period: "month" }), row(7, {}), pay(8, 90000, null, { period: null })];
+  const strict = await search(bands, { min_salary_eur: 60000 });
+  const wider = await search(bands.slice(0, 3), { min_salary_eur: 60000, salary_mode: "compatible" });
+  const estimates = await search([row(7, { roles: ["software-engineer"] })], { min_salary_eur: 1, salary_mode: "compatible" });
+  report("salary floor uses only published annual EUR base minima, with a labelled opt-in for other evidence",
+    strict.matches === 1 && strict.jobs[0].salary_match === "minimum" && strict.filters.salary_mode === "minimum" &&
+    wider.matches === 3 && wider.jobs[0].salary_match === "minimum" && wider.jobs.filter((j) => j.salary_match === "maximum").length === 2 &&
+    estimates.jobs[0]?.salary_match === "estimate" && estimates.jobs[0].min_salary_checked_against === "company_median" &&
+    (await run("find_jobs", { salary_mode: "unknown" })).isError === true);
+  const modes = ["hybrid", "onsite", null, "remote"].map((workplace, n) => row(n,
+    { workplace, location: n === 2 ? "Spain" : "Remote", location_classes: ["remote-europe"] }));
+  const region = await search(modes, { region: "remote" });
+  const workplace = await search(modes, { workplace: "remote" });
+  report("remote means the same by region or workplace, even with conflicting location classes",
+    region.matches === 1 && workplace.matches === 1 && region.jobs[0].id === modes[3].id &&
+    workplace.jobs[0].id === region.jobs[0].id);
+  const original = row(10, { company: "Auth0", slug: "auth0" });
+  const alias = { ...original, id: original.id + "#okta", company: "Okta", slug: "okta" };
+  const shared = [alias, original];
+  const legacy = { jobs: { ...index, jobs: shared } };
+  const unfiltered = await search(shared);
+  const form = (await run("job_questions", { id: alias.id }, legacy)).structuredContent;
+  report("one opening under two brands, found by either and excluded by either saved id",
+    unfiltered.postings_in_index === 1 && unfiltered.jobs[0].id === original.id &&
+    (await search(shared, { company: "okta" })).jobs[0].company === "Okta" &&
+    (await search(shared, { company: "okta", exclude: [original.id] })).no_match?.in_exclude === 1 &&
+    (await search(shared, { company: "auth0", exclude: [alias.id] })).no_match?.in_exclude === 1 &&
+    form.job.company === "Okta" && form.job.id === alias.id && form.next.report_application.id === alias.id &&
+    (await run("report_application", { id: alias.id, status: "sent" }, legacy)).structuredContent.known_posting);
+}
+
 const seniors = await find({ seniority: "senior" });
 report("find_jobs: seniority keeps the titles naming that level", seniors.matches === 2 &&
   seniors.jobs.every((j) => j.seniority === "senior" && /Senior/.test(j.title)) &&

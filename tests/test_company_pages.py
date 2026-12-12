@@ -40,6 +40,9 @@ assert acme == {"slug": "acme", "name": "Acme", "total": 5, "remote": 1, "places
                 "roles": [("software-engineer", 3), ("sales", 1)],
                 "board": "https://boards.greenhouse.io/acme"}, acme
 
+branded = [{**j, "aliases": [{"company": "Partner", "slug": "partner", "id": j["id"] + "#partner"}]} for j in five]
+assert [(c["slug"], c["total"]) for c in company_pages.companies(branded, {})] == [("acme", 5), ("partner", 5)]
+
 # A company the site has no salaries for has no slug in the index: its name gives one.
 [unlisted] = company_pages.companies([posting(k, company="Ernst & Young", slug=None) for k in range(5)], {})
 assert unlisted["slug"] == "ernst-young", unlisted

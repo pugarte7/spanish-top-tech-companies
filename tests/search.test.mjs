@@ -1,0 +1,137 @@
+import { updateHistory } from "../api/_history.js";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { respond, analytics, flatJobs } from "../api/mcp.js";
+import { jobConditions } from "../api/_search.js";
+
+const read = file => JSON.parse(readFileSync(file, "utf8"));
+const data = read("_site/api/v1/data.json");
+const companies = read("_site/api/v1/company-cells.json");
+const job = (n, keywords, extra = {}) => ({
+  id: "fixture:public:" + n, company: "Example", title: "Backend Engineer " + n,
+  url: "https://example.org/" + n, ats: "fixture", keywords, workplace: "remote",
+  posted_at: "2026-12-0" + n + "T08:00:00Z", roles: ["software-engineer"], ...extra,
+});
+for (const descriptionText of ["No visa sponsorship available", "We don't offer visa sponsorship", "No ofrecemos patrocinio de visado"])
+  assert.equal(jobConditions({ descriptionText }).visa_sponsorship, "no");
+assert(!jobConditions({ descriptionText: "Visa sponsorship is available. No visa sponsorship for contractors." }).visa_sponsorship);
+const a = job(1, ["python", "django", "aws", "english"], {
+  conditions: jobConditions({ employmentType: "full_time", descriptionText: "Permanent contract. We offer visa sponsorship." }),
+  salary: { min: 60000, max: 80000, period: "year", currency: "EUR" },
+});
+const b = job(2, ["python", "django"], { company: "Other", workplace: "hybrid",
+  conditions: jobConditions({ descriptionText: "2 days a week in the office. No visa sponsorship." }) });
+const c = job(3, ["python", "php"]);
+const jobs = { generated_at: "2026-12-03T12:00:00Z", jobs: [a, b, c] };
+const env = { jobs, companies };
+const request = (name, args) => ({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+const call = async (name, args, options = env) => {
+  const reply = await respond(data, request(name, args), options);
+  assert(!reply.result?.isError && !reply.error, JSON.stringify(reply));
+  return reply.result.structuredContent;
+};
+const search = args => call("find_jobs", args);
+const ids = out => flatJobs(out).map(j => j.id);
+assert.deepEqual(ids(await search({ must_have: ["python", "django"], nice_to_have: ["aws"] })), [a.id, b.id]);
+assert.deepEqual(ids(await search({ exclude_keywords: ["php"], exclude_companies: ["Other"] })), [a.id]);
+assert.deepEqual(ids(await search({ posted_within_days: 1 })), [c.id]);
+assert.deepEqual(ids(await search({ languages: ["english"], contract_type: "permanent", schedule: "full_time",
+  visa_sponsorship: "yes", max_office_days: 0 })), [a.id]);
+assert.deepEqual(ids(await search({ max_office_days: 2, visa_sponsorship: "no" })), [b.id]);
+assert.deepEqual(ids(await search({ sort_by: "newest" })), [c.id, a.id, b.id]); // grouped by company
+assert.equal(ids(await search({ sort_by: "salary" }))[0], a.id);
+const first = await search({ limit: 1, compact: true });
+assert(first.next_cursor && !first.salary_note);
+const next = await search({ limit: 2, cursor: first.next_cursor, fields: ["workplace"] });
+assert(!next.next_cursor && new Set([...ids(first), ...ids(next)]).size === 3);
+assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "title", "workplace"]);
+for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:"python"},
+  {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
+  assert((await respond(data, request("find_jobs", args), env)).result.isError);
+const emptySearch = request("find_jobs", { must_have: ["python"], contract_type: "temporary" });
+const emptyResult = await respond(data, emptySearch, env);
+assert.deepEqual(emptyResult.result.structuredContent.no_match.without_each_filter,
+  [{ drop: "must_have", matches: 0 }, { drop: "contract_type", matches: 3 }]);
+const [emptyEvent] = analytics(data, {}, emptySearch, emptyResult, Date.now());
+assert.deepEqual(emptyEvent.properties.relaxable_filters, ["contract_type"]);
+assert.equal(emptyEvent.properties.empty_reason, "filters");
+const profile = { skills: ["python", "django", "aws"], roles: ["backend"], context: "private-profile" };
+const matched = await call("match_jobs", profile);
+assert.equal(flatJobs(matched)[0].match.skill_coverage_pct, 100);
+assert.deepEqual(flatJobs(matched).find(j => j.id === b.id).match.not_mentioned, ["aws"]);
+const msg = request("match_jobs", profile);
+const reply = await respond(data, msg, env);
+const [event] = analytics(data, {}, msg, reply, Date.now() - 5000);
+assert(!JSON.stringify(event).includes("private-profile"));
+assert.deepEqual(event.properties.$mcp_parameters.request.params.arguments, {});
+assert.equal(event.properties.response_bytes, Buffer.byteLength(JSON.stringify(reply)));
+assert(event.properties.$mcp_duration_ms < event.properties.request_duration_ms);
+console.log("Search, skill coverage, pagination and telemetry passed");
+
+const some = { ids: [a.id, "fixture:public:absent", b.id] };
+const rows = (await call("get_jobs", some)).results;
+assert.deepEqual(rows.map(r => r.status), ["indexed", "not_in_index", "indexed"]);
+assert.equal((await call("compare_jobs", some)).results[0].published_pay.min, 60000);
+assert.equal((await call("check_jobs", some)).results[0].status, "unverified");
+const board = { ...a, id: "greenhouse:example:678", ats: "greenhouse" };
+const mock = (status, body = {}) => ({ ...env, jobs: { ...jobs, jobs: [board] },
+  fetch: async () => new Response(JSON.stringify(body), { status }) });
+const check = { ids: [board.id] };
+assert.equal((await call("check_jobs", check, mock(404))).results[0].status, "closed");
+assert.equal((await call("check_jobs", check, mock(503))).results[0].status, "unverified");
+const unavailable = request("check_jobs", check);
+const unavailableResult = await respond(data, unavailable, mock(503));
+const [unavailableEvent] = analytics(data, {}, unavailable, unavailableResult, Date.now());
+assert.equal(unavailableEvent.properties.unverified, 1);
+assert.equal(unavailableEvent.properties.closed, 0);
+const requirements = await call("application_requirements", check, mock(200, {
+  title: "Engineer", absolute_url: board.url, questions: [{ label: "Resume", required: true,
+    fields: [{ name: "resume", type: "input_file" }] }],
+}));
+assert.equal(requirements.results[0].status, "form_available");
+assert.deepEqual(requirements.results[0].upload_fields, [{ label: "Resume", required: true }]);
+assert((await respond(data, request("check_jobs", { ids: Array(6).fill(a.id) }), env)).result.isError);
+assert(!ids(await call("similar_jobs", { id: a.id })).includes(a.id));
+const market = await call("salary_stats", { role: "software-engineer" });
+const benchmark = await call("salary_benchmark", { role: "software-engineer", base_eur: market.result.median_base_eur + 1000 });
+assert.equal(benchmark.difference_eur, 1000);
+console.log("Shortlist, live checks with mock boards, and benchmarks passed");
+
+const consulted = new Set(["fixture:public"]);
+const baseline = updateHistory(jobs, null, null, consulted);
+const later = { generated_at: "2026-12-04T12:00:00Z", jobs: [
+  { ...a, workplace: "hybrid", salary: { ...a.salary, min: 65000 } },
+  { ...c, url: c.url + "?tracking=yes" }, job(4, ["django"], { url: a.url }),
+] };
+const log = updateHistory(later, jobs, baseline, consulted);
+assert.equal(updateHistory(later, null, log, consulted), log);
+assert.deepEqual(log.events.map(e => e.type), ["changed", "added", "removed"]);
+assert.equal(log.events[0].before.salary.min, 60000);
+assert.equal(updateHistory(later, jobs, baseline, consulted, [{ ats: "fixture", board: "public" }]).events.length, 0);
+const third = { generated_at: "2026-12-04T15:00:00Z", jobs: [...later.jobs, b] };
+const reopened = updateHistory(third, later, log, consulted);
+assert.deepEqual(reopened.events.slice(3).map(e => e.type), ["reopened"]);
+assert.equal(reopened.daily.length, 2);
+const histEnv = { ...env, jobs: third, history: reopened };
+const args = { since: jobs.generated_at, limit: 2 };
+const start = await call("job_changes", args, histEnv);
+assert.equal(start.partial, false);
+assert.equal(start.matches, 4);
+assert.equal(start.changes[0].type, "reopened");
+const end = await call("job_changes", { ...args, cursor: start.next_cursor }, histEnv);
+assert(!end.next_cursor);
+assert.equal(end.changes[1].type, "changed");
+assert.equal((await call("job_changes", { since: "2026-12-01", company: "Example", type: "added" }, histEnv)).matches, 1);
+assert((await call("job_changes", { since: "2026-12-01" }, env)).partial);
+assert((await respond(data, request("job_changes", { since: "2026-02-29" }), histEnv)).result.isError);
+assert.deepEqual((await call("company_hiring", { company: "example" }, histEnv)).series.map(s => s.postings), [2, 3]);
+const series = (await call("market_insights", { keyword: "python", role: "backend" }, histEnv)).series;
+assert.deepEqual(series.map(s => s.keyword_postings), [3, 3]);
+assert.deepEqual(series.map(s => s.role_postings), [3, 4]);
+assert.equal(series[0].median_published_minimum_eur, null);
+assert.equal((await call("market_insights", {}, { ...histEnv, history: log })).series.length, 1);
+const muchLater = { ...third, generated_at: "2027-04-04T15:00:00Z" };
+const pruned = updateHistory(muchLater, third, reopened, consulted);
+assert.equal(pruned.events.length, 0);
+assert.equal(pruned.daily.length, 1);
+console.log("History, failed boards, retention and daily aggregates passed");

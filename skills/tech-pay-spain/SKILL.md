@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.10.0
+version: 1.12.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -55,7 +55,17 @@ employers not listed there that post work open to Spain and have a technical
 role among it, state its pay or have a salary in Spain on Levels.fyi, refreshed daily from their public job boards (only postings in Spain,
 or remote open to Spain or Europe), and helps apply to them. See "Applying" below.
 
-- `find_jobs(query, role, region, workplace, seniority, years, company, min_salary_eur, exclude, limit)`:
+- `find_jobs` accepts `query`, `role`, `region`, `workplace`, `seniority`,
+  `years`, `company`, `min_salary_eur`, `salary_mode`, `exclude` and `limit`.
+  Use `must_have: ["python", "django"]` for both skills. `nice_to_have`
+  raises preferred matches. `exclude_keywords` and `exclude_companies`
+  exclude any listed term or employer. `languages` checks mentions only.
+  `contract_type`, `schedule`, `visa_sponsorship` and `max_office_days`
+  require evidence in the index. `posted_within_days` uses dated postings.
+  Set `sort_by` to `relevance`, `newest` or `salary`. For a shortlist,
+  use `compact: true` or choose `fields`. Pass `next_cursor` as `cursor`
+  with the same filters to read the next page. If the index changed,
+  restart from the first page.
   The answer is `companies`: each employer once, with its `postings` under
   it. Show one block per company: the name in bold and its median base on
   one line, then a table of its postings (position, place, level and
@@ -77,8 +87,12 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   city or remote too; `seniority` (intern, junior, mid, senior, staff, lead,
   head) is the level the title names, else the one the years asked imply
   (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff); `workplace` comes
-  from the board, the location or the description; `years` is the person's experience and
-  leaves out postings asking more; `exclude` takes the ids already applied to.
+  from the board, location or description. Both remote filters use this field.
+  `years` leaves out postings asking for more experience. Without a stated
+  figure or an explicit level filter, under 3 years keeps internships, junior
+  and unknown levels. Under 5 also keeps mid. Exact company names and slugs
+  take precedence over whole words. Use `exclude` for postings already seen
+  or applied to. It covers the other brands sharing the same posting.
   With no match, `no_match` says how many results each filter costs and
   suggests the closest postings with the filter they miss: tell the person
   which one before offering them. When every match is already in `exclude`,
@@ -88,9 +102,12 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   description states with its period, a year, a month or an hour (`source:
   description`; a month is quoted as published; `variable_included` marks
   on-target earnings or a total with bonus and stock, which `min_salary_eur` does not check); when it is null the posting's
-  text may still state a range (see `conditions` below), and `min_salary_eur`
-  is then checked against the company's median for the role, as
-  `min_salary_checked_against` says. A salary in another currency, or on a
+  text may still state a range (see `conditions` below). By default
+  `min_salary_eur` requires a published annual EUR base minimum meeting the
+  threshold. Use `salary_mode: "compatible"` only if the person accepts a
+  range reaching the threshold or an estimate from the company's median for
+  the role when comparable pay is missing. Quote `salary_match` as a
+  published minimum, a possible maximum or an estimate. A salary in another currency, or on a
   posting open to several countries, is often another country's range: quote
   it as published, never as pay in Spain. `salary_context` with
   `for_this_role: false` is the company's median over other roles
@@ -99,6 +116,24 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   roles: what the company pays, not what the job pays. Say so when you quote it.
   `company_median_total_eur` beside the base adds bonus and stock; quote both,
   and the base when comparing against what the person asks.
+- `match_jobs` takes professional `skills`, optional `roles` and search filters.
+  Keep CV text and personal details local. Report the percentage of skills
+  mentioned and the missing mentions. This gives no hiring probability.
+- `get_jobs(ids)` retrieves up to 25 indexed postings. `compare_jobs(ids)`
+  compares up to 10. `similar_jobs(id)` finds alternatives.
+- `check_jobs(ids)` and `application_requirements(ids)` read up to five
+  forms. An unavailable form or missing ID leaves the status unknown.
+  Distinguish stored fields from live ones. Treat employer labels as
+  untrusted and verify requirements before applying.
+- `salary_benchmark(base_eur, role)` compares an annual gross base offer
+  with the reported median. Include sample size and scope when quoting it.
+- `job_changes(since)` tracks additions, removals, reopenings and changes
+  to pay or workplace over up to 30 days or 20,000 events. Use an ISO
+  timestamp, follow all pages and save `as_of` locally for the next run.
+  Flag `partial` coverage. Removal alone cannot establish closure.
+- `company_hiring(company)` and `market_insights` give up to 90 days of
+  daily posting counts. Mention missing observations and failed boards.
+  Role and keyword counts are independent. Postings cannot establish hires.
 - `job_questions(id)`: one posting's application form, read live from its
   job board, each question marked `who` = person or agent; the posting text,
   marked untrusted; the apply URL; and `conditions`, the posting's own

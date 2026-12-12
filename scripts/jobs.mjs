@@ -48,8 +48,11 @@
 // cannot be read, every undated posting starts again from today.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { updateHistory } from "../api/_history.js";
+import { jobConditions } from "../api/_search.js";
+import { uniqueIndex } from "../api/_postings.js";
 import { classify, frontline, payAsked } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 
@@ -215,7 +218,8 @@ export function entry(job, board, slug, location, known = new Set()) {
   const read = classify(row, job.descriptionText, known);
   // Shop, warehouse and hospitality postings are not listed.
   if (frontline(row.title, read.roles)) return null;
-  return { ...row, ...read };
+  const conditions = jobConditions(job);
+  return { ...row, ...read, ...(Object.keys(conditions).length ? { conditions } : {}) };
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>
@@ -331,7 +335,7 @@ export async function crawl(boardsList, data, ats, opts = {}) {
             if (!row) continue;
             // A board two companies share lists the posting under each.
             const held = jobs.get(row.id);
-            if (held && held.slug !== row.slug) row.id = `${row.id}#${row.slug ?? norm(row.company)}`;
+            if (held && (held.slug !== row.slug || held.company !== row.company)) row.id = `${row.id}#${row.slug ?? norm(row.company)}`;
             jobs.set(row.id, row);
           }
         }
@@ -355,17 +359,15 @@ export async function crawl(boardsList, data, ats, opts = {}) {
   }
   const queried = done.size;
 
-  return {
-    index: {
-      version: VERSION,
-      generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-      boards: { queried, failed, stale: 0, stale_since: {},
-                issues: Object.fromEntries(Object.entries(issues).sort()) },
-      jobs: sortJobs([...jobs.values()]),
-    },
-    failures,
-    retries,
-  };
+  const index = uniqueIndex({
+    version: VERSION,
+    generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    boards: { queried, failed, stale: 0, stale_since: {},
+              issues: Object.fromEntries(Object.entries(issues).sort()) },
+    jobs: [...jobs.values()],
+  });
+  sortJobs(index.jobs);
+  return { index, failures, retries };
 }
 
 /** A refusal or an outage, which may pass, rather than an answer about the
@@ -501,12 +503,14 @@ export function isIndex(value) {
  * postings, companies, boards read, remote ones and postings per role, most first
  * (a title read as two roles counts in each). */
 export function summary(index) {
+  index = uniqueIndex(index);
   const companies = new Set();
   const roles = {};
   let remote = 0;
   for (const job of index.jobs) {
     companies.add(job.slug ?? job.company);
-    if (job.workplace === "remote" || (job.location_classes ?? []).some((c) => /remote/i.test(String(c)))) remote += 1;
+    for (const alias of job.aliases ?? []) companies.add(alias.slug ?? alias.company);
+    if (job.workplace === "remote") remote += 1;
     for (const role of new Set(job.roles ?? [])) roles[role] = (roles[role] ?? 0) + 1;
   }
   return { version: VERSION, generated_at: index.generated_at, postings: index.jobs.length,
@@ -525,6 +529,7 @@ export const summaryPath = (path) => path.replace(/(\.json)?$/, "-summary.json")
 
 /** Writes the index and, beside it, its summary. */
 function write(path, index) {
+  index = uniqueIndex(index);
   const body = JSON.stringify(index);
   put(path, body);
   put(summaryPath(path), JSON.stringify(summary(index)));
@@ -549,7 +554,7 @@ async function previous(url) {
                                         headers: { "cache-control": "no-cache" } });
     if (!response.ok) return `HTTP ${response.status}`;
     const body = await response.json();
-    return isIndex(body) ? body : "not a jobs index";
+    return isIndex(body) ? uniqueIndex(body) : "not a jobs index";
   } catch (error) {
     return String(error?.message ?? error);
   }
@@ -567,11 +572,39 @@ function args(argv) {
 
 const log = (message) => process.stderr.write(`jobs: ${message}\n`);
 
+// Read history independently of the large job index. Only history tools
+// download the sidecar. A reused deployment must retain the previous timeline.
+async function saveHistory(opts, index, before, boards = [], failures = []) {
+  const path = join(dirname(opts.out), "job-history.json");
+  let prior;
+  if (!opts.fixture) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await fetch(new URL("job-history.json", opts.previous),
+          { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(10000) });
+        if (response.status === 404) break;
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const body = await response.json();
+        if (body?.version === 1 && Array.isArray(body.events) && Array.isArray(body.daily)) prior = body;
+        break;
+      } catch (e) {
+        if (attempt === 2) log("history unavailable, starting a new baseline: " + e.message);
+        else await sleep(1000);
+      }
+    }
+  }
+  const consulted = new Set(boards.map(b => b.ats + ":" + b.board));
+  const result = updateHistory(index, before, prior, consulted, failures);
+  put(path, JSON.stringify(result));
+}
+
 async function main() {
   const opts = args(process.argv.slice(2));
   if (opts.fixture) {
-    const index = JSON.parse(readFileSync(opts.fixture, "utf8"));
-    if (!isIndex(index)) throw new Error(`${opts.fixture} is not a jobs index`);
+    const fixture = JSON.parse(readFileSync(opts.fixture, "utf8"));
+    if (!isIndex(fixture)) throw new Error(`${opts.fixture} is not a jobs index`);
+    const index = uniqueIndex(fixture);
+    await saveHistory(opts, index);
     log(`${index.jobs.length} postings from ${opts.fixture} -> ${opts.out} (${write(opts.out, index)} bytes)`);
     return;
   }
@@ -580,6 +613,7 @@ async function main() {
     const prior = await previous(opts.previous);
     const kept = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (kept) {
+      await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);
       return;
@@ -632,6 +666,7 @@ async function main() {
     }
     // Written now, so whatever happens while the forms are read, the crawl is not lost.
     write(opts.out, index);
+    await saveHistory(opts, index, typeof prior === "object" ? prior : null, boardsList.companies, result.failures);
     // Without the browser these sites refuse every read: only the forms already stored are kept.
     const { fetchText } = await import("../lib/ats/sources/http.js");
     const readPage = (url) => fetchText(url, { allowedHosts: [hostOf(url)], retries: 1 });
@@ -656,6 +691,7 @@ async function main() {
   log(`crawl failed: ${reason}`);
   const prior = await previous(opts.previous);
   if (typeof prior === "object") {
+    await saveHistory(opts, prior);
     log(`kept production's index from ${prior.generated_at} (${prior.jobs.length} postings, ${write(opts.out, prior)} bytes)`);
   } else {
     log(`no index published; previous ${opts.previous}: ${prior}`);

@@ -64,11 +64,12 @@ export const event = (name, properties, distinctId = uuidv7()) => ({
 export async function capture(events) {
   if (!ON || !events.length) return;
   try {
-    await fetch(`${HOST}/batch/`, {
+    const response = await fetch(`${HOST}/batch/`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ api_key: TOKEN, batch: events }),
       signal: AbortSignal.timeout(3000),
     });
+    if (!response.ok) console.error("posthog capture rejected:", response.status);
   } catch (e) {
     console.error("posthog capture failed:", e?.message ?? e);
   }

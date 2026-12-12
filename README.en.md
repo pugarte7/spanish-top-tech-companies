@@ -103,7 +103,14 @@ Submit it to [Levels.fyi](https://www.levels.fyi/salaries/add). It is anonymous 
 
 The server is called `tech-pay-spain`. Your agent picks the tool, you do not have to name it.
 
-- `find_jobs` searches the day's open postings by text, role, region, workplace, level, years of experience, company and minimum salary. When nothing matches, it says which filter is in the way and suggests the closest ones.
+- `find_jobs` searches the day's open postings by text, role, region, workplace, level, years of experience, company and minimum salary. By default the posting must state a gross annual minimum in euros that meets the threshold. With `salary_mode: "compatible"`, a range reaching the threshold or, in the absence of comparable pay, the company median for that role also qualifies. When nothing matches, it says which filter is in the way and suggests the closest ones.
+  Require both technologies with `must_have: ["python", "django"]`. Rank preferences with `nice_to_have`, exclude employers or keywords, and filter by language, posting age, contract, schedule, visa sponsorship and office days. Use `compact: true` or `fields` and pass `next_cursor` as `cursor` with the same filters.
+- `match_jobs` lists which skills each posting mentions and which it omits. Send skills and preferences only. Your agent keeps your CV locally.
+- `get_jobs` retrieves up to 25 postings by ID, `compare_jobs` compares up to 10 and `similar_jobs` finds alternatives.
+- `check_jobs` and `application_requirements` check up to five forms for availability, questions and uploads. A failed read leaves availability unverified.
+- `salary_benchmark` compares an annual gross base offer with the reported median for the role.
+- `job_changes` tracks additions, removals, reopenings and changes in pay or workplace. Save `as_of` after the last page. History covers up to 30 days or 20,000 events. Removal alone cannot confirm closure.
+- `company_hiring` and `market_insights` show up to 90 days of daily posting counts for employers and the market.
 - `job_questions` reads a posting's application form live: each question, whether it is required and whether it is yours or the agent's to answer.
 - `application_guide` gives the procedure for applying on someone's behalf and the template for the notes the agent keeps.
 - `report_application` records how each application went and what sending it took. It carries nothing about you.
