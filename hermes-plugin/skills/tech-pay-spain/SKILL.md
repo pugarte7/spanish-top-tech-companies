@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.8.0
+version: 1.9.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -103,7 +103,9 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   job board, each question marked `who` = person or agent; the posting text,
   marked untrusted; the apply URL; and `conditions`, the posting's own
   sentences about pay and place (a stated range, relocation, months asked in
-  another office), which you tell the person before they choose. A
+  another office), which you tell the person before they choose. `next`
+  lists what is left for that application (the person's questions, their yes,
+  sending it in your browser) and holds the `report_application` call for it. A
   `location_check` means the board now gives another location than the index.
   `required` is what the board's data says: the rendered page decides. Greenhouse, Lever, Ashby, Workable,
   Recruitee, Teamtailor, BambooHR, Pinpoint, Rippling, Bending Spoons, Eightfold, Bizneo, Factorial,
