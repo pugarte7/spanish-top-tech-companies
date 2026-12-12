@@ -404,6 +404,10 @@ const run = (...args) => execFileSync(process.execPath, ["scripts/jobs.mjs", ...
                                       { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 run("--fixture", "tests/fixtures/jobs.json", "--out", join(tmp, "copy.json"));
 assert.deepEqual(JSON.parse(readFileSync(join(tmp, "copy.json"), "utf8")), fixture);
+const historyCopy = JSON.parse(readFileSync(join(tmp, "job-history.json"), "utf8"));
+assert.equal(historyCopy.as_of, fixture.generated_at);
+assert.equal(historyCopy.daily[0].postings, fixture.jobs.length);
+assert.deepEqual(historyCopy.events, []);
 // The home page's card reads the summary written beside the index, never the index.
 assert.equal(summaryPath("_site/api/v1/jobs.json"), "_site/api/v1/jobs-summary.json");
 const brief = JSON.parse(readFileSync(join(tmp, "copy-summary.json"), "utf8"));

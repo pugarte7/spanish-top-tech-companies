@@ -27,8 +27,13 @@ const read = async (from) => /^https?:/.test(String(from))
   : JSON.parse(readFileSync(/^file:/.test(String(from)) ? fileURLToPath(String(from)) : String(from), "utf8"));
 
 const data = await read(source);
-let jobs, companies; // kept once read; a failed read is tried again on the next call
-const env = { jobs: async () => (jobs ??= await read(jobsSource)),
+let jobs, companies, history; // kept once read; a failed read is tried again on the next call
+const historySource = process.env.TECH_PAY_HISTORY ?? String(jobsSource).replace(/jobs\.json$/, "job-history.json");
+const env = { history: async () => {
+                if (historySource === String(jobsSource)) return null;
+                try { return history ??= await read(historySource); } catch { return null; }
+              },
+              jobs: async () => (jobs ??= await read(jobsSource)),
               companies: async () => (companies ??= await read(companiesSource)) };
 
 for await (const line of createInterface({ input: process.stdin })) {

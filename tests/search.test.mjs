@@ -1,3 +1,4 @@
+import { updateHistory } from "../api/_history.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { respond, analytics, flatJobs } from "../api/mcp.js";
@@ -80,3 +81,42 @@ const market = await call("salary_stats", { role: "software-engineer" });
 const benchmark = await call("salary_benchmark", { role: "software-engineer", base_eur: market.result.median_base_eur + 1000 });
 assert.equal(benchmark.difference_eur, 1000);
 console.log("Shortlist, live checks with mock boards, and benchmarks passed");
+
+const consulted = new Set(["fixture:public"]);
+const baseline = updateHistory(jobs, null, null, consulted);
+const later = { generated_at: "2026-12-04T12:00:00Z", jobs: [
+  { ...a, workplace: "hybrid", salary: { ...a.salary, min: 65000 } },
+  { ...c, url: c.url + "?tracking=yes" }, job(4, ["django"], { url: a.url }),
+] };
+const log = updateHistory(later, jobs, baseline, consulted);
+assert.equal(updateHistory(later, null, log, consulted), log);
+assert.deepEqual(log.events.map(e => e.type), ["changed", "added", "removed"]);
+assert.equal(log.events[0].before.salary.min, 60000);
+assert.equal(updateHistory(later, jobs, baseline, consulted, [{ ats: "fixture", board: "public" }]).events.length, 0);
+const third = { generated_at: "2026-12-04T15:00:00Z", jobs: [...later.jobs, b] };
+const reopened = updateHistory(third, later, log, consulted);
+assert.deepEqual(reopened.events.slice(3).map(e => e.type), ["reopened"]);
+assert.equal(reopened.daily.length, 2);
+const histEnv = { ...env, jobs: third, history: reopened };
+const args = { since: jobs.generated_at, limit: 2 };
+const start = await call("job_changes", args, histEnv);
+assert.equal(start.partial, false);
+assert.equal(start.matches, 4);
+assert.equal(start.changes[0].type, "reopened");
+const end = await call("job_changes", { ...args, cursor: start.next_cursor }, histEnv);
+assert(!end.next_cursor);
+assert.equal(end.changes[1].type, "changed");
+assert.equal((await call("job_changes", { since: "2026-12-01", company: "Example", type: "added" }, histEnv)).matches, 1);
+assert((await call("job_changes", { since: "2026-12-01" }, env)).partial);
+assert((await respond(data, request("job_changes", { since: "2026-02-29" }), histEnv)).result.isError);
+assert.deepEqual((await call("company_hiring", { company: "example" }, histEnv)).series.map(s => s.postings), [2, 3]);
+const series = (await call("market_insights", { keyword: "python", role: "backend" }, histEnv)).series;
+assert.deepEqual(series.map(s => s.keyword_postings), [3, 3]);
+assert.deepEqual(series.map(s => s.role_postings), [3, 4]);
+assert.equal(series[0].median_published_minimum_eur, null);
+assert.equal((await call("market_insights", {}, { ...histEnv, history: log })).series.length, 1);
+const muchLater = { ...third, generated_at: "2027-04-04T15:00:00Z" };
+const pruned = updateHistory(muchLater, third, reopened, consulted);
+assert.equal(pruned.events.length, 0);
+assert.equal(pruned.daily.length, 1);
+console.log("History, failed boards, retention and daily aggregates passed");

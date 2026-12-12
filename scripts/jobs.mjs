@@ -48,8 +48,9 @@
 // cannot be read, every undated posting starts again from today.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { updateHistory } from "../api/_history.js";
 import { jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
 import { classify, frontline, payAsked } from "../api/_classify.js";
@@ -571,12 +572,39 @@ function args(argv) {
 
 const log = (message) => process.stderr.write(`jobs: ${message}\n`);
 
+// Read history independently of the large job index. Only history tools
+// download the sidecar. A reused deployment must retain the previous timeline.
+async function saveHistory(opts, index, before, boards = [], failures = []) {
+  const path = join(dirname(opts.out), "job-history.json");
+  let prior;
+  if (!opts.fixture) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const response = await fetch(new URL("job-history.json", opts.previous),
+          { headers: { "cache-control": "no-cache" }, signal: AbortSignal.timeout(10000) });
+        if (response.status === 404) break;
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const body = await response.json();
+        if (body?.version === 1 && Array.isArray(body.events) && Array.isArray(body.daily)) prior = body;
+        break;
+      } catch (e) {
+        if (attempt === 2) log("history unavailable, starting a new baseline: " + e.message);
+        else await sleep(1000);
+      }
+    }
+  }
+  const consulted = new Set(boards.map(b => b.ats + ":" + b.board));
+  const result = updateHistory(index, before, prior, consulted, failures);
+  put(path, JSON.stringify(result));
+}
+
 async function main() {
   const opts = args(process.argv.slice(2));
   if (opts.fixture) {
     const fixture = JSON.parse(readFileSync(opts.fixture, "utf8"));
     if (!isIndex(fixture)) throw new Error(`${opts.fixture} is not a jobs index`);
     const index = uniqueIndex(fixture);
+    await saveHistory(opts, index);
     log(`${index.jobs.length} postings from ${opts.fixture} -> ${opts.out} (${write(opts.out, index)} bytes)`);
     return;
   }
@@ -585,6 +613,7 @@ async function main() {
     const prior = await previous(opts.previous);
     const kept = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (kept) {
+      await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);
       return;
@@ -637,6 +666,7 @@ async function main() {
     }
     // Written now, so whatever happens while the forms are read, the crawl is not lost.
     write(opts.out, index);
+    await saveHistory(opts, index, typeof prior === "object" ? prior : null, boardsList.companies, result.failures);
     // Without the browser these sites refuse every read: only the forms already stored are kept.
     const { fetchText } = await import("../lib/ats/sources/http.js");
     const readPage = (url) => fetchText(url, { allowedHosts: [hostOf(url)], retries: 1 });
@@ -661,6 +691,7 @@ async function main() {
   log(`crawl failed: ${reason}`);
   const prior = await previous(opts.previous);
   if (typeof prior === "object") {
+    await saveHistory(opts, prior);
     log(`kept production's index from ${prior.generated_at} (${prior.jobs.length} postings, ${write(opts.out, prior)} bytes)`);
   } else {
     log(`no index published; previous ${opts.previous}: ${prior}`);

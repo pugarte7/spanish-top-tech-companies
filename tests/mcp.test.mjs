@@ -109,7 +109,7 @@ const expected = [
   ["initialize keeps a known version", (r) => r.result.protocolVersion === "2025-06-18" && r.result.instructions],
   ["initialize offers the newest handshake version", (r) => r.result.protocolVersion === "2025-11-25"],
   ["tools/list lists the available tools", (r) => r.result.tools.map((t) => t.name).join() ===
-    "salary_stats,top_companies,company_salaries,list_filters,find_jobs,match_jobs,job_questions,report_application,application_guide,get_jobs,compare_jobs,check_jobs,application_requirements,similar_jobs,salary_benchmark"],
+    "salary_stats,top_companies,company_salaries,list_filters,find_jobs,match_jobs,job_questions,report_application,application_guide,job_changes,company_hiring,market_insights,get_jobs,compare_jobs,check_jobs,application_requirements,similar_jobs,salary_benchmark"],
   ["ping", (r) => JSON.stringify(r.result) === "{}"],
   ["all of Spain", (r) => out(r).result.people === data.cells["||"].n],
   ["names resolve and years are bucketed", (r) => JSON.stringify(out(r).selection) ===

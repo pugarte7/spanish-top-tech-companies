@@ -15,6 +15,7 @@
 // board's public API (job_questions). Nothing about the person who applies
 // reaches this server: the agent keeps that in a document of its own.
 
+import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, constraints, extraFilters, listOf, pageOf, project, strings } from "./_search.js";
 import { byPostingId, uniqueIndex } from "./_postings.js";
@@ -280,6 +281,7 @@ const TOOLS = {
                   "claude-desktop, cursor, codex, hermes, chatgpt. Optional." } } } }),
     run: (data, args, env) => applicationGuide(args, env),
   },
+  ...historyTools(jobIndex, resolveRole),
   ...shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection: SELECTION, findJobs, annotations: READ_ONLY }),
 };
 // Every tool also takes `context`, the reason for the call, which PostHog's MCP
@@ -2304,6 +2306,17 @@ async function loadJobs(url) {
   return JOBS;
 }
 
+let history;
+async function loadHistory(url) {
+  const index = await loadJobs(url);
+  if (history?.as_of === index.generated_at) return history;
+  try {
+    const response = await fetch(new URL("/api/v1/job-history.json", url), { signal: AbortSignal.timeout(8000) });
+    if (response.ok) history = await response.json();
+  } catch (e) { console.error("job history:", e.message); }
+  return history;
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -2320,7 +2333,7 @@ export default {
     try {
       const data = await load(url), headers = Object.fromEntries(request.headers);
       const [status, body] = await reply(data, headers, msg,
-        { jobs: () => loadJobs(url), companies: () => loadCompanies(url) });
+        { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url) });
       const session = sessionOf(headers, msg);
       let events = [];
       try { events = analytics(data, headers, msg, body, started, session.id); } catch (e) { console.error(e); }
