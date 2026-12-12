@@ -1,6 +1,6 @@
 // Read-only operations over a shortlist. No personal data or form answers.
 import { byPostingId } from "./_postings.js";
-import { QueryError, extraFilters, searchArguments } from "./_search.js";
+import { QueryError, ageFields, extraFilters, freshness, searchArguments } from "./_search.js";
 import { KEYWORD_FORMS, words } from "./_classify.js";
 
 function batch(title, description, max, run) {
@@ -16,7 +16,14 @@ function batch(title, description, max, run) {
       const results = [];
       for (const id of new Set(ids)) {
         const job = byPostingId(index, id);
-        results.push(job ? await run(job, env) : { id, status: "not_in_index" });
+        if (!job) { results.push({ id, status: "not_in_index" }); continue; }
+        const result = await run(job, env);
+        if (result.status === "indexed") {
+          Object.assign(result, ageFields(freshness(job, index, Date.parse(index.generated_at))));
+          result.workplace_source = job.workplace_source ?? (job.workplace ? "index" : "unknown");
+          if (job.workplace_conflict) result.workplace_conflict = job.workplace_conflict;
+        }
+        results.push(result);
       }
       return { generated_at: index.generated_at, results };
     },
@@ -36,7 +43,6 @@ function details(job) {
 function compare(job) {
   const { id, company, title, url, workplace, location, seniority, years, salary, keywords, posted_at, conditions } = job;
   return { id, company, title, url, workplace, location, seniority, years_asked: years,
-    workplace_source: job.workplace_source ?? (workplace ? "index" : "unknown"), workplace_conflict: job.workplace_conflict,
     published_pay: salary ?? null, keywords, posted_at, conditions, status: "indexed" };
 }
 

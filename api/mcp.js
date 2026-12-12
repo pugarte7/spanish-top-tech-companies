@@ -17,7 +17,7 @@
 
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
-import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, listOf, pageOf, project, rankPostings,
+import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
   searchArguments, strings } from "./_search.js";
 import { byPostingId, uniqueIndex } from "./_postings.js";
 import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
@@ -1106,6 +1106,7 @@ function posting({ p, role, context, match, locationMatch, salaryMatch, matched,
     posted_at: job.posted_at ?? null, ...(!job.posted_at && job.seen ? { first_seen: job.seen } : {}), url: job.url, ats: job.ats, salary: job.salary ?? null,
     role, roles: p.roles, seniority: p.seniority, years_asked: p.years, keywords: [...p.keywords],
     salary_context: context, ...(match && { match }), ...(job.conditions && { conditions: job.conditions }),
+    ...(job.conditions_source && { conditions_source: job.conditions_source }),
     ...ageFields(p),
     ...(basis && { salary_basis: basis, salary_sort_eur: amount }),
     ...(salaryMatch ? { min_salary_checked_against: salaryMatch === "estimate" ? "company_median" : "posting",
@@ -1375,7 +1376,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // A query word no result matches: "software architect" under role software-engineer gave 344
   // Software Engineers through "software" alone, architects being solution architects (2026-11-13).
   const unmatched = results.length ? terms.filter((t) => !found.some((f) => f.matched.includes(t.term))).map((t) => t.term) : [];
+  const quality = indexQuality(index);
   const response = {
+    index_quality: quality,
     generated_at: index.generated_at ?? null, salary_data_as_of: data.data_as_of || data.generated,
     ...(next_cursor && { next_cursor }),
     ...(Object.keys(applied).length && { applied_aliases: applied }),
@@ -1439,7 +1442,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       : "Newest publication first. Undated jobs use the first observation only with include_first_seen.") +
       (advanced.diversify ? " Within equal matches, give each employer two positions per round." : "") +
       " Results are grouped by employer. Use rank for the global order.",
-    classification_note: "roles, seniority, years_asked and keywords are read from each posting when the index " +
+    classification_note: "index_quality.known counts postings with evidence before filtering and grouping. " +
+      "board_last_read_at marks a failed board refresh. Check availability before applying. " +
+      "roles, seniority, years_asked and keywords are read from each posting when the index " +
       "is built: roles from the title, best first (the first is the one salary_context looks up); seniority " +
       "from the title, else from years_asked (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff), null when " +
       "neither gives one. workplace_source identifies the evidence. Check workplace_conflict before relying on the mode. years_asked " +
@@ -1478,6 +1483,15 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // posting that violates a required skill, visa condition or exclusion.
   if (response.no_match && !seen) {
     const advice = response.no_match;
+    const missing = Object.keys(quality.known).filter(k => args[k] != null && !quality.known[k] &&
+      !(k === "min_salary_eur" && salaryMode === "compatible"));
+    if (args.posted_within_days && !quality.known.posted_at && !(args.include_first_seen && quality.known.first_seen))
+      missing.push("posted_within_days");
+    if (missing.length && quality.postings) {
+      advice.missing_data = missing;
+      advice.reason = "No indexed posting has usable data for " + missing.join(", ") +
+        ". Availability is unknown. Ask before widening the search.";
+    }
     const strict = Object.keys(advanced.filters).filter(k => !["nice_to_have", "sort_by", "location_scope", "diversify", "include_first_seen"].includes(k));
     if (roles.length) strict.push("roles");
     for (const drop of strict) {
@@ -1641,7 +1655,8 @@ export async function jobQuestions(data, args = {}, env = {}) {
         : ""), "not_found");
   }
   const posting = { id: job.id, title: job.title, company: job.company, location: job.location ?? null,
-                    workplace: job.workplace ?? null, url: job.url, ats: job.ats };
+                    workplace: job.workplace ?? null, url: job.url, ats: job.ats,
+                    ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }) };
   const parts = splitId(job.id);
   const stored = storedForm(index, job);
   const read = stored ? async () => stored
@@ -2250,6 +2265,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
         measured.alias_count = Object.keys(out.applied_aliases ?? {}).length;
         if (out.no_match) {
           measured.empty_reason = out.no_match.in_exclude ? "all_excluded"
+            : out.no_match.missing_data ? "missing_data"
             : out.no_match.company_note ? "company_not_listed" : "filters";
           measured.relaxable_filters = (out.no_match.without_each_filter ?? [])
             .filter(f => f.matches > 0).map(f => f.drop);

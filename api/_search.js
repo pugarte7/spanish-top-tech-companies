@@ -54,7 +54,7 @@ export function searchArguments(input, properties) {
 const choice = (...values) => ({ type: "string", enum: values });
 const outputFields = ["url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
-  "conditions", "rank", "age_days", "age_source", "older_than_90_days", "long_open", "board_last_read_at",
+  "conditions", "conditions_source", "rank", "age_days", "age_source", "older_than_90_days", "long_open", "board_last_read_at",
   "salary_basis", "salary_sort_eur", "location_match", "workplace_source", "workplace_conflict", "ats", "department", "location_classes", "slug", "tier"];
 export const extraFilters = {
   must_have: listOf("Every skill or phrase must occur in the title or indexed keywords."),
@@ -188,6 +188,34 @@ export function freshness(job, index, at) {
     ageSource: valid ? hasPublished ? "posted_at" : "first_seen" : "unknown",
     older: age > 90 * DAY, longOpen: age > 365 * DAY, lastRead,
   };
+}
+
+const qualityCache = new WeakMap();
+
+// Counts refer to unique postings in this snapshot before search filters
+// or grouping by title. Missing evidence is distinct from a negative answer.
+export function indexQuality(index) {
+  if (qualityCache.has(index)) return qualityCache.get(index);
+  const known = { workplace: 0, posted_at: 0, first_seen: 0, min_salary_eur: 0,
+    contract_type: 0, schedule: 0, visa_sponsorship: 0, max_office_days: 0 };
+  const quality = { postings: index.jobs.length, known, workplace_conflicts: 0,
+    older_than_90_days: 0, carried_forward: 0, failed_boards: index.boards?.failed ?? 0 };
+  const at = Date.parse(index.generated_at);
+  for (const job of index.jobs) {
+    const age = freshness(job, index, at);
+    if (age.ageSource !== "unknown") known[age.ageSource]++;
+    if (age.older) quality.older_than_90_days++;
+    if (age.lastRead) quality.carried_forward++;
+    if (job.workplace) known.workplace++;
+    if (job.workplace_conflict) quality.workplace_conflicts++;
+    if (annualBase(job.salary)?.min != null) known.min_salary_eur++;
+    if (job.conditions?.contract_type) known.contract_type++;
+    if (job.conditions?.schedule) known.schedule++;
+    if (job.conditions?.visa_sponsorship) known.visa_sponsorship++;
+    if (job.conditions?.office_days != null || job.workplace === "remote") known.max_office_days++;
+  }
+  qualityCache.set(index, quality);
+  return quality;
 }
 
 function publicationTime(p, includeFirstSeen) {

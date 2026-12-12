@@ -64,6 +64,13 @@ for (const title of ["Hybrid Cloud Engineer", "Ingeniero de planta híbrida", "R
   "Not fully remote", "Remote or hybrid", "Hybrid or remote", "Técnico de vehículos híbridos"])
   assert.equal(workplaceOf({ title }), null, title);
 assert.equal(workplaceOf({ location: "Hybrid London; Remote Spain", workplace: "remote" }), "remote");
+assert.equal(workplaceOf({ location: "Home Based - EMEA" }), "remote");
+assert.equal(workplaceOf({ location: "Work from home - Spain" }), "remote");
+assert.equal(workplaceOf({ title: "Sales - Americas", location: "Home Based - EMEA" }), null);
+assert.equal(workplaceOf({ location: "Home Office (Italy); Madrid, Spain" }), null);
+const legacy = uniqueIndex({ jobs: [job(8, [], { title: "QA Engineer - Jornada completa" })] });
+assert.equal(legacy.jobs[0].conditions.schedule, "full_time");
+assert.equal(legacy.jobs[0].conditions_source, "title");
 assert.equal(workplaceEvidence({ title: "Engineer" }, "This is a fully remote role.", true).workplace_source, "description");
 const conflicting = { ...jobs, jobs: [
   { ...a, title: "Hybrid BCN - Senior Backend Engineer" }, { ...b, title: "QA (100% remoto)", workplace: null },
@@ -149,7 +156,7 @@ const bands = [
 const byFloor = ranked(await call("find_jobs", { sort_by: "salary", compact: true }, mixed(bands)));
 assert.deepEqual(byFloor.map(j => j.salary_sort_eur), [65000, 55000, 480000, undefined]);
 assert.deepEqual(byFloor.map(j => j.salary_basis), ["minimum", "minimum", "maximum", undefined]);
-const old = { ...a, posted_at: "2026-07-12T12:00:00Z" };
+const old = { ...a, conditions: {}, posted_at: "2026-07-12T12:00:00Z" };
 const undated = { ...b, posted_at: null, seen: "2026-12-03" };
 const stale = { ...c, id: "fixture:carried:3" };
 const ages = mixed([old, undated, stale], { boards: { stale_since: { "fixture:carried": "2026-11-30T12:00:00Z" } } });
@@ -160,6 +167,17 @@ assert.equal(observed[2].board_last_read_at, "2026-11-30T12:00:00Z");
 assert.equal(observed[0].age_source, "first_seen");
 assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7 }, ages)), [stale.id]);
 assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7, include_first_seen: true }, ages)).sort(), [stale.id, b.id]);
+const carried = await call("compare_jobs", { ids: [stale.id] }, ages);
+assert.equal(carried.results[0].board_last_read_at, observed[2].board_last_read_at);
+const noData = request("find_jobs", { schedule: "full_time", compact: true });
+const uncovered = await respond(data, noData, ages);
+const gap = uncovered.result.structuredContent;
+assert.deepEqual(gap.no_match.missing_data, ["schedule"]);
+assert.equal(gap.index_quality.known.first_seen, 1);
+assert.equal(gap.index_quality.carried_forward, 1);
+assert.equal(gap.index_quality.older_than_90_days, 1);
+assert.equal(analytics(data, {}, noData, uncovered, Date.now())[0].properties.empty_reason, "missing_data");
+assert.equal((await search({ schedule: "part_time" })).no_match.missing_data, undefined);
 const juniorEnv = mixed([{ ...a, years: [1, null], seniority: "staff" }, { ...b, seniority: "junior" }]);
 assert.deepEqual(ids(await call("find_jobs", { years: 1 }, juniorEnv)), [b.id]);
 assert.deepEqual(ids(await call("find_jobs", { years: 1, seniority: "staff" }, juniorEnv)), [a.id]);

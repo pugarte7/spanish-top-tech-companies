@@ -278,7 +278,10 @@ export function workplaceEvidence(job, description, crawling = false) {
   const places = String(job.location ?? "").split(";").map(words);
   const spanishRemote = places.some(p => REMOTE.test(p) && /\b(spain|espana|esp)\b/.test(p));
   const where = places.join(" ");
-  const location = spanishRemote ? "remote" : /\b(hybrid|hibrid[oa])\b/.test(where) ? "hybrid"
+  const home = places.some(p => /^(?:home based|work from home|home office|virtual) (?:spain|espana|esp|es)$/.test(p) ||
+    /^home based (?:europe|emea|worldwide)$/.test(p));
+  const otherArea = /\b(?:canada|americas|apac|us only|uk only|usa|united states)\b/.test(words(job.title));
+  const location = spanishRemote || (home && !otherArea) ? "remote" : /\b(hybrid|hibrid[oa])\b/.test(where) ? "hybrid"
     : /\b(onsite|on site|presencial)\b/.test(where) ? "onsite"
     : REMOTE.test(where) ? "remote" : null;
   const source = crawling ? "board" : "index";

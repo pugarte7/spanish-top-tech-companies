@@ -1,7 +1,7 @@
 // Public, bounded observations of the job index. A change describes what
 // appeared in a crawl. No candidate records, application events or CVs.
 import { words, plainWords } from "./_classify.js";
-import { QueryError, pageOf } from "./_search.js";
+import { QueryError, annualBase, pageOf } from "./_search.js";
 
 const DAY = 86400000;
 const MAX_CHANGES = 20000;
@@ -16,8 +16,7 @@ const count = values => {
 
 function snapshot(index) {
   const rows = index.jobs;
-  const pay = rows.filter(j => j.salary?.currency === "EUR" && j.salary.period === "year" &&
-    !j.salary.variable_included && Number.isFinite(j.salary.min)).map(j => j.salary.min).sort((a, b) => a - b);
+  const pay = rows.map(j => annualBase(j.salary)?.min).filter(Number.isFinite).sort((a, b) => a - b);
   const mid = Math.floor(pay.length / 2);
   return {
     at: index.generated_at, postings: rows.length, failed_boards: index.boards?.failed ?? 0,
