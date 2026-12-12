@@ -353,7 +353,8 @@ report("a name the site does not list says so and offers close names", typo.isEr
   /Close names on the site: Glovo/.test(typo.content[0].text), typo.content[0].text);
 const nothing = await toolCall("company_salaries", { name: "Zzyzx Quantum Holdings" });
 report("with nothing close, it points to top_companies' search", nothing.isError === true &&
-  /has no salaries/.test(nothing.content[0].text) && /top_companies with search/.test(nothing.content[0].text),
+  /has no salaries/.test(nothing.content[0].text) && /top_companies with search/.test(nothing.content[0].text) &&
+  /another spelling finds nothing/.test(nothing.content[0].text) && !/another spelling/.test(typo.content[0].text),
   nothing.content[0].text);
 const ds = (await toolCall("top_companies", { role: "data-scientist", limit: 200 })).structuredContent;
 const thin = ds.result.map((x) => x.people < (data.min_ranked ?? 3));
@@ -1796,6 +1797,75 @@ const solo = await company(withSolo, "solo", {}, soloEnv);
 report("company_salaries answers for an employer known only by its board: no salaries, and where its postings are",
   solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.groups.length === 0 &&
   /find_jobs with company 'Solo'/.test(solo.reason), solo);
+
+// --- A role written as a title, a search with all its results set aside, presales ----
+// Read from the title alone, as a posting stored before the crawl kept roles, level and keywords.
+const titled = (n, title, extra = {}) => {
+  const { roles, seniority, keywords, ...job } = index.jobs[0];
+  return { ...job, id: `greenhouse:glovo:81${n}`, title, salary: null, ...extra };
+};
+// The other postings make unity and developer rare enough to tell postings apart.
+const titles2 = { ...index, jobs: [titled(1, "Junior Software Engineer"), titled(2, "Senior Software Engineer"),
+  titled(3, "Software Engineer"), titled(4, "Game Developer", { keywords: ["gaming"] }),
+  titled(5, "Unity Technical Artist"), titled(6, "Pre-Sales Consultant"), titled(7, "Consultor Preventa"),
+  titled(8, "Sales Manager"), titled(9, "Salesforce Developer"), titled("a", "Director of Sales"),
+  titled("b", "Tech Lead"), titled("c", "Lead Accountant"),
+  ...Array.from({ length: 12 }, (_, i) => titled(`0${i}x`, `Accountant ${i}`))] };
+const found = async (args) => (await run("find_jobs", args, { jobs: titles2 })).structuredContent;
+const ids8 = (r) => r.jobs.map((j) => j.id.slice(-1)).sort().join("");
+const junior = await found({ role: "Junior Software Engineer" });
+report("a level written into role is read as seniority, the rest as the role", ids8(junior) === "1" &&
+  junior.filters.role === "software-engineer" && junior.filters.seniority === "junior" && /'junior' in role/.test(junior.filters.role_level),
+  junior.filters);
+const stated = await found({ role: "Junior Software Engineer", seniority: "senior" });
+report("the seniority asked for wins over a level in role", ids8(stated) === "2" && /stays senior/.test(stated.filters.role_level),
+  stated.filters);
+const unity = await found({ role: "Unity Developer" });
+report("a role no title holds as written is searched by its words, each of them needed", ids8(unity) === "4" &&
+  /no title holds it/.test(unity.filters.role_matched_by) && unity.jobs[0].matched_terms.join() === "unity,developer", unity.filters);
+report("a role some title holds as written still filters by title text",
+  ids8(await found({ role: "Salesforce Developer" })) === "9" &&
+  (await found({ role: "Salesforce Developer" })).filters.role_matched_by === "title text");
+const techLead = await found({ role: "Tech Lead" });
+report("a title some posting holds stays as written, level and all", ids8(techLead) === "b" &&
+  techLead.filters.seniority === null && techLead.filters.role_matched_by === "title text", techLead.filters);
+report("text in role matches whole words: cto is in no director", (await found({ role: "CTO" })).matches === 0 &&
+  ids8(await found({ role: "director" })) === "a");
+const presales = await found({ role: "pre-sales" });
+report("presales, pre-sales and preventa name one thing, as a role or as a query", ids8(presales) === "67" &&
+  presales.filters.role === "Presales" && ids8(await found({ query: "pre-sales" })) === "67" &&
+  ids8(await found({ query: "preventa" })) === "67" && ids8(await found({ role: "Preventa" })) === "67", presales.filters);
+const allSeen = await found({ role: "presales", exclude: ["greenhouse:glovo:816", "greenhouse:glovo:817"] });
+const someSeen = await found({ role: "presales", exclude: ["greenhouse:glovo:816"] });
+report("a search whose every match is in exclude has nothing new, and is not told to drop a filter",
+  allSeen.matches === 0 && allSeen.no_match.in_exclude === 2 && /nothing new/.test(allSeen.no_match.reason) &&
+  !("without_each_filter" in allSeen.no_match) && ids8(someSeen) === "7" && !someSeen.no_match, allSeen.no_match);
+const reason = async (args) => (analytics(data, {}, { jsonrpc: "2.0", id: 1, ...tool("find_jobs", args) },
+  await respond(data, { jsonrpc: "2.0", id: 1, ...tool("find_jobs", args) }, { jobs: titles2 }), Date.now())[0].properties).empty_reason;
+report("an empty search is counted by why: all seen, a company not listed, or the filters",
+  await reason({ role: "presales", exclude: ["greenhouse:glovo:816", "greenhouse:glovo:817"] }) === "all_excluded" &&
+  await reason({ company: "Nonexistent Widgets" }) === "company_not_listed" &&
+  await reason({ query: "zzzzqqq" }) === "filters" && await reason({ role: "presales" }) === undefined);
+
+// --- A posting that closed: said as such, and counted as not found ---------------------
+const lost = await run("job_questions", { id: "greenhouse:glovo:1" });
+report("an id no longer in the index, on a board that is, is a posting that closed", lost.isError === true &&
+  /Its board is in the index with 2 postings of Glovo/.test(lost.content[0].text) &&
+  /find_jobs with company 'Glovo'/.test(lost.content[0].text), lost);
+report("an id of a board the index does not hold says only that", !/Its board/.test(
+  (await run("job_questions", { id: "greenhouse:nobody:1" })).content[0].text));
+const closedKind = await counted("job_questions", { id: "greenhouse:cabify:7000003" });
+const downKind = await counted("job_questions", { id: "greenhouse:wallapop:7000009" });
+report("a posting its board says has closed is not_found, a board that failed upstream",
+  closedKind.$mcp_error_type === "not_found" && downKind.$mcp_error_type === "upstream" &&
+  /whether it is still open/.test(closed.content[0].text), [closedKind.$mcp_error_type, downKind.$mcp_error_type]);
+
+// --- What agents reported, handed out with the form ------------------------------------
+report("workday: a refusal gives the address of the posting's public data, to read from the agent's side",
+  busy.posting_data.url === `${WD}/Busy_R-42900` && busy.posting_data.untrusted === true &&
+  /fetch posting_data from your side/.test(busy.form_source), busy.posting_data);
+report("greenhouse hands out what agents reported: the emailed code",
+  gh.board_notes.notes.some((n) => /8-character security code/.test(n)) && /agents reported/.test(gh.board_notes.from), gh.board_notes);
 
 console.log(failed ? `${failed} failed` : "api/mcp.js answers as expected");
 process.exit(failed ? 1 : 0);
