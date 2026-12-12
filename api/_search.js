@@ -54,7 +54,8 @@ export function searchArguments(input, properties) {
 const choice = (...values) => ({ type: "string", enum: values });
 const outputFields = ["url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
-  "conditions", "location_match", "workplace_source", "workplace_conflict", "ats", "department", "location_classes", "slug", "tier"];
+  "conditions", "rank", "age_days", "age_source", "older_than_90_days", "long_open", "board_last_read_at",
+  "salary_basis", "salary_sort_eur", "location_match", "workplace_source", "workplace_conflict", "ats", "department", "location_classes", "slug", "tier"];
 export const extraFilters = {
   must_have: listOf("Every skill or phrase must occur in the title or indexed keywords."),
   nice_to_have: listOf("Prefer these skills. Missing skills do not disqualify a posting."),
@@ -68,7 +69,10 @@ export const extraFilters = {
   schedule: choice("full_time", "part_time"),
   visa_sponsorship: choice("yes", "no"),
   max_office_days: { type: "integer", minimum: 0, maximum: 7, description: "Maximum weekly office days. Unknown schedules are excluded." },
-  sort_by: choice("relevance", "newest", "salary"),
+  sort_by: { ...choice("relevance", "newest", "salary"),
+    description: "Salary sorts published annual EUR base minima first, then ceilings, then employer estimates. Newest uses publication dates." },
+  diversify: { type: "boolean", description: "In relevance order, spread equally relevant results across employers. Defaults to true for relevance." },
+  include_first_seen: { type: "boolean", description: "For undated jobs use the first index observation in date filters and newest order. Defaults to false." },
   compact: { type: "boolean", description: "Shortlist with IDs. Use get_jobs for full details." },
   fields: { type: "array", items: { type: "string", enum: outputFields }, minItems: 1,
     description: "Select result fields. ID, title, company and match evidence are always available." },
@@ -88,7 +92,10 @@ export function constraints(args, index, compile, employerFilter, profile) {
     if (args[k] !== undefined && schema.enum && !schema.enum.includes(args[k]))
       throw new QueryError(k + " must be one of " + schema.enum.join(", "));
   }
-  if (args.compact !== undefined && typeof args.compact !== "boolean") throw new QueryError("compact must be boolean");
+  for (const key of ["compact", "diversify", "include_first_seen"])
+    if (args[key] !== undefined && typeof args[key] !== "boolean") throw new QueryError(key + " must be boolean");
+  const sort = args.sort_by ?? "relevance";
+  if (args.diversify && sort !== "relevance") throw new QueryError("diversify requires relevance order");
   const fields = strings(args.fields, "fields", outputFields.length);
   if (fields.some(k => !outputFields.includes(k))) throw new QueryError("unknown field in fields");
   const terms = (k, n) => strings(args[k], k, n).map(compile);
@@ -106,8 +113,8 @@ export function constraints(args, index, compile, employerFilter, profile) {
     const j = p.job, c = j.conditions ?? {};
     if (companies.some(match => match(j))) return false;
     if (days) {
-      const t = Date.parse(j.posted_at);
-      if (!(t <= at && t >= at - days * 86400000)) return false;
+      const t = publicationTime(p, args.include_first_seen);
+      if (t == null || t > at || t < at - days * DAY) return false;
     }
     if (args.contract_type && c.contract_type !== args.contract_type ||
         args.schedule && c.schedule !== args.schedule ||
@@ -129,12 +136,14 @@ export function constraints(args, index, compile, employerFilter, profile) {
     }
     return match;
   }
-  return { test, evidence, filters, fields, sort: args.sort_by ?? "relevance" };
+  return { test, evidence, filters, fields, sort, diversify: sort === "relevance" && args.diversify !== false,
+    includeFirstSeen: args.include_first_seen === true };
 }
 
 export function project(job, fields) {
-  const keys = fields.length ? fields : ["location", "workplace", "posted_at", "first_seen", "salary", "seniority"];
-  return Object.fromEntries(["id", "company", "title", ...keys, "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against"]
+  const keys = fields.length ? fields : ["rank", "location", "workplace", "workplace_source", "posted_at", "first_seen", "salary", "seniority",
+    "salary_sort_eur", "salary_basis"];
+  return Object.fromEntries(["id", "company", "title", ...keys, "older_than_90_days", "long_open", "board_last_read_at", "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against"]
     .filter(k => job[k] != null).map(k => [k, job[k]]));
 }
 
@@ -152,8 +161,86 @@ export function pageOf(args, version, results, limit) {
   }
   const page = results.slice(start, start + limit);
   const end = start + page.length;
-  return { page, remaining: results.length - end,
+  return { page, start, remaining: results.length - end,
     ...(end < results.length ? { next_cursor: key + ":" + end } : {}) };
+}
+
+// Do not turn a ceiling into a guaranteed minimum or an undated
+// compensation amount into an annual base.
+export function annualBase(s) {
+  if (s?.period !== "year" || String(s.currency).toUpperCase() !== "EUR" || s.variable_included) return null;
+  const min = Number.isFinite(s.min) && s.min > 0 ? s.min : null;
+  const max = Number.isFinite(s.max) && s.max > 0 ? s.max : null;
+  if ((min === null && max === null) || (max !== null && min > max)) return null;
+  return { min, max };
+}
+
+const DAY = 86400000;
+export function freshness(job, index, at) {
+  const hasPublished = Boolean(job.posted_at);
+  const timestamp = Date.parse(job.posted_at || job.seen || "");
+  const valid = Number.isFinite(timestamp) && timestamp <= at;
+  const age = valid ? at - timestamp : null;
+  const board = job.id.split(":").slice(0, 2).join(":");
+  const lastRead = index.boards?.stale_since?.[board];
+  return {
+    time: valid ? timestamp : null, ageDays: valid ? Math.floor(age / DAY) : null,
+    ageSource: valid ? hasPublished ? "posted_at" : "first_seen" : "unknown",
+    older: age > 90 * DAY, longOpen: age > 365 * DAY, lastRead,
+  };
+}
+
+function publicationTime(p, includeFirstSeen) {
+  return p.ageSource === "posted_at" || includeFirstSeen ? p.time : null;
+}
+
+export function ageFields(p) {
+  return { age_days: p.ageDays, age_source: p.ageSource,
+    ...(p.older && { older_than_90_days: true }), ...(p.longOpen && { long_open: true }),
+    ...(p.lastRead && { board_last_read_at: p.lastRead }) };
+}
+
+// Geography outside Spain is only a possible match. Use evidence and age
+// before spreading equally relevant results across companies.
+const geo = { city: 2, region: 2, spain: 2, remote_spain: 1 };
+const pay = { minimum: 2, maximum: 1, estimate: 0 };
+const freshnessRank = p => p.lastRead ? 3 : p.longOpen ? 2 : p.older ? 1 : 0;
+function compareFit(a, b) {
+  return (b.match?.skill_coverage_pct ?? 0) - (a.match?.skill_coverage_pct ?? 0) ||
+    b.distinct - a.distinct || b.score - a.score ||
+    (b.match?.preferred?.length ?? 0) - (a.match?.preferred?.length ?? 0) || b.fit - a.fit ||
+    (pay[b.salaryMatch] ?? 0) - (pay[a.salaryMatch] ?? 0) ||
+    (geo[b.locationMatch] ?? 0) - (geo[a.locationMatch] ?? 0) ||
+    freshnessRank(a.p) - freshnessRank(b.p);
+}
+
+export function rankPostings(found, { sort, diversify, includeFirstSeen }) {
+  const compareTime = (a, b) => (publicationTime(b.p, includeFirstSeen) ?? -1) -
+    (publicationTime(a.p, includeFirstSeen) ?? -1);
+  const explicit = sort === "newest" ? compareTime : sort === "salary" ? (a, b) =>
+    (pay[b.basis] ?? -1) - (pay[a.basis] ?? -1) || (b.amount ?? -1) - (a.amount ?? -1) : () => 0;
+  found.sort((a, b) => explicit(a, b) || compareFit(a, b) ||
+    (b.figure ?? -1) - (a.figure ?? -1) || compareTime(a, b) || a.p.job.id.localeCompare(b.p.job.id));
+
+  // Group first. Additional locations must not consume a company's turns.
+  const groups = new Map(), counts = new Map();
+  for (const f of found) {
+    const employer = words(f.p.job.slug || f.p.job.company);
+    const key = employer + "|" + f.p.opening;
+    const group = groups.get(key);
+    if (group) group.also.push(f.p.job);
+    else {
+      const n = counts.get(employer) ?? 0;
+      counts.set(employer, n + 1);
+      groups.set(key, { f, also: [], round: Math.floor(n / 2) });
+    }
+  }
+  const results = [...groups.values()];
+  // Stable order within a round. This is independent of page size, so
+  // changing the limit between cursor requests cannot skip an opening.
+  if (diversify && counts.size > 1)
+    results.sort((a, b) => compareFit(a.f, b.f) || a.round - b.round);
+  return results;
 }
 
 // Extract only explicit conditions. The source description is discarded.

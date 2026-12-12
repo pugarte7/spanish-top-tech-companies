@@ -120,6 +120,50 @@ for (const [tool, args] of [["find_jobs", {}], ["match_jobs", { skills: ["python
   assert.equal(event.properties.$mcp_error_type, "unknown_filter");
   assert.doesNotMatch(JSON.stringify(event), /private_filter|private-value/);
 }
+// Grouping can change display order. Rank stays global and consistent
+// across page sizes, and diversification never boosts a weaker match.
+const ranked = response => flatJobs(response).sort((a, b) => a.rank - b.rank);
+const mixed = (rows, extra = {}) => ({ ...env, jobs: { ...jobs, jobs: rows, ...extra } });
+const teams = Array.from({ length: 10 }, (_, n) => job(n + 11, ["python"], {
+  company: n < 6 ? "First" : "Team " + n,
+  salary: { ...a.salary, min: 70000 - n * 1000, max: 90000 - n * 1000 }, posted_at: a.posted_at,
+}));
+const teamSearch = args => call("find_jobs", args, mixed(teams));
+const spread = await teamSearch({ limit: 6 });
+assert.equal(spread.ranking.companies_on_page, 5);
+assert.equal(spread.matches, 10);
+assert.deepEqual(ranked(spread).map(j => j.rank), [1, 2, 3, 4, 5, 6]);
+assert.equal((await teamSearch({ limit: 6, diversify: false })).companies.length, 1);
+assert.equal((await teamSearch({ limit: 6, sort_by: "salary" })).companies.length, 1);
+const following = await teamSearch({ cursor: spread.next_cursor, limit: 5, compact: true });
+assert.deepEqual([...ranked(spread), ...ranked(following)].map(j => j.id), ranked(await teamSearch({})).map(j => j.id));
+const preferred = teams.map((j, i) => i < 4 ? { ...j, keywords: ["python", "aws"] } : j);
+assert.equal((await call("find_jobs", { limit: 4, nice_to_have: ["aws"] }, mixed(preferred))).companies.length, 1);
+assert.equal((await call("match_jobs", { limit: 4, skills: ["python", "aws"] }, mixed(preferred))).companies.length, 1);
+assert((await respond(data, request("find_jobs", { sort_by: "newest", diversify: true }), env)).result.isError);
+assert((await respond(data, request("find_jobs", { diversify: 1 }), env)).result.isError);
+const bands = [
+  { ...a.salary, min: null, max: 480000 }, { ...a.salary, min: 55000, max: 200000 },
+  { ...a.salary, min: 65000, max: 90000 }, { ...a.salary, min: 100000, max: 110000, variable_included: true },
+].map((salary, n) => job(n + 1, [], { salary, posted_at: a.posted_at }));
+const byFloor = ranked(await call("find_jobs", { sort_by: "salary", compact: true }, mixed(bands)));
+assert.deepEqual(byFloor.map(j => j.salary_sort_eur), [65000, 55000, 480000, undefined]);
+assert.deepEqual(byFloor.map(j => j.salary_basis), ["minimum", "minimum", "maximum", undefined]);
+const old = { ...a, posted_at: "2026-07-12T12:00:00Z" };
+const undated = { ...b, posted_at: null, seen: "2026-12-03" };
+const stale = { ...c, id: "fixture:carried:3" };
+const ages = mixed([old, undated, stale], { boards: { stale_since: { "fixture:carried": "2026-11-30T12:00:00Z" } } });
+const observed = ranked(await call("find_jobs", {}, ages));
+assert.deepEqual(observed.map(j => j.id), [b.id, a.id, stale.id]);
+assert(observed[1].older_than_90_days && !observed[1].long_open);
+assert.equal(observed[2].board_last_read_at, "2026-11-30T12:00:00Z");
+assert.equal(observed[0].age_source, "first_seen");
+assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7 }, ages)), [stale.id]);
+assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7, include_first_seen: true }, ages)).sort(), [stale.id, b.id]);
+const juniorEnv = mixed([{ ...a, years: [1, null], seniority: "staff" }, { ...b, seniority: "junior" }]);
+assert.deepEqual(ids(await call("find_jobs", { years: 1 }, juniorEnv)), [b.id]);
+assert.deepEqual(ids(await call("find_jobs", { years: 1, seniority: "staff" }, juniorEnv)), [a.id]);
+console.log("Employer diversity, rank, date provenance, salary basis and seniority passed");
 const profile = { skills: ["python", "django", "aws"], roles: ["backend"], context: "private-profile" };
 const matched = await call("match_jobs", profile);
 assert.equal(flatJobs(matched)[0].match.skill_coverage_pct, 100);
