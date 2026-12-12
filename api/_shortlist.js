@@ -1,6 +1,6 @@
 // Read-only operations over a shortlist. No personal data or form answers.
 import { byPostingId } from "./_postings.js";
-import { QueryError } from "./_search.js";
+import { QueryError, searchArguments } from "./_search.js";
 import { KEYWORD_FORMS, words } from "./_classify.js";
 
 function batch(title, description, max, run) {
@@ -40,6 +40,11 @@ function compare(job) {
 }
 
 export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection, findJobs, annotations }) {
+  const similarProperties = {
+    id: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
+    region: { type: "string" }, min_salary_eur: { type: "integer", minimum: 0 },
+    limit: { type: "integer", minimum: 1, maximum: 50 },
+  };
   function collection(title, description, max, read, live = false) {
     const tool = batch(title, description, max, read);
     return { ...tool, run: (data, args, env) => tool.run(data, args, { ...env, index: () => jobIndex(env), data }),
@@ -75,19 +80,20 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
       (job, env) => check(job, env, true), true),
     similar_jobs: {
       define: () => ({ title: "Similar openings", description: "Alternatives sharing the posting's primary role and preferably its skills. Excludes the original posting.",
-        inputSchema: { type: "object", required: ["id"], properties: {
-          id: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
-          region: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 50 },
-        } } }),
-      run: async (data, { id, workplace, region, limit }, env) => {
+        inputSchema: { type: "object", required: ["id"], properties: similarProperties } }),
+      run: async (data, input, env) => {
+        const { args: { id, ...filters }, applied } = searchArguments(input, similarProperties);
+        if (!id) throw new QueryError("Give a posting ID from the current index");
         const index = await jobIndex(env);
         const source = byPostingId(index, id);
         if (!source) throw new QueryError("Choose an ID from the current index", "not_found");
         const skills = (source.keywords ?? []).filter(k => !["english", "spanish"].includes(k))
           .slice(0, 20).map(k => KEYWORD_FORMS.get(k)?.[0] ?? k);
         const role = source.roles?.[0] ?? words(source.title);
-        return findJobs(data, { role, workplace, region, limit, exclude: [id],
+        const result = await findJobs(data, { role, ...filters, exclude: [id],
           ...(skills.length && { nice_to_have: skills }), compact: true }, { ...env, jobs: index });
+        if (Object.keys(applied).length) result.applied_aliases = applied;
+        return result;
       },
       measure: out => ({ result_count: out.matches }),
     },

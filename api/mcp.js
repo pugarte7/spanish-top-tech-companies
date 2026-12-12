@@ -17,7 +17,7 @@
 
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
-import { QueryError, constraints, extraFilters, listOf, pageOf, project, strings } from "./_search.js";
+import { QueryError, constraints, extraFilters, listOf, pageOf, project, searchArguments, strings } from "./_search.js";
 import { byPostingId, uniqueIndex } from "./_postings.js";
 import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
@@ -1221,10 +1221,14 @@ function compileSkill(label) {
   return { label, matches: p => pattern.test(p.title) || (keyword && p.keywords.has(keyword)) };
 }
 
-export async function findJobs(data, args = {}, env = {}, profile = false) {
+export async function findJobs(data, input = {}, env = {}, profile = false) {
+  const schema = (profile ? TOOLS.match_jobs : TOOLS.find_jobs).define(data).inputSchema;
+  const { args, applied } = searchArguments(input, schema.properties);
   const [regionRead, inRegion, inCity] = regionFilter(data, args.region);
   const regionAsked = blank(args.region) ? null : String(args.region);
   const workplace = resolveWorkplace(args.workplace);
+  if (regionRead === "remote" && workplace && workplace !== "remote")
+    throw new QueryError("The region requests remote work but workplace requires attendance. Choose one mode.");
   const seniorityAsked = resolveSeniority(args.seniority);
   const years = resolveJobYears(data, args.years);
   const minSalary = resolveMinSalary(args.min_salary_eur);
@@ -1384,6 +1388,7 @@ export async function findJobs(data, args = {}, env = {}, profile = false) {
   const response = {
     generated_at: index.generated_at ?? null, salary_data_as_of: data.data_as_of || data.generated,
     ...(next_cursor && { next_cursor }),
+    ...(Object.keys(applied).length && { applied_aliases: applied }),
     ...(profile && { scoring: "Percentage of the supplied skills mentioned in titles or indexed keywords. A mention may be optional. Unmentioned skills are unknown." }),
     filters: { ...advanced.filters, ...(roles.length && { roles: args.roles }), query: asked.map((t) => t.term).join(" ") || null,
                ...(terms.length ? { query_rule: "a posting matches any of the words (whole words, synonyms " +
@@ -2061,7 +2066,8 @@ async function callTool(data, id, params, extra, env) {
   let result, kind;
   const started = Date.now();
   try {
-    const out = await tool.run(data, filled(tool.define(data).inputSchema, args), env);
+    const schema = tool.define(data).inputSchema;
+    const out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), env);
     result = { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out };
   } catch (e) {
     if (!(e instanceof QueryError)) throw e;
@@ -2239,6 +2245,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
         const rows = flatJobs(out);
         measured.unmatched_term_count = out.unmatched_terms?.length ?? 0;
         measured.returned_count = out.returned;
+        measured.alias_count = Object.keys(out.applied_aliases ?? {}).length;
         if (out.no_match) {
           measured.empty_reason = out.no_match.in_exclude ? "all_excluded"
             : out.no_match.company_note ? "company_not_listed" : "filters";
@@ -2260,7 +2267,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
         response_bytes: reply ? Buffer.byteLength(JSON.stringify(reply)) : 0,
         $mcp_error_type: failed
           ? (reply?.result?.isError ? ERROR_KIND.get(reply) ?? "validation" : "internal") : undefined,
-        $mcp_error_message: failed && !privateInput
+        $mcp_error_message: failed && !privateInput && ERROR_KIND.get(reply) !== "unknown_filter"
           ? redact(reply?.result?.content?.[0]?.text ?? reply?.error?.message ?? "no reply") : undefined,
         $mcp_intent: intent, $mcp_intent_source: intent && "context_parameter",
         ...(typeof context === "string" && MAINTAINER.test(context) ? { internal: true } : {}),

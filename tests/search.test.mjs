@@ -55,6 +55,25 @@ assert.deepEqual(emptyResult.result.structuredContent.no_match.without_each_filt
 const [emptyEvent] = analytics(data, {}, emptySearch, emptyResult, Date.now());
 assert.deepEqual(emptyEvent.properties.relaxable_filters, ["contract_type"]);
 assert.equal(emptyEvent.properties.empty_reason, "filters");
+const remotePage = await search({ remote: true, limit: 1 });
+assert.deepEqual(remotePage.applied_aliases, { remote: "workplace" });
+assert.deepEqual(ids(await search({ workplace: "remote", cursor: remotePage.next_cursor })), [c.id]);
+assert.deepEqual(ids(await search({ min_salary: 60000 })), [a.id]);
+assert.deepEqual(ids(await search({ location: "remote" })), [a.id, c.id]);
+assert.deepEqual(ids(await call("match_jobs", { skills: ["python"], minSalaryEur: 60000 })), [a.id]);
+assert.deepEqual(ids(await call("similar_jobs", { job_id: a.id, remote: true })), [c.id]);
+for (const args of [{ remote: false }, { remote: true, workplace: "onsite" }, { region: "remote", workplace: "hybrid" },
+  { location: "Barcelona", region: "Madrid" }, { min_salary: 90000, min_salary_eur: 50000 }, { min_salary: "" }])
+  assert((await respond(data, request("find_jobs", args), env)).result.isError);
+for (const [tool, args] of [["find_jobs", {}], ["match_jobs", { skills: ["python"] }], ["similar_jobs", { id: a.id }]]) {
+  const unknown = request(tool, { ...args, private_filter: "private-value" });
+  const reply = await respond(data, unknown, env);
+  assert(reply.result.isError && !reply.result.structuredContent);
+  assert.match(reply.result.content[0].text, /private_filter/);
+  const event = analytics(data, {}, unknown, reply, Date.now())[0];
+  assert.equal(event.properties.$mcp_error_type, "unknown_filter");
+  assert.doesNotMatch(JSON.stringify(event), /private_filter|private-value/);
+}
 const profile = { skills: ["python", "django", "aws"], roles: ["backend"], context: "private-profile" };
 const matched = await call("match_jobs", profile);
 assert.equal(flatJobs(matched)[0].match.skill_coverage_pct, 100);

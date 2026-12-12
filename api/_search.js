@@ -17,6 +17,40 @@ export function strings(value, name, max = 20) {
   return [...new Set(value.map(v => v.trim()))];
 }
 
+// Only unambiguous aliases. Normalize before computing a cursor so clients
+// can use the canonical names when they continue a search.
+const aliases = new Map(Object.entries({
+  remote: "workplace", remote_only: "workplace", is_remote: "workplace",
+  location: "region", city: "region", min_salary: "min_salary_eur", salary_min: "min_salary_eur",
+  minSalary: "min_salary_eur", minSalaryEur: "min_salary_eur", company_name: "company",
+  years_of_experience: "years", experience_years: "years", job_title: "role", sort: "sort_by", job_id: "id",
+}));
+export function searchArguments(input, properties) {
+  const args = {}, applied = {};
+  for (const [key, raw] of Object.entries(input)) {
+    const name = aliases.get(key) ?? key;
+    if (!Object.hasOwn(properties, name)) {
+      // Only display simple identifiers, never values or free-form text.
+      const label = /^[a-z][a-z0-9_]{0,40}$/i.test(key) ? " '" + key + "'" : "";
+      throw new QueryError("Unsupported search filter" + label + ". Supported arguments include " +
+        Object.keys(properties).join(", "), "unknown_filter");
+    }
+    let value = raw;
+    if (name !== key) {
+      applied[key] = name;
+      if (name === "workplace") {
+        if (raw !== true && raw !== "true")
+          throw new QueryError(key + " accepts true. Specify workplace as hybrid or onsite, or omit it for all modes.");
+        value = "remote";
+      } else if (raw == null || String(raw).trim() === "") throw new QueryError("Give a value for " + name);
+    }
+    if (Object.hasOwn(args, name) && args[name] !== value)
+      throw new QueryError("Conflicting values for " + name + ". Supply one value using its canonical name.");
+    args[name] = value;
+  }
+  return { args, applied };
+}
+
 const choice = (...values) => ({ type: "string", enum: values });
 const outputFields = ["url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
