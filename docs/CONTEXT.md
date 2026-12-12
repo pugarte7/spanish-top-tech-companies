@@ -225,8 +225,11 @@ landed.
   Spain, remote from Spain or Europe, or remote naming no place. It runs in
   the Vercel build after `site.py`, never fails the build, and the index is
   never committed.
-- The daily scheduled deploy crawls; a deploy for a push republishes
-  production's `jobs.json` while it is under `JOBS_REUSE_HOURS` (36) old.
+- The day's crawl is a `deploy.yml` run started from Vercel (`api/crawl.js`,
+  on `vercel.json`'s schedule), since GitHub starts its own schedules hours
+  late. A run crawls unless production's `jobs.json` is under
+  `JOBS_REUSE_HOURS` old: 36 for a push, 12 for GitHub's schedule, which is
+  the fallback, and 1 for a dispatch.
 - A host answering 402/403/405/429/503 or 5xx is throttling: its boards are
   retried with backoff and after five refusals in a row the host is left for
   the run. A board that still fails keeps its postings from production's

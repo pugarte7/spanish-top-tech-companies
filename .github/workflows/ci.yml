@@ -53,6 +53,9 @@ jobs:
       - name: Board readers
         run: node tests/readers.test.mjs
 
+      - name: Crawl trigger
+        run: node tests/crawl.test.mjs
+
       # companies.csv is private, so validate.py and site.py --refresh run on
       # the maintainer's Mac (scripts/weekly.sh); CI has the tests and the site,
       # built from the committed aggregates in data/.

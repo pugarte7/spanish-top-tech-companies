@@ -17,20 +17,24 @@ name: deploy
 # scripts/jobs.mjs after site.py) and then the company pages, which count
 # that index's postings (site.py --companies: a failure there is a warning,
 # never a day without the index); the only thing committed is the pay those
-# postings state, to the `offers` branch. The daily schedule
-# below crawls the job boards and republishes the same commit with today's
-# postings. A push only reuses production's jobs.json while it is under
-# JOBS_REUSE_HOURS old, so a code change deploys in minutes.
+# postings state, to the `offers` branch.
+#
+# The day's crawl is started from Vercel: its scheduler calls api/crawl.js at
+# 05:17 in Madrid (vercel.json, `schedules`), which dispatches this workflow
+# with no inputs, and a dispatched run starts at once. A run crawls unless
+# production's jobs.json is under JOBS_REUSE_HOURS old: 36 for a push, so a
+# code change deploys in minutes, 12 for the schedule below, and 1 for a
+# dispatch, so one started twice crawls once.
 
 on:
   push:
     branches: [main]
   schedule:
-    # GitHub starts this repo's schedules 7 to 9 hours late (04:17 UTC ran between
-    # 11:03 and 13:26 UTC every day from 2026-11-05 to 11-17), so it is set for the
-    # evening before: late, it lands in the early morning in Madrid; on time, the
-    # postings are from that evening.
-    - cron: "17 20 * * *"
+    # GitHub starts this repo's schedules hours late, or skips a day (5 to 20
+    # hours late through 2026-12, whatever the hour asked for), so this is only
+    # the fallback: set for after Vercel's start, it republishes the fresh index
+    # without a crawl, and crawls when Vercel's start did not happen.
+    - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:
       reuse_jobs:
@@ -58,7 +62,7 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      JOBS_REUSE_HOURS: ${{ (github.event_name == 'push' || inputs.reuse_jobs) && '36' || '0' }}
+      JOBS_REUSE_HOURS: ${{ (github.event_name == 'push' || inputs.reuse_jobs) && '36' || github.event_name == 'schedule' && '12' || '1' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

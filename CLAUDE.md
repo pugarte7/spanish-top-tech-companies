@@ -205,6 +205,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   dispatches `deploy.yml` and opens the week's issue. `scripts/guard.py`
   stops it before any push. `scripts/weekly.sh` does the same by hand.
 - `boards.yml` runs board discovery after each refresh.
+- The day's crawl is a `deploy.yml` run that Vercel starts (`vercel.json`
+  `schedules`, `api/crawl.js`, with `GITHUB_DISPATCH_TOKEN` on the
+  deployment): GitHub starts its own schedules hours late, so `deploy.yml`'s
+  cron is only the fallback.
 - `history.yml` keeps one line per run of the data workflows in the private
   repo (`private_data.sh history`): how it ended, how long, and the counts
   each run prints with `scripts/run_summary.py`. Counts only, since the run's
