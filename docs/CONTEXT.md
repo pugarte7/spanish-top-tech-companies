@@ -197,6 +197,20 @@ landed.
   from Spain cross the Atlantic twice.
 - PostHog is cookieless, in the EU, through the `/ingest` rewrites; the
   project must have cookieless tracking on or it drops every event.
+- Vercel rejects rate-limited MCP requests before the function runs.
+  `mcp-limit.yml` runs hourly and sends a single `mcp_rate_limit_summary`
+  event to PostHog. [The SQL query](mcp-limit.sql) reads the latest report.
+  Use `affected_ips_24h` for distinct public IPs with at least one firewall
+  429 in the preceding 24 hours. An IP may represent multiple clients,
+  or the same client may change IPs. The reporter receives counts only.
+  `affected_pct_24h` divides that count by all distinct IPs hitting the MCP.
+  `affected_ips_other_clients_24h` counts IPs with at least one rejection
+  outside Antigravity. Never sum IP counts across windows or count PostHog
+  users of this event. The reporter has one service ID.
+- `node scripts/mcp_limit.mjs` previews both windows with the Vercel CLI.
+  The scheduled run uses the deploy workflow's three Vercel secrets.
+  Rerunning for the same end time keeps the event UUID. The query excludes
+  probe user agents but cannot see custom `X-STC-Internal` headers.
 - `api/mcp.js` reads the deployment's own JSON. `scripts/mcp-stdio.mjs` is
   the same `respond` over stdio. It speaks both protocol eras (2026-07-28
   and the `initialize` handshake back to 2024-11-05). Bad input is a JSON-RPC

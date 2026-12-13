@@ -1,0 +1,16 @@
+-- Latest snapshot in the PostHog SQL editor. Each window has its own distinct IP count.
+SELECT timestamp AS window_end,
+       properties.affected_ips_24h AS affected_ips_24h,
+       properties.active_ips_24h AS active_ips_24h,
+       properties.affected_pct_24h AS affected_pct_24h,
+       properties.rejected_requests_24h AS rejected_requests_24h,
+       properties.affected_ips_other_clients_24h AS affected_ips_except_antigravity_24h,
+       properties.rejected_requests_antigravity_24h AS antigravity_rejections_24h,
+       properties.affected_ips_1h AS affected_ips_1h,
+       properties.active_ips_1h AS active_ips_1h,
+       properties.rejected_requests_1h AS rejected_requests_1h
+FROM events
+WHERE event = 'mcp_rate_limit_summary'
+  AND distinct_id = 'mcp-rate-limit-reporter'
+ORDER BY timestamp DESC
+LIMIT 1
