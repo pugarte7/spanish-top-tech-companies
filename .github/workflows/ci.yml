@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: MCP rate limit reporting
+        run: node --test tests/mcp-limit.test.mjs
+
       - name: Install
         run: npm ci --omit=dev
 
