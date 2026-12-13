@@ -1189,6 +1189,8 @@ def agents_note() -> str:
             "company once, with its postings under it. Require every listed skill with must_have. "
             "Use rank for global order. A remote search from a city includes jobs across Spain unless "
             "location_scope is local. Check workplace_conflict and eligibility before promising remote work. "
+            "Searches omit postings older than 90 days by publication date or first observation. "
+            "Use include_older for all ages or posted_within_days for a specific window. "
             "Report missing coverage when no_match.missing_data is present. "
             "Use compact results and next_cursor to page through matches. For match_jobs give only "
             "skills and job preferences. Keep CV text local. Use get_jobs, compare_jobs or similar_jobs "

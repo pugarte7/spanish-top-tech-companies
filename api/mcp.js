@@ -32,7 +32,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.6.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.7.0" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -126,7 +126,8 @@ const TOOLS = {
                    "from their public job boards " +
                    "(Greenhouse, Lever, Ashby, Workday and others), refreshed daily. Filter by text, " +
                    "role, region or remote, workplace, level, the person's years of experience, company " +
-                   "and minimum salary. Unknown or conflicting filters return an error. Read rank for global order. " +
+                   "and minimum salary. Searches omit postings older than 90 days unless include_older or an explicit date window is supplied. " +
+                   "Unknown or conflicting filters return an error. Read rank for global order. " +
                    "The answer groups jobs by employer, with its median base " +
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
                    "read from the posting, its keywords (skills, tools, industries and spoken languages " +
@@ -159,7 +160,7 @@ const TOOLS = {
         region: { type: "string", description: "Spanish region code or name as in the salary " +
                   "tools (MD, Madrid, CT, Cataluña), city, Spain or remote. A city with remote work includes nationwide remote openings." },
         workplace: { type: "string", enum: ["remote", "hybrid", "onsite"],
-                     description: "Mode inferred from board, title, location or description. A stated attendance requirement takes priority over a remote label. Check workplace_conflict." },
+                     description: "Mode from board, title, location, description or weekly office days. A stated attendance requirement takes priority over a remote label. Check workplace_conflict." },
         seniority: { type: "string", enum: SENIORITIES, description: "The level the title names: " +
                      "intern, junior, mid, senior, staff (staff or principal), lead, or head (head, " +
                      "director, VP, chief); for a title that names none, the years the description asks " +
