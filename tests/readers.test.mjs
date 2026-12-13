@@ -58,6 +58,7 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
     const posting = all.find((e) => url.endsWith(e.externalPath));
     if (posting)
       return json({ jobPostingInfo: { id: posting.bulletFields[0], title: posting.title, location: posting.locationsText,
+                                      remoteType: posting === inSpain[0] ? "Hybrid" : "On-Site",
                                       jobDescription: "<p>The job.</p>", startDate: "2026-11-25" } });
     if (url === `${base("acme", "ext")}/jobs`) {
       if (body.limit === 1)
@@ -75,6 +76,7 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
   const lists = (asked) => asked.filter((a) => a.url.endsWith("/jobs")).map((a) => [JSON.stringify(a.body.appliedFacets), a.body.searchText, a.body.offset]);
 
   const faceted = await stubbed(serve, () => adapterFor("workday").listJobs(company("workday", "acme/wd3/ext", { query: "Spain" }), AT));
+  assert.deepEqual(faceted.result.map(j => j.workplaceType), ["hybrid", "onsite"]);
   assert.deepEqual(lists(faceted.asked), [["{}", "", 0], ['{"locationCountry":["es-id"]}', "", 0]],
                    "the facets, then Spain's value alone: no search");
   assert.deepEqual(faceted.result.map((j) => [j.externalId, j.locationsRaw[0]]), [["R-1", "Madrid, Spain"], ["R-2", "Boadilla del Monte, Spain"]],
@@ -128,6 +130,27 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
   }, () => smartrecruitersAdapter.listJobs(board, AT));
   assert.deepEqual(pages.result.map((j) => [j.externalId, j.descriptionText]), [[three[1].id, ""], [three[2].id, "Consulting."]],
                    "a posting closed between the list and its page is gone, not the board; one with no text is still a posting");
+}
+
+// Explicit workplace labels only, including real metadata shapes that used to be lost.
+{
+  const { structuredWorkplace } = await import("../lib/ats/sources/normalize.js");
+  const { parsePostingPage } = await import("../lib/ats/sources/successfactors.js");
+  assert.equal(structuredWorkplace({ descriptor: "Híbrida" }), "hybrid");
+  assert.equal(structuredWorkplace("Not Remote"), "unknown");
+  assert.equal(structuredWorkplace("Remote / Hybrid"), "unknown");
+  assert.equal(structuredWorkplace("Hybrid", "Remote"), "unknown");
+  assert.equal(parsePostingPage('<meta itemprop="jobLocationType" content="TELECOMMUTE">').workplaceType, "remote");
+  const rows = [
+    [{ name: "Location type:", value: ["Remote"] }],
+    [{ name: "Work Arrangement", value: ["Hybrid"] }],
+    [{ name: "Workplace Type", value: "Onsite" }],
+    [{ name: "Location type:", value: ["Remote", "Hybrid"] }],
+    [{ name: "Department", value: "Remote" }],
+    [{ name: "Work Arrangement", value: null }],
+  ].map((metadata, id) => ({ id, title: "Engineer", location: { name: "Madrid, Spain" }, metadata }));
+  const posted = await stubbed(() => json({ jobs: rows }), () => adapterFor("greenhouse").listJobs(company("greenhouse", "acme"), AT));
+  assert.deepEqual(posted.result.map(j => j.workplaceType), ["remote", "hybrid", "onsite", "unknown", "unknown", "unknown"]);
 }
 
 // --- Teamtailor: a feed of 500 jobs, the most a page gives, is followed by the next ---
