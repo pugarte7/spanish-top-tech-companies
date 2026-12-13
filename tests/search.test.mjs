@@ -48,7 +48,7 @@ const next = await search({ limit: 2, cursor: first.next_cursor, fields: ["workp
 assert(!next.next_cursor && new Set([...ids(first), ...ids(next)]).size === 3);
 assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "title", "workplace"]);
 for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:"python"},
-  {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
+  {include_older:"false"}, {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
   assert((await respond(data, request("find_jobs", args), env)).result.isError);
 const emptySearch = request("find_jobs", { must_have: ["python"], contract_type: "temporary" });
 const emptyResult = await respond(data, emptySearch, env);
@@ -160,7 +160,27 @@ const old = { ...a, conditions: {}, posted_at: "2026-07-12T12:00:00Z" };
 const undated = { ...b, posted_at: null, seen: "2026-12-03" };
 const stale = { ...c, id: "fixture:carried:3" };
 const ages = mixed([old, undated, stale], { boards: { stale_since: { "fixture:carried": "2026-11-30T12:00:00Z" } } });
-const observed = ranked(await call("find_jobs", {}, ages));
+const recent = await call("find_jobs", {}, ages);
+assert.deepEqual(ids(recent).sort(), [stale.id, b.id]);
+assert.equal(recent.left_out_older_than_90_days, 1);
+assert.deepEqual(ids(await call("match_jobs", { skills: ["python"] }, ages)).sort(), [stale.id, b.id]);
+assert.deepEqual(ids(await call("similar_jobs", { id: b.id }, ages)), [stale.id]);
+assert.deepEqual(ids(await call("similar_jobs", { id: b.id, include_older: true }, ages)).sort(), [stale.id, a.id]);
+assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 180 }, ages)).sort(), [stale.id, a.id]);
+assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7, include_older: true }, ages)), [stale.id]);
+const cut = Date.parse(jobs.generated_at) - 90 * 86400000;
+const boundary = mixed([{ ...old, posted_at: new Date(cut).toISOString() },
+  { ...undated, seen: new Date(cut - 1).toISOString() }, { ...c, posted_at: null }]);
+assert.deepEqual(ids(await call("find_jobs", {}, boundary)).sort(), [a.id, c.id]);
+const onlyOld = request("find_jobs", { must_have: ["aws"], compact: true });
+const empty = await respond(data, onlyOld, ages);
+const only = empty.result.structuredContent;
+assert.equal(only.left_out_older_than_90_days, 1);
+assert(!only.matches && !only.no_match.suggestions);
+assert.deepEqual(only.no_match.retry_with, { include_older: true });
+assert.equal(analytics(data, {}, onlyOld, empty, Date.now())[0].properties.empty_reason, "older_only");
+assert.equal((await call("get_jobs", { ids: [a.id] }, ages)).results[0].older_than_90_days, true);
+const observed = ranked(await call("find_jobs", { include_older: true }, ages));
 assert.deepEqual(observed.map(j => j.id), [b.id, a.id, stale.id]);
 assert(observed[1].older_than_90_days && !observed[1].long_open);
 assert.equal(observed[2].board_last_read_at, "2026-11-30T12:00:00Z");

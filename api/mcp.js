@@ -1293,7 +1293,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
                        terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
                        special, classified, roleSlug };
   const pass = (g) => {
-    let excluded = 0, unknownPay = 0, yearsUnstated = 0;
+    const policy = g.constraints ?? advanced;
+    let excluded = 0, unknownPay = 0, older = 0, olderFallback = 0;
+    let olderCity = false;
     const found = [];
     const preferred = g.years && !g.seniority ? levelOfYears([g.years.years, null]) : null;
     for (const item of prepared(data, index)) {
@@ -1301,7 +1303,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
         excluded++;
         continue;
       }
-      if (!(g.constraints ?? advanced).test(item) || (roles.length && !g.skipRoles && !roles.some(check => check(item)))) continue;
+      if (!policy.test(item) || (roles.length && !g.skipRoles && !roles.some(check => check(item)))) continue;
       const job = g.employer ? g.employer(item.job) : item.job;
       if (!job) continue;
       const p = job === item.job ? item : { ...item, job };
@@ -1352,7 +1354,14 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
           salaryMatch = "estimate";
         } else { unknownPay++; continue; }
       }
-      if (g.years && !p.years) yearsUnstated++;
+      // Count only otherwise eligible postings, before grouping. An older
+      // city posting must not prevent a recent regional fallback.
+      if (policy.defaultAgeLimit && p.older) {
+        if (locationMatch === "city") olderCity = true;
+        if (locationMatch === "region_fallback") olderFallback++;
+        else older++;
+        continue;
+      }
       const median = context?.for_this_role ? context.company_median_base_eur : null;
       const figure = floor !== null ? (floor + (own.max ?? floor)) / 2 : own ? null : median;
       const basis = advanced.sort === "salary" ? (floor !== null ? "minimum" : own ? "maximum" : median ? "estimate" : null) : null;
@@ -1366,9 +1375,11 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     const named = g.inCity && found.some(f => f.locationMatch === "city")
       ? found.filter(f => f.locationMatch !== "region_fallback") : [];
     if (named.length) found.splice(0, found.length, ...named);
-    return { found, results: rankPostings(found, advanced), excluded, unknownPay, yearsUnstated };
+    if (!named.length && !(g.inCity && olderCity)) older += olderFallback;
+    const yearsUnstated = g.years ? found.filter(f => !f.p.years).length : 0;
+    return { found, results: rankPostings(found, advanced), excluded, unknownPay, yearsUnstated, older };
   };
-  const { found, results, excluded, unknownPay, yearsUnstated } = pass(filtersSet);
+  const { found, results, excluded, unknownPay, yearsUnstated, older } = pass(filtersSet);
   // A search repeated every day with all it has shown in exclude: when the only matches are
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
@@ -1427,12 +1438,16 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "with the same title, leaving out the places it names (| Spain | Remote, (Bilbao)), are one " +
       "result, the others listed in also_posted_as (each id works in " +
       "job_questions and exclude)",
+    ...(advanced.defaultAgeLimit && { left_out_older_than_90_days: older }),
+    ...(older && { age_note: "By default, searches omit postings older than 90 days by publication date or, if undated, first observation. Use include_older to include them. Check availability before applying." }),
     ...(minSalary !== null ? { left_out_without_salary_figure: unknownPay } : {}),
     ...(years ? { kept_without_years_figure: yearsUnstated } : {}),
     ...(jobs.some((j) => j.long_open) ? { long_open_note: "long_open: true marks a posting first published over 365 " +
       "days ago (or, when its board gives no date, first_seen in this index that long ago) and still listed, ranked after the others that match as well: often an opening the company keeps " +
       "open all year, sometimes one it never took down. Say so when you show it." } : {}),
-    ...(results.length ? {} : seen ? { no_match: { reason: `nothing new: the ${seen} result${seen === 1 ? "" : "s"} ` +
+    ...(results.length ? {} : older ? { no_match: {
+        reason: "Only postings older than 90 days match. Use include_older to see them.", retry_with: { include_older: true },
+      } } : seen ? { no_match: { reason: `nothing new: the ${seen} result${seen === 1 ? "" : "s"} ` +
         "these filters match today are all in exclude", in_exclude: seen } }
       : noMatch({ data, index, args, filtersSet, pass, withTerms: terms.length > 0,
       dropped: { min_salary_eur: minSalary !== null, years: Boolean(years), seniority: Boolean(seniority),
@@ -1483,7 +1498,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   };
   // Count what each extra constraint rules out without recommending a
   // posting that violates a required skill, visa condition or exclusion.
-  if (response.no_match && !seen) {
+  if (response.no_match && !seen && !older) {
     const advice = response.no_match;
     const missing = Object.keys(quality.known).filter(k => args[k] != null && !quality.known[k] &&
       !(k === "min_salary_eur" && salaryMode === "compatible"));
@@ -1494,7 +1509,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       advice.reason = "No indexed posting has usable data for " + missing.join(", ") +
         ". Availability is unknown. Ask before widening the search.";
     }
-    const strict = Object.keys(advanced.filters).filter(k => !["nice_to_have", "sort_by", "location_scope", "diversify", "include_first_seen"].includes(k));
+    const strict = Object.keys(advanced.filters).filter(k => !["nice_to_have", "sort_by", "location_scope", "diversify", "include_first_seen", "include_older"].includes(k));
     if (roles.length) strict.push("roles");
     for (const drop of strict) {
       const relaxed = { ...filtersSet, constraints: makeConstraints({ ...args, [drop]: undefined }), skipRoles: drop === "roles" };
@@ -2264,9 +2279,11 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
         measured.returned_companies = out.ranking?.companies_on_page;
         measured.workplace_conflicts = rows.filter(j => j.workplace_conflict).length;
         measured.older_than_90_days = rows.filter(j => j.older_than_90_days).length;
+        measured.older_omitted = out.left_out_older_than_90_days ?? 0;
         measured.alias_count = Object.keys(out.applied_aliases ?? {}).length;
         if (out.no_match) {
           measured.empty_reason = out.no_match.in_exclude ? "all_excluded"
+            : out.left_out_older_than_90_days ? "older_only"
             : out.no_match.missing_data ? "missing_data"
             : out.no_match.company_note ? "company_not_listed" : "filters";
           measured.relaxable_filters = (out.no_match.without_each_filter ?? [])

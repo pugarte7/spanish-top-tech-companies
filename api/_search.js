@@ -62,7 +62,8 @@ export const extraFilters = {
   exclude_keywords: listOf("Skip postings mentioning any of these skills or phrases."),
   exclude_companies: listOf("Company names or slugs. Excluding a brand covers shared postings."),
   languages: listOf("Every language must be mentioned in the posting. A mention may be optional.", 8),
-  posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Published within this many days of the index date. Undated postings are excluded." },
+  include_older: { type: "boolean", description: "Include postings older than 90 days by publication or first observation. Defaults to false. An explicit posted_within_days takes precedence." },
+  posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Replace the default 90-day window. Excludes undated jobs unless include_first_seen is true." },
   location_scope: { ...choice("auto", "local", "spain", "international"), default: "auto",
     description: "With a city or region, local requires it. Spain also includes nationwide remote jobs. International adds potential European and global matches. Auto includes nationwide when workplace is remote." },
   contract_type: choice("permanent", "temporary", "internship", "freelance"),
@@ -92,7 +93,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
     if (args[k] !== undefined && schema.enum && !schema.enum.includes(args[k]))
       throw new QueryError(k + " must be one of " + schema.enum.join(", "));
   }
-  for (const key of ["compact", "diversify", "include_first_seen"])
+  for (const key of ["compact", "diversify", "include_first_seen", "include_older"])
     if (args[key] !== undefined && typeof args[key] !== "boolean") throw new QueryError(key + " must be boolean");
   const sort = args.sort_by ?? "relevance";
   if (args.diversify && sort !== "relevance") throw new QueryError("diversify requires relevance order");
@@ -137,7 +138,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
     return match;
   }
   return { test, evidence, filters, fields, sort, diversify: sort === "relevance" && args.diversify !== false,
-    includeFirstSeen: args.include_first_seen === true };
+    defaultAgeLimit: days === undefined && !args.include_older, includeFirstSeen: args.include_first_seen === true };
 }
 
 export function project(job, fields) {

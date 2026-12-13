@@ -49,6 +49,8 @@ function compare(job) {
 export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection, findJobs, annotations }) {
   const similarProperties = {
     id: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
+    include_older: extraFilters.include_older, posted_within_days: extraFilters.posted_within_days,
+    include_first_seen: extraFilters.include_first_seen,
     region: { type: "string" }, location_scope: extraFilters.location_scope, min_salary_eur: { type: "integer", minimum: 0 },
     limit: { type: "integer", minimum: 1, maximum: 50 },
   };
