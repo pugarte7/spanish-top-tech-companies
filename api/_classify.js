@@ -247,22 +247,30 @@ export function yearsAsked(text) {
 
 export const REMOTE = /\b(remote|remoto|teletrabajo|anywhere)\b/;
 
+// A place directly after the mode distinguishes "Hybrid Madrid" from
+// "Hybrid Cloud". Punctuation varies between boards.
+const SPANISH_PLACE = ["spain", "espana", "bcn", "rivas", ...PLACES.map(([name]) => name)].join("|");
+const MODE_PLACE = new RegExp(`\\b(hybrid|hibrido|presencial|on ?site|remote|remoto)\\b[\\s,(|]+(?:from |in |en |desde )?(?:${SPANISH_PLACE})\\b`);
+
 // A title can be the only indication of the work arrangement. Match mode
 // labels and explicit phrases, avoiding topics like hybrid cloud, remote
 // monitoring, on-site SEO or hybrid vehicles.
 function titleWorkplace(title) {
   const t = norm(title);
-  if (!t || /\b(?:not|no|non|sin) (?:fully |100 ?% )?(?:remote|remoto|teletrabajo|hybrid|hibrido)\b/.test(t)) return null;
-  const hybrid = /\b(?:hybrid|hibrid[oa])\b(?! (?:cloud|vehicles?|cars?|engines?|electric|power|plants?|systems?|solutions?)\b)/.test(t)
+  if (!t || /\b(?:not|no|non|sin) (?:fully |100 ?% )?(?:remote|remoto|teletrabajo|hybrid|hibrido|presencial|on ?site)\b/.test(t)) return null;
+  const label = t.match(MODE_PLACE)?.[1];
+  const hybrid = ["hybrid", "hibrido"].includes(label) ||
+    /\b(?:hybrid|hibrid[oa])\b(?! (?:cloud|vehicles?|cars?|engines?|electric|power|plants?|systems?|solutions?)\b)/.test(t)
     && /(?:^(?:hybrid|hibrido)\b|[(|/,]\s*(?:hybrid|hibrid[oa])\b|\b(?:hybrid|hibrido)\s*\)?$|\b(?:modelo|modalidad) hibrid[oa]\b)/.test(t);
-  const onsite = /(?:^(?:presencial|on ?site)\b(?! seo)|[(|/,]\s*(?:presencial|on ?site)\b|\b(?:presencial|on ?site)\s*\)?$)/.test(t);
+  const onsite = ["onsite", "on site", "presencial"].includes(label) ||
+    /(?:^(?:presencial|on ?site)\b(?! seo)|[(|/,]\s*(?:presencial|on ?site)\b|\b(?:presencial|on ?site)\s*\)?$)/.test(t);
   const remote = /\b(?:remote|remoto|teletrabajo)\b/.test(t);
   if ((hybrid || onsite) && remote && /\b(?:or|o|and|y)\b|(?:remote|remoto|hybrid|hibrido)\s*\//.test(t)) return null;
   if (hybrid && onsite) return null;
   if (hybrid) return "hybrid";
   if (onsite) return "onsite";
   if (remote && !/\b(?:canada|us only|uk only|usa|united states)\b/.test(t) &&
-      /(?:\((?:remote|remoto)(?:[,)]| esp)|(?:^|[,.|/ ])(?:remote|remoto)$)/.test(t)) return "remote";
+      (["remote", "remoto"].includes(label) || /(?:\((?:remote|remoto)(?:[,)]| esp)|(?:^|[,.|/ ])(?:remote|remoto)$)/.test(t))) return "remote";
   return workplaceAsked(t);
 }
 
@@ -270,6 +278,13 @@ function titleWorkplace(title) {
 // checkbox must not erase a stated attendance requirement. Keep both
 // signals when they differ, including on repeated index normalization.
 export function workplaceEvidence(job, description, crawling = false) {
+  const days = job.conditions?.office_days;
+  const attendance = days >= 5 ? "onsite" : days > 0 ? "hybrid" : null;
+  // Cached indexes can already have an explicit weekly count, even when
+  // a board's remote checkbox was the only mode stored at the time.
+  if (attendance && job.workplace_source && job.workplace === "remote")
+    return { workplace: attendance, workplace_source: "office_days",
+      workplace_conflict: { source: job.workplace_source, workplace: job.workplace } };
   if (job.workplace_source) return { workplace: job.workplace, workplace_source: job.workplace_source,
     ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }) };
   const title = titleWorkplace(job.title);
@@ -278,7 +293,7 @@ export function workplaceEvidence(job, description, crawling = false) {
   const places = String(job.location ?? "").split(";").map(words);
   const spanishRemote = places.some(p => REMOTE.test(p) && /\b(spain|espana|esp)\b/.test(p));
   const where = places.join(" ");
-  const home = places.some(p => /^(?:home based|work from home|home office|virtual) (?:spain|espana|esp|es)$/.test(p) ||
+  const home = places.some(p => /^(?:home based|works? from home|home office|virtual|remotely based in) (?:spain|espana|esp|es)$/.test(p) ||
     /^home based (?:europe|emea|worldwide)$/.test(p));
   const otherArea = /\b(?:canada|americas|apac|us only|uk only|usa|united states)\b/.test(words(job.title));
   const location = spanishRemote || (home && !otherArea) ? "remote" : /\b(hybrid|hibrid[oa])\b/.test(where) ? "hybrid"
@@ -286,7 +301,7 @@ export function workplaceEvidence(job, description, crawling = false) {
     : REMOTE.test(where) ? "remote" : null;
   const source = crawling ? "board" : "index";
   const signals = [[source, job.workplace], ["title", title], ["location", location],
-    ["description", workplaceAsked(description)]].filter(([, value]) => value);
+    ["office_days", attendance], ["description", workplaceAsked(description)]].filter(([, value]) => value);
   if (!signals.length) return { workplace: null };
   const chosen = signals.find(([, mode]) => mode !== "remote") ?? signals[0];
   const conflict = signals.find(([, mode]) => mode !== chosen[1]);
@@ -298,6 +313,22 @@ export function workplaceOf(job) {
   return workplaceEvidence(job).workplace;
 }
 
+// A numeric weekly commitment. A range or a minimum cannot be used as
+// the maximum number of days in the office.
+const OFFICE = `(?:in|at|from|en) (?:(?:our|the|la|nuestra) )?(?:(?:${SPANISH_PLACE}) )?(?:office|oficina)`;
+const WEEK = "(?:(?:a |per |por |a la )?(?:week|semana)|weekly|semanales?)";
+const WEEKLY_OFFICE = new RegExp(`\\b([0-7]) (?:days?|dias?) (?:${WEEK} ${OFFICE}|${OFFICE} ${WEEK})\\b`, "g");
+export function officeDays(text) {
+  if (!/\d/.test(text) || !/office|oficina/i.test(text)) return undefined;
+  const clean = words(String(text ?? "").replace(/\d\s*(?:[‐-―−/.,-]|to|a|o|or)\s*\d/gi, " range "));
+  const days = new Set();
+  for (const match of clean.matchAll(WEEKLY_OFFICE)) {
+    if (/\b(?:at least|minimum of|up to|hasta|minimo de|al menos|no|not|range) $/.test(clean.slice(0, match.index))) continue;
+    days.add(Number(match[1]));
+  }
+  return days.size === 1 ? [...days][0] : undefined;
+}
+
 // The way of working a description states, or null: "hybrid model", "2 days
 // a week in the office", "100% remoto", "modalidad presencial". Only phrases
 // that say how the role works: "hybrid cloud", "remote monitoring" and the
@@ -306,13 +337,23 @@ export function workplaceOf(job) {
 const FEW = "(?:[1-4]|one|two|three|four|uno|dos|tres|cuatro)";
 const WAYS = {
   hybrid: [
+    /#li[ _]hybrid\b|\bfull time\s*\/\s*hybrid\b/,
+    /\bwork from home (?:up to )?[1-4] days?(?:\s*\/\s*| a | per )week\b/,
+    /\b(?:work(?:place|ing)? (?:type|model|arrangement|mode|pattern|location)|location type) ?:? hybrid\b(?! cloud)/,
+    /\b(?:modelo|modalidad|regimen)(?: de trabajo)? ?: (?:de trabajo )?hibrid[oa]\b/,
+    /\bdia a dia hibrido flexible\b|\bequilibrio entre (?:el )?teletrabajo y el trabajo (?:en equipo )?en (?:nuestras? |las? )?oficinas?\b/,
+    /(?<![.\d,])\b[1-9]\d? ?% (?:de )?(?:teletrabajo|(?:en )?remoto|remote work)\b/,
+    new RegExp(`\\bteletrabajo (?:de )?${FEW} dias? (?:a la semana|por semana|semanales?)\\b`),
     /\bhybrid (?:work|working|model|role|position|policy|schedule|setup|set up|arrangement|mode|format|environment|basis|way of working|opportunity|job|scheme|contract)\b/,
     /\b(?:modelo|modalidad|trabajo|regimen|esquema|formato|jornada|posicion|puesto|sistema)(?: de trabajo)? (?:hibrid[oa]|mixt[oa])\b/,
-    /\(hybrid\)|\(hibrido\)|\bworkplace type ?: hybrid\b/,
+    /\(hybrid\)|\(hibrido\)/,
     new RegExp(`\\b${FEW} (?:days?|dias?) (?:a week |per week |a la semana |por semana |semanales |weekly )?(?:in|at|from|en|de) (?:the |la |our |nuestras? )?(?:office|oficinas?)\\b`),
     new RegExp(`\\b${FEW} (?:days?|dias?) (?:a week |per week |a la semana |por semana |semanales )?(?:de teletrabajo|remote|from home|of remote work|remotely)\\b`),
   ],
   remote: [
+    /#li[ _]remote\b/,
+    /\b(?:work(?:place|ing)? (?:type|model|arrangement|mode|location)|location type) ?: (?:fully )?remote\b(?! (?:monitoring|support|access|control|sensing)\b)/,
+    /\b(?:modelo|modalidad|regimen)(?: de trabajo)? ?: (?:en )?(?:remot[oa]|teletrabajo)\b/,
     // Not the perk: "semanas full remote", "full remote weeks".
     /(?<!(?:weeks?|semanas?|days?|dias?|months?|meses) )\b(?:fully|100 ?%|completely|entirely|totally|full) remote\b(?! (?:weeks?|semanas?|days?|dias?|months?|meses)\b)/,
     /\bremote (?:first|only)\b/,
@@ -322,6 +363,9 @@ const WAYS = {
     /\b(?:modalidad|posicion|puesto)(?: de trabajo)? (?:en )?remot[oa]\b/,
   ],
   onsite: [
+    /#li[ _]on ?site\b/,
+    /\b(?:work(?:place|ing)? (?:type|model|arrangement|mode|location)|location type) ?: (?:on ?site|in office|office based)\b/,
+    /\b(?:modelo|modalidad|regimen)(?: de trabajo)? ?: presencial\b/,
     /\b(?:fully|100 ?%) (?:on ?site|in office|office based)\b/,
     /\b(?:on ?site|office based|in office) (?:role|position|job|work|working|basis|model)\b/,
     /\b(?:100 ?%|totalmente) presencial\b/,
@@ -330,8 +374,11 @@ const WAYS = {
   ],
 };
 export function workplaceAsked(text) {
-  const t = norm(text);
-  if (!t) return null;
+  if (!text) return null;
+  const t = norm(String(text).replace(/[‐-―−]/g, "-"))
+    .replace(/\b(?:no|not|non|sin|isn't|isnt) (?:a |an )?(?:fully |100 ?% |totalmente )?(?:remote|remot[oa]|teletrabajo|hybrid|hibrid[oa]|on ?site|presencial)\b/g, " ")
+    .replace(/\b(?:up to|hasta)(?: un)? \d+ ?% (?:de )?(?:teletrabajo|(?:en )?remoto|remote work)\b/g, " ");
+  if (/\b(?:remote|remot[oa]|teletrabajo|hybrid|hibrid[oa]|on ?site|presencial)(?:\s+(?:or|o)\s+|\s*\/\s*)(?:remote|remot[oa]|teletrabajo|hybrid|hibrid[oa]|on ?site|presencial)\b/.test(t)) return null;
   const found = Object.keys(WAYS).filter((way) => WAYS[way].some((pattern) => pattern.test(t)));
   return found.length === 1 ? found[0] : null;
 }

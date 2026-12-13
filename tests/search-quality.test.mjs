@@ -77,6 +77,7 @@ for (const base of bases) {
       assert.equal(total(calls[0]), summary.remote);
       assert.equal(calls[0].postings_in_index, summary.postings);
       assert.deepEqual(calls[0].index_quality, summary.index_quality);
+      assert.equal(summary.index_quality.workplace_missing, jobs.jobs.filter(j => !j.workplace).length);
       console.log("Posting coverage", summary.index_quality);
     }
   }

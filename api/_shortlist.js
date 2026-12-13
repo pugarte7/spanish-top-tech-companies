@@ -18,8 +18,8 @@ function batch(title, description, max, run) {
         const job = byPostingId(index, id);
         if (!job) { results.push({ id, status: "not_in_index" }); continue; }
         const result = await run(job, env);
+        Object.assign(result, ageFields(freshness(job, index, Date.parse(index.generated_at))));
         if (result.status === "indexed") {
-          Object.assign(result, ageFields(freshness(job, index, Date.parse(index.generated_at))));
           result.workplace_source = job.workplace_source ?? (job.workplace ? "index" : "unknown");
           if (job.workplace_conflict) result.workplace_conflict = job.workplace_conflict;
         }
@@ -65,7 +65,9 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
       const out = await jobQuestions(env.data, { id }, env);
       const access = formAccess(out).form_access;
       const result = { id, status: access === "read" ? "form_available" : "unverified",
-        form_access: access, apply_url: out.apply_url, location_check: out.location_check };
+        form_access: access, apply_url: out.apply_url, location_check: out.location_check,
+        workplace: out.job.workplace, workplace_source: out.job.workplace_source,
+        ...(out.job.workplace_conflict && { workplace_conflict: out.job.workplace_conflict }) };
       if (!requirements) return result;
       const fields = ["read", "stored"].includes(access) ? out.questions : null;
       return { ...result, stored_at: out.form_read_at, account_required: out.account_required ?? null,

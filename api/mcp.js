@@ -23,7 +23,7 @@ import { byPostingId, uniqueIndex } from "./_postings.js";
 import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
-  placeNames, plainWords, regionsOf, seniorityOf, titleRoles, words } from "./_classify.js";
+  officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, workplaceEvidence, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
 const MODERN = "2026-07-28";
@@ -1673,6 +1673,8 @@ export async function jobQuestions(data, args = {}, env = {}) {
   }
   const posting = { id: job.id, title: job.title, company: job.company, location: job.location ?? null,
                     workplace: job.workplace ?? null, url: job.url, ats: job.ats,
+                    workplace_source: job.workplace_source ?? (job.workplace ? "index" : "unknown"),
+                    ...ageFields(freshness(job, index, Date.parse(index.generated_at))),
                     ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }) };
   const parts = splitId(job.id);
   const stored = storedForm(index, job);
@@ -1704,6 +1706,16 @@ export async function jobQuestions(data, args = {}, env = {}) {
     throw new QueryError(`could not read the form of ${job.id}: ${e.message}. ` + (e.closed
       ? `${job.url} shows in a browser whether it is still open.`
       : `Open ${job.url} in your browser to read it there.`), e.closed ? "not_found" : "upstream");
+  }
+  // A read already requested by the caller may supply a mode missing
+  // from the snapshot. Keep the index immutable across requests.
+  const current = !stored && form.description &&
+    workplaceEvidence({ conditions: { office_days: officeDays(form.description) } }, form.description).workplace;
+  if (current && !posting.workplace) {
+    posting.workplace = current;
+    posting.workplace_source = "live_description";
+  } else if (current && current !== posting.workplace) {
+    posting.workplace_conflict = { source: "live_description", workplace: current };
   }
   const person = form.questions.filter((q) => q.who === "person").length;
   const check = locationCheck(job, form.location);
