@@ -1,7 +1,7 @@
 // Optional constraints shared by search and matching. Keep personal data
 // out of the protocol: only names of skills, languages and job preferences.
 import { createHash } from "node:crypto";
-import { words } from "./_classify.js";
+import { officeDays, words } from "./_classify.js";
 
 export class QueryError extends Error {
   constructor(message, kind = "validation") { super(message); this.kind = kind; }
@@ -62,7 +62,8 @@ export const extraFilters = {
   exclude_keywords: listOf("Skip postings mentioning any of these skills or phrases."),
   exclude_companies: listOf("Company names or slugs. Excluding a brand covers shared postings."),
   languages: listOf("Every language must be mentioned in the posting. A mention may be optional.", 8),
-  posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Published within this many days of the index date. Undated postings are excluded." },
+  include_older: { type: "boolean", description: "Include postings older than 90 days by publication or first observation. Defaults to false. An explicit posted_within_days takes precedence." },
+  posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Replace the default 90-day window. Excludes undated jobs unless include_first_seen is true." },
   location_scope: { ...choice("auto", "local", "spain", "international"), default: "auto",
     description: "With a city or region, local requires it. Spain also includes nationwide remote jobs. International adds potential European and global matches. Auto includes nationwide when workplace is remote." },
   contract_type: choice("permanent", "temporary", "internship", "freelance"),
@@ -92,7 +93,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
     if (args[k] !== undefined && schema.enum && !schema.enum.includes(args[k]))
       throw new QueryError(k + " must be one of " + schema.enum.join(", "));
   }
-  for (const key of ["compact", "diversify", "include_first_seen"])
+  for (const key of ["compact", "diversify", "include_first_seen", "include_older"])
     if (args[key] !== undefined && typeof args[key] !== "boolean") throw new QueryError(key + " must be boolean");
   const sort = args.sort_by ?? "relevance";
   if (args.diversify && sort !== "relevance") throw new QueryError("diversify requires relevance order");
@@ -137,7 +138,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
     return match;
   }
   return { test, evidence, filters, fields, sort, diversify: sort === "relevance" && args.diversify !== false,
-    includeFirstSeen: args.include_first_seen === true };
+    defaultAgeLimit: days === undefined && !args.include_older, includeFirstSeen: args.include_first_seen === true };
 }
 
 export function project(job, fields) {
@@ -198,7 +199,7 @@ export function indexQuality(index) {
   if (qualityCache.has(index)) return qualityCache.get(index);
   const known = { workplace: 0, posted_at: 0, first_seen: 0, min_salary_eur: 0,
     contract_type: 0, schedule: 0, visa_sponsorship: 0, max_office_days: 0 };
-  const quality = { postings: index.jobs.length, known, workplace_conflicts: 0,
+  const quality = { postings: index.jobs.length, known, workplace_missing: 0, workplace_conflicts: 0,
     older_than_90_days: 0, carried_forward: 0, failed_boards: index.boards?.failed ?? 0 };
   const at = Date.parse(index.generated_at);
   for (const job of index.jobs) {
@@ -207,6 +208,7 @@ export function indexQuality(index) {
     if (age.older) quality.older_than_90_days++;
     if (age.lastRead) quality.carried_forward++;
     if (job.workplace) known.workplace++;
+    else quality.workplace_missing++;
     if (job.workplace_conflict) quality.workplace_conflicts++;
     if (annualBase(job.salary)?.min != null) known.min_salary_eur++;
     if (job.conditions?.contract_type) known.contract_type++;
@@ -289,8 +291,7 @@ export function jobConditions(job) {
     yes: /\b(we (offer|provide) visa sponsorship|(?<!no )visa sponsorship (is )?(available|provided)|(?<!no )ofrecemos patrocinio de visado)\b/,
     no: /\b(no visa sponsorship|visa sponsorship (is )?(unavailable|not (available|provided|offered))|cannot (provide|offer) visa sponsorship|(do not|don t|dont) (offer|provide) visa sponsorship|no ofrecemos patrocinio de visado)\b/,
   });
-  const days = [...text.matchAll(/\b([0-7]) (?:days?|dias?) (?:a |per |por |a la )?(?:week|semana) (?:in (?:the )?office|en (?:la )?oficina)\b/g)];
-  const office_days = days.length === 1 ? Number(days[0][1]) : undefined;
+  const office_days = officeDays([job.title, job.descriptionText].filter(Boolean).join(" "));
   return Object.fromEntries(Object.entries({ contract_type, schedule, visa_sponsorship, office_days })
     .filter(([, v]) => v !== undefined));
 }

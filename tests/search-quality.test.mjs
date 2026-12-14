@@ -40,6 +40,7 @@ for (const base of bases) {
     const rows = ordered(out);
     const label = JSON.stringify(args);
     assert.equal(rows.length, Math.min(20, out.matches), label);
+    assert(rows.every(j => !j.older_than_90_days), label);
     assert.equal(new Set(ids(out)).size, rows.length, label);
     assert(rows.every((j, i) => j.rank === i + 1 && test(j)), label);
     if (filter.sort_by === "newest") {
@@ -64,15 +65,19 @@ for (const base of bases) {
     assert.deepEqual(ids(calls[canonical]), ids(calls[alias]));
   }
   if (!Object.keys(base).length) {
-    assert.equal(calls[0].postings_matched, jobs.jobs.filter(j => j.workplace === "remote").length);
-    assert.equal(calls[5].postings_matched, jobs.jobs.filter(j => j.salary?.min >= 60000 &&
+    const total = out => out.postings_matched + out.left_out_older_than_90_days;
+    const allRemote = await findJobs(data, { workplace: "remote", include_older: true }, env);
+    assert.equal(allRemote.postings_matched, total(calls[0]));
+    assert.equal(total(calls[0]), jobs.jobs.filter(j => j.workplace === "remote").length);
+    assert.equal(total(calls[5]), jobs.jobs.filter(j => j.salary?.min >= 60000 &&
       j.salary.currency?.toUpperCase() === "EUR" && j.salary.period === "year" && !j.salary.variable_included &&
       (j.salary.max == null || j.salary.min <= j.salary.max)).length);
     if (built) {
       const summary = read(api + "jobs-summary.json");
-      assert.equal(calls[0].postings_matched, summary.remote);
+      assert.equal(total(calls[0]), summary.remote);
       assert.equal(calls[0].postings_in_index, summary.postings);
       assert.deepEqual(calls[0].index_quality, summary.index_quality);
+      assert.equal(summary.index_quality.workplace_missing, jobs.jobs.filter(j => !j.workplace).length);
       console.log("Posting coverage", summary.index_quality);
     }
   }

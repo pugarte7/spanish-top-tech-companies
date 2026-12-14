@@ -215,11 +215,12 @@ export function entry(job, board, slug, location, known = new Set()) {
       ?? (classes.some((c) => c === "spain" || c === "remote-spain") ? payAsked(job.descriptionText) : null),
   };
   // Read here because the description is: it is not stored.
+  const conditions = jobConditions(job);
+  if (Object.keys(conditions).length) row.conditions = conditions;
   const read = classify(row, job.descriptionText, known);
   // Shop, warehouse and hospitality postings are not listed.
   if (frontline(row.title, read.roles)) return null;
-  const conditions = jobConditions(job);
-  return { ...row, ...read, ...(Object.keys(conditions).length ? { conditions } : {}) };
+  return { ...row, ...read };
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>

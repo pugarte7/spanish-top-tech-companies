@@ -1,4 +1,4 @@
-import { workplaceEvidence, workplaceOf } from "../api/_classify.js";
+import { workplaceAsked, workplaceEvidence, workplaceOf } from "../api/_classify.js";
 import { uniqueIndex } from "../api/_postings.js";
 import { updateHistory } from "../api/_history.js";
 import assert from "node:assert/strict";
@@ -48,7 +48,7 @@ const next = await search({ limit: 2, cursor: first.next_cursor, fields: ["workp
 assert(!next.next_cursor && new Set([...ids(first), ...ids(next)]).size === 3);
 assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "title", "workplace"]);
 for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:"python"},
-  {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
+  {include_older:"false"}, {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
   assert((await respond(data, request("find_jobs", args), env)).result.isError);
 const emptySearch = request("find_jobs", { must_have: ["python"], contract_type: "temporary" });
 const emptyResult = await respond(data, emptySearch, env);
@@ -72,8 +72,45 @@ const legacy = uniqueIndex({ jobs: [job(8, [], { title: "QA Engineer - Jornada c
 assert.equal(legacy.jobs[0].conditions.schedule, "full_time");
 assert.equal(legacy.jobs[0].conditions_source, "title");
 assert.equal(workplaceEvidence({ title: "Engineer" }, "This is a fully remote role.", true).workplace_source, "description");
+for (const [title, expected] of [
+  ["Engineer - Hybrid (Madrid)", "hybrid"], ["AFC | Mobility - Híbrido Madrid", "hybrid"],
+  ["SAP Consultant - Híbrido, Madrid 3 x 2", "hybrid"], ["Analista presencial Palencia", "onsite"],
+  ["Engineer (Remote from Spain)", "remote"], ["Engineer - remote (Spain)", "remote"],
+  ["Especialista en Codificación (60% teletrabajo)", "hybrid"], ["Operación remota - Madrid", null],
+  ["Técnico de planta híbrida", null], ["No presencial Madrid", null], ["Engineer - Hybrid Cloud, Madrid", null],
+]) assert.equal(workplaceOf({ title }), expected, title);
+assert.equal(workplaceOf({ location: "Works From Home - Spain" }), "remote");
+assert.equal(workplaceOf({ location: "Remotely based in Spain" }), "remote");
+assert.equal(workplaceOf({ location: "Madrid, Spain" }), null);
+for (const [desc, expected] of [
+  ["#LI-fulltime #LI-hybrid", "hybrid"], ["#LI-ONSITE", "onsite"], ["#LI–Remote", "remote"],
+  ["Full-Time/Hybrid", "hybrid"], ["Modalidad de trabajo: híbrida", "hybrid"],
+  ["Equilibrio entre el teletrabajo y el trabajo en equipo en nuestras oficinas.", "hybrid"],
+  ["Work arrangement: on-site", "onsite"], ["Work model: Remote", "remote"],
+  ["Teletrabajo 2 días por semana", "hybrid"], ["Modalidad: presencial", "onsite"],
+  ["Hybrid cloud, remote monitoring and on-site inspections.", null],
+  ["#LI-Hybrid #LI-Remote", null], ["This role is not fully remote", null],
+  ["Modalidad: remoto o híbrido", null], ["Hasta un 60% de teletrabajo", null],
+  ["Trabajo remoto o presencial", null], ["vehículo de empresa híbrido", null],
+]) assert.equal(workplaceAsked(desc), expected, desc);
+for (const [descriptionText, days] of [
+  ["4 days per week in the Barcelona office (city center), 1 day WFH.", 4],
+  ["2 días en la oficina por semana.", 2],
+  ["3 days/week in our office. 3 days per week in the office.", 3],
+  ["2–3 days per week in the office", undefined], ["1.5 days a week in the office", undefined],
+  ["At least 3 days a week in the office.", undefined], ["2 days a month in the office", undefined],
+  ["2 days/week in the office or 3 days/week in the office.", undefined],
+]) assert.equal(jobConditions({ descriptionText }).office_days, days, descriptionText);
+assert.equal(workplaceAsked("Work from home up to 2 days/week (depending on your team's needs)"), "hybrid");
+const office = { ...a, workplace_source: "board", conditions: { office_days: 2 } };
+const attendance = uniqueIndex({ ...jobs, jobs: [office] });
+assert.deepEqual(workplaceEvidence(office), { workplace: "hybrid", workplace_source: "office_days",
+  workplace_conflict: { source: "board", workplace: "remote" } });
+assert.deepEqual(uniqueIndex(JSON.parse(JSON.stringify(attendance))), attendance);
+assert.deepEqual(ids(await call("find_jobs", { remote: true }, { ...env, jobs: attendance })), []);
+assert.equal(workplaceOf({ conditions: { office_days: 5 } }), "onsite");
 const conflicting = { ...jobs, jobs: [
-  { ...a, title: "Hybrid BCN - Senior Backend Engineer" }, { ...b, title: "QA (100% remoto)", workplace: null },
+  { ...a, title: "Hybrid BCN - Senior Backend Engineer" }, { ...b, title: "QA (100% remoto)", workplace: null, conditions: {} },
   { ...c, title: "Analista | Presencial Madrid" }, job(4, [], { title: "Analista 100% remoto", workplace: "hybrid" }),
 ] };
 const fixed = uniqueIndex(conflicting);
@@ -160,7 +197,27 @@ const old = { ...a, conditions: {}, posted_at: "2026-07-12T12:00:00Z" };
 const undated = { ...b, posted_at: null, seen: "2026-12-03" };
 const stale = { ...c, id: "fixture:carried:3" };
 const ages = mixed([old, undated, stale], { boards: { stale_since: { "fixture:carried": "2026-11-30T12:00:00Z" } } });
-const observed = ranked(await call("find_jobs", {}, ages));
+const recent = await call("find_jobs", {}, ages);
+assert.deepEqual(ids(recent).sort(), [stale.id, b.id]);
+assert.equal(recent.left_out_older_than_90_days, 1);
+assert.deepEqual(ids(await call("match_jobs", { skills: ["python"] }, ages)).sort(), [stale.id, b.id]);
+assert.deepEqual(ids(await call("similar_jobs", { id: b.id }, ages)), [stale.id]);
+assert.deepEqual(ids(await call("similar_jobs", { id: b.id, include_older: true }, ages)).sort(), [stale.id, a.id]);
+assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 180 }, ages)).sort(), [stale.id, a.id]);
+assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7, include_older: true }, ages)), [stale.id]);
+const cut = Date.parse(jobs.generated_at) - 90 * 86400000;
+const boundary = mixed([{ ...old, posted_at: new Date(cut).toISOString() },
+  { ...undated, seen: new Date(cut - 1).toISOString() }, { ...c, posted_at: null }]);
+assert.deepEqual(ids(await call("find_jobs", {}, boundary)).sort(), [a.id, c.id]);
+const onlyOld = request("find_jobs", { must_have: ["aws"], compact: true });
+const empty = await respond(data, onlyOld, ages);
+const only = empty.result.structuredContent;
+assert.equal(only.left_out_older_than_90_days, 1);
+assert(!only.matches && !only.no_match.suggestions);
+assert.deepEqual(only.no_match.retry_with, { include_older: true });
+assert.equal(analytics(data, {}, onlyOld, empty, Date.now())[0].properties.empty_reason, "older_only");
+assert.equal((await call("get_jobs", { ids: [a.id] }, ages)).results[0].older_than_90_days, true);
+const observed = ranked(await call("find_jobs", { include_older: true }, ages));
 assert.deepEqual(observed.map(j => j.id), [b.id, a.id, stale.id]);
 assert(observed[1].older_than_90_days && !observed[1].long_open);
 assert.equal(observed[2].board_last_read_at, "2026-11-30T12:00:00Z");
@@ -206,6 +263,19 @@ const mock = (status, body = {}) => ({ ...env, jobs: { ...jobs, jobs: [board] },
 const check = { ids: [board.id] };
 assert.equal((await call("check_jobs", check, mock(404))).results[0].status, "closed");
 assert.equal((await call("check_jobs", check, mock(503))).results[0].status, "unverified");
+const listing = mock(200, { title: "Engineer", absolute_url: board.url, questions: [], content: "<p>Job text #LI-Hybrid</p>" });
+listing.jobs.jobs = [{ ...board, workplace: null, posted_at: "2025-01-03T00:00:00Z" }];
+const checked = (await call("check_jobs", check, listing)).results[0];
+assert.equal(checked.status, "form_available");
+assert.equal(checked.workplace, "hybrid");
+assert.equal(checked.workplace_source, "live_description");
+assert(checked.older_than_90_days && checked.long_open);
+assert.equal(listing.jobs.jobs[0].workplace, null);
+assert.equal((await call("find_jobs", {}, listing)).index_quality.workplace_missing, 1);
+const changed = await call("job_questions", { id: board.id }, mock(200, {
+  title: "Engineer", absolute_url: board.url, questions: [], content: "Workplace type: Hybrid",
+}));
+assert.deepEqual(changed.job.workplace_conflict, { source: "live_description", workplace: "hybrid" });
 const unavailable = request("check_jobs", check);
 const unavailableResult = await respond(data, unavailable, mock(503));
 const [unavailableEvent] = analytics(data, {}, unavailable, unavailableResult, Date.now());
