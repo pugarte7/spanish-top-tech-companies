@@ -41,6 +41,9 @@ jobs:
       - name: Site builds and /mcp answers
         run: python3 scripts/site.py && node tests/mcp.test.mjs
 
+      - name: MCP activity and discovery
+        run: node --test tests/mcp-activity.test.mjs
+
       - name: Job search and matching
         run: |
           node tests/search.test.mjs

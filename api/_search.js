@@ -35,6 +35,7 @@ export function searchArguments(input, properties) {
       throw new QueryError("Unsupported search filter" + label + ". Supported arguments include " +
         Object.keys(properties).join(", "), "unknown_filter");
     }
+    if (name === "exclude_companies" && Array.isArray(raw) && !raw.length) continue;
     let value = raw;
     if (name !== key) {
       applied[key] = name;
@@ -60,12 +61,12 @@ export const extraFilters = {
   must_have: listOf("Every skill or phrase must occur in the title or indexed keywords."),
   nice_to_have: listOf("Prefer these skills. Missing skills do not disqualify a posting."),
   exclude_keywords: listOf("Skip postings mentioning any of these skills or phrases."),
-  exclude_companies: listOf("Company names or slugs. Excluding a brand covers shared postings."),
+  exclude_companies: { ...listOf("Company names or slugs. Excluding a brand covers shared postings."), minItems: 0 },
   languages: listOf("Every language must be mentioned in the posting. A mention may be optional.", 8),
   include_older: { type: "boolean", description: "Include postings older than 90 days by publication or first observation. Defaults to false. An explicit posted_within_days takes precedence." },
   posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Replace the default 90-day window. Excludes undated jobs unless include_first_seen is true." },
   location_scope: { ...choice("auto", "local", "spain", "international"), default: "auto",
-    description: "With a city or region, local requires it. Spain also includes nationwide remote jobs. International adds potential European and global matches. Auto includes nationwide when workplace is remote." },
+    description: "Local needs a place. Spain adds nationwide remote jobs. International also adds possible European and global remote matches. Both start in Spain if region is omitted. Region remote keeps only remote work. Auto with a place includes nationwide jobs for remote searches." },
   contract_type: choice("permanent", "temporary", "internship", "freelance"),
   schedule: choice("full_time", "part_time"),
   visa_sponsorship: choice("yes", "no"),
@@ -74,7 +75,7 @@ export const extraFilters = {
     description: "Salary sorts published annual EUR base minima first, then ceilings, then employer estimates. Newest uses publication dates." },
   diversify: { type: "boolean", description: "In relevance order, spread equally relevant results across employers. Defaults to true for relevance." },
   include_first_seen: { type: "boolean", description: "For undated jobs use the first index observation in date filters and newest order. Defaults to false." },
-  compact: { type: "boolean", description: "Shortlist with IDs. Use get_jobs for full details." },
+  compact: { type: "boolean", description: "Recommended for the first search. Returns a shortlist with IDs for get_jobs." },
   fields: { type: "array", items: { type: "string", enum: outputFields }, minItems: 1,
     description: "Select result fields. ID, title, company and match evidence are always available." },
   cursor: { type: "string", description: "next_cursor from the same search and index. Repeat the filters." },

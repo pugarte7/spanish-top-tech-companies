@@ -197,20 +197,45 @@ landed.
   from Spain cross the Atlantic twice.
 - PostHog is cookieless, in the EU, through the `/ingest` rewrites; the
   project must have cookieless tracking on or it drops every event.
-- Vercel rejects rate-limited MCP requests before the function runs.
-  `mcp-limit.yml` runs hourly and sends a single `mcp_rate_limit_summary`
-  event to PostHog. [The SQL query](mcp-limit.sql) reads the latest report.
-  Use `affected_ips_24h` for distinct public IPs with at least one firewall
-  429 in the preceding 24 hours. An IP may represent multiple clients,
-  or the same client may change IPs. The reporter receives counts only.
-  `affected_pct_24h` divides that count by all distinct IPs hitting the MCP.
-  `affected_ips_other_clients_24h` counts IPs with at least one rejection
-  outside Antigravity. Never sum IP counts across windows or count PostHog
-  users of this event. The reporter has one service ID.
-- `node scripts/mcp_limit.mjs` previews both windows with the Vercel CLI.
-  The scheduled run uses the deploy workflow's three Vercel secrets.
-  Rerunning for the same end time keeps the event UUID. The query excludes
-  probe user agents but cannot see custom `X-STC-Internal` headers.
+### MCP activity and costs
+
+- The Vercel firewall limits POST on both MCP paths to 120 per IP per five
+  minutes. A 429 at that layer prevents the function from running. The
+  application can also return 429 for continuous background polling.
+  A function invocation still occurs for an application rejection.
+- The production function needs a random `MCP_ACTIVITY_SECRET`. A keyed
+  digest of the Vercel IP and client user agent scopes temporary counters
+  in the regional Runtime Cache. Cache failures allow the request. The
+  digest never goes to PostHog. Calls to tools clear the polling streak.
+- Leave `MCP_ENFORCE_AFTER` unset to observe indefinitely. Set it to a UTC
+  ISO timestamp at least 48 hours after rollout to enable enforcement.
+  A simulated pause is never converted into a real one. A new full hour
+  of maintenance with gaps of at most six minutes is needed for each pause.
+  Successive pauses last 15, 60 and 360 minutes. Respect `Retry-After`.
+  To return to observation, clear the timestamp and redeploy.
+- `mcp_request` samples ordinary traffic at 5%. Sum `weight` to estimate
+  volume. New pauses, application rejections and a return to tool use
+  during a pause are recorded in full. A recovery suggests a possible
+  false positive. Shared connections and changes of IP limit attribution.
+  For tool totals, use `$mcp_tool_call` excluding `internal` events.
+- `mcp-limit.yml` requests hourly runs and catches up on completion of a
+  production deploy. Each success covers up to 48 missed hourly windows.
+  GitHub can delay schedules. For a manual run, `since` takes the ISO
+  start time of the last successful run. Overlaps reuse event UUIDs.
+  `node scripts/mcp_limit.mjs` previews both windows with the Vercel CLI.
+  The workflow uses the three existing Vercel secrets and GitHub's read token.
+- [The latest snapshot](mcp-limit.sql) has distinct IPs over each full
+  window. Never sum them or count the report service as a person.
+  `affected_ips_24h` includes firewall and application rejections.
+  Vercel can filter known probes by user agent, but cannot see custom
+  `X-STC-Internal` headers. No request logs or addresses are downloaded.
+- `project_usd_24h` is Vercel's reported usage for this project including
+  the site and builds. Billing data can lag. Invocation-only estimates use
+  the observed price per million, excluding CPU, memory and bandwidth.
+  Missing billing data leaves those properties unset.
+
+### MCP data sources
+
 - `api/mcp.js` reads the deployment's own JSON. `scripts/mcp-stdio.mjs` is
   the same `respond` over stdio. It speaks both protocol eras (2026-07-28
   and the `initialize` handshake back to 2024-11-05). Bad input is a JSON-RPC

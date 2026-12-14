@@ -15,6 +15,8 @@
 // board's public API (job_questions). Nothing about the person who applies
 // reaches this server: the agent keeps that in a document of its own.
 
+import { readFileSync } from "node:fs";
+import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
@@ -32,7 +34,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.7.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.7.1" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -128,6 +130,7 @@ const TOOLS = {
                    "role, region or remote, workplace, level, the person's years of experience, company " +
                    "and minimum salary. Searches omit postings older than 90 days unless include_older or an explicit date window is supplied. " +
                    "Unknown or conflicting filters return an error. Read rank for global order. " +
+                   "Start with compact: true. Ask get_jobs for the full details of shortlisted IDs. " +
                    "The answer groups jobs by employer, with its median base " +
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
                    "read from the posting, its keywords (skills, tools, industries and spoken languages " +
@@ -1230,6 +1233,17 @@ function compileSkill(label) {
 export async function findJobs(data, input = {}, env = {}, profile = false) {
   const schema = (profile ? TOOLS.match_jobs : TOOLS.find_jobs).define(data).inputSchema;
   const { args, applied } = searchArguments(input, schema.properties);
+  // A wider search without a home city starts in Spain. Normalize before
+  // pagination so later pages can use the explicit equivalents.
+  if (args.location_scope === "spain" || args.location_scope === "international") {
+    const remote = REMOTE_PLACE.test(words(args.region));
+    if (remote) {
+      if (!blank(args.workplace) && resolveWorkplace(args.workplace) !== "remote")
+        throw new QueryError("The region requests remote work but workplace requires attendance. Choose one mode.");
+      args.workplace = "remote";
+    }
+    if (blank(args.region) || remote) args.region = "spain";
+  }
   const workplace = resolveWorkplace(args.workplace);
   const [regionRead, inRegion, inCity] = regionFilter(data, args.region, workplace, args.location_scope);
   const regionAsked = blank(args.region) ? null : String(args.region);
@@ -2053,7 +2067,7 @@ async function answer(data, id, method, params, version, env) {
                   serverInfo: SERVER, instructions: data.instructions });
     }
     if (method === "ping") return ok({});
-    if (method === "tools/list") return ok({ tools: tools(data, env) });
+    if (method === "tools/list") return ok({ tools: env.catalog ?? tools(data, env) });
     if (method === "tools/call") return callTool(data, id, params, {}, env);
     return error(id, METHOD_NOT_FOUND, `method not found: ${method}`);
   }
@@ -2065,7 +2079,7 @@ async function answer(data, id, method, params, version, env) {
     return ok({ ...modern, supportedVersions: SUPPORTED, capabilities: { tools: {} },
                 instructions: data.instructions, ttlMs: TTL_MS, cacheScope: "public" });
   if (method === "tools/list")
-    return ok({ ...modern, tools: tools(data, env), ttlMs: TTL_MS, cacheScope: "public" });
+    return ok({ ...modern, tools: env.catalog ?? tools(data, env), ttlMs: TTL_MS, cacheScope: "public" });
   if (method === "tools/call") return callTool(data, id, params, modern, env);
   // This revision removed ping, and Hermes Agent still sends one every 180 seconds to keep a
   // server alive. Told it is no method, it lists the tools instead, 16 KB each time: 36,136
@@ -2152,7 +2166,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, MCP-Protocol-Version, " +
                                   "Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-ID, X-STC-Internal",
-  "Access-Control-Expose-Headers": "Mcp-Session-Id",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, Retry-After",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -2256,6 +2270,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
     $mcp_source: "posthog_mcp_analytics", $mcp_interface: "mcp", $session_id: session,
     $mcp_server_name: SERVER.name, $mcp_server_version: SERVER.version,
     $mcp_session_linked: sessionId !== null, internal: internalRequest(headers),
+    client: clientFamily(headers["user-agent"]),
     $mcp_client_user_agent: cut(headers["user-agent"]),
     $mcp_vendor_client: cut(headers["x-anthropic-client"]),
     ...origin(headers),
@@ -2315,6 +2330,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
         $mcp_is_error: failed, $mcp_duration_ms: TOOL_MS.get(reply) ?? duration,
         request_duration_ms: duration, batch_size: messages.length,
         response_bytes: reply ? Buffer.byteLength(JSON.stringify(reply)) : 0,
+        response_format: sent.fields?.length ? "fields" : sent.compact === true ? "compact" : "full",
         $mcp_error_type: failed
           ? (reply?.result?.isError ? ERROR_KIND.get(reply) ?? "validation" : "internal") : undefined,
         $mcp_error_message: failed && !privateInput && ERROR_KIND.get(reply) !== "unknown_filter"
@@ -2334,6 +2350,19 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
     }
   }
   return events;
+}
+
+// Include just the public instructions and thresholds at build time.
+let metadata, catalog;
+async function requestData(url, method) {
+  if (method === "ping" || method === "notifications/initialized") return {};
+  if (method === "tools/call" || method === "other") return load(url);
+  if (!metadata) {
+    try {
+      metadata = JSON.parse(readFileSync(new URL("./_mcp_meta.json", import.meta.url), "utf8"));
+    } catch { metadata = await load(url); } // local checkout before the build
+  }
+  return metadata;
 }
 
 let DATA; // one parse per instance; a deploy with new data starts new instances
@@ -2404,14 +2433,30 @@ export default {
     }
     const started = Date.now();
     try {
-      const data = await load(url), headers = Object.fromEntries(request.headers);
-      const [status, body] = await reply(data, headers, msg,
-        { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url) });
+      const headers = Object.fromEntries(request.headers);
+      const method = methodOf(msg);
+      const decision = await activity(request, method);
+      const blocked = decision.action === "block";
+      const data = blocked ? null : await requestData(url, method);
+      const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url) };
+      if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
+        env.catalog = catalog ??= tools(data, env);
+      const [status, body] = blocked
+        ? [429, error(isObject(msg) ? msg.id ?? null : null, -32029, "Pause background polling and retry later.",
+                      { retry_after_seconds: decision.retry })]
+        : await reply(data, headers, msg, env);
       const session = sessionOf(headers, msg);
-      let events = [];
-      try { events = analytics(data, headers, msg, body, started, session.id); } catch (e) { console.error(e); }
-      await after(capture(events));
-      return json(body, status, session.minted && status === 200 ? { "Mcp-Session-Id": session.id } : {});
+      const response = json(body, status, blocked
+        ? { "Retry-After": String(decision.retry), "Cache-Control": "no-store" }
+        : session.minted && status === 200 ? { "Mcp-Session-Id": session.id } : {});
+      try {
+        const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id);
+        const sample = requestSample(headers, method, decision, status, Date.now() - started,
+          () => body ? Buffer.byteLength(JSON.stringify(body)) : 0, internalRequest(headers));
+        if (sample) events.push(event("mcp_request", { ...origin(headers), ...sample }));
+        if (events.length) await after(capture(events));
+      } catch { console.error("MCP analytics unavailable"); }
+      return response;
     } catch (e) { // data.json unreadable: still answer in JSON-RPC, not with an HTML 500
       console.error(e);
       return json(error(isObject(msg) ? msg.id ?? null : null, INTERNAL_ERROR, "internal error"), 500);

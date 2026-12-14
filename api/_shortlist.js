@@ -11,7 +11,8 @@ function batch(title, description, max, run) {
     run: async (_data, { ids }, env) => {
       if (!Array.isArray(ids) || !ids.length || ids.length > max ||
           ids.some(id => typeof id !== "string" || !/^[a-z]+:\S{1,200}$/.test(id)))
-        throw new QueryError("ids must contain 1 to " + max + " posting IDs");
+        throw new QueryError("ids must be an array of 1 to " + max + " posting IDs from find_jobs. " +
+          'For one result, use {"ids":["greenhouse:cabify:1234567"]}. Split larger lists into batches.');
       const index = await env.index();
       const results = [];
       for (const id of new Set(ids)) {

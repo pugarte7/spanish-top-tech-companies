@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { query, report } from "../scripts/mcp_limit.mjs";
+import { projectCost, query, report, windows } from "../scripts/mcp_limit.mjs";
 
 const end = Date.parse("2026-12-13T11:00:00Z");
 const base = {
   requests: 270, active_ips: 50, affected_ips: 2, rejected_requests: 31,
+  firewall_429: 28, post_requests: 250, post_invocations: 240, cpu_ms: 393.82,
+  rejected_requests_codex: 2, rejected_requests_cursor: 0, rejected_requests_claude_code: 1,
+  rejected_requests_claude_user: 1, rejected_requests_python_httpx2: 2,
   rejected_requests_antigravity: 25, affected_ips_other_clients: 1,
 };
 const sample = (overrides = {}) => ({ summary: [{ ...base, ...overrides }] });
 
-test("count production MCP 429s at the firewall with no raw IPs or groupings", () => {
+test("count production MCP 429s across both layers with no raw IPs or groupings", () => {
   assert.match(query.filter, /environment:production/);
   for (const path of ["/mcp", "/mcp/", "/api/mcp", "/api/mcp/"])
     assert(query.filter.includes(`requestPath:"${path}"`));
@@ -20,10 +23,12 @@ test("count production MCP 429s at the firewall with no raw IPs or groupings", (
       assert.equal(spec.aggregation, "unique");
       assert.deepEqual(spec.dimensions, ["clientIp"]);
     }
-    if (key === "requests" || key === "active_ips") assert(!spec.filter);
-    else assert.match(spec.filter, /httpStatus:429 AND wafAction:rate_limit/);
+    if (["requests", "active_ips", "cpu_ms"].includes(key)) assert(!spec.filter);
+    else if (key.startsWith("post_")) assert.equal(spec.filter, "requestMethod:POST");
+    else if (key === "firewall_429") assert.equal(spec.filter, "httpStatus:429 AND wafAction:rate_limit");
+    else assert.match(spec.filter, /httpStatus:429/);
   }
-  assert.match(query.metrics.affected_ips_other_clients.filter, /NOT clientUserAgent:antigravity-client/);
+  assert.match(query.metrics.affected_ips_other_clients.filter, /NOT \(clientUserAgent:antigravity-client/);
 });
 
 test("retries are requests, and 24-hour uniques come from a separate query", () => {
@@ -42,6 +47,8 @@ test("retries are requests, and 24-hour uniques come from a separate query", () 
   assert.equal(p.affected_ips_1h, 2);
   assert.equal(p.affected_ips_24h, 2);
   assert.equal(p.affected_pct_1h, 4);
+  assert.equal(p.application_429_1h, 3);
+  assert.equal(p.cpu_ms_24h, 394);
   assert.equal(p.affected_pct_24h, 1.33);
   assert.equal(p.affected_ips_other_clients_24h, 1);
   assert.equal(p.$geoip_disable, true);
@@ -62,11 +69,33 @@ test("empty, zero and invalid results are distinct", () => {
   assert.equal(zero.affected_ips_1h, 0);
   assert.equal(zero.affected_pct_1h, null);
   const none = report(end, () => sample({ affected_ips: 0, rejected_requests: 0,
-    affected_ips_other_clients: 0, rejected_requests_antigravity: 0 }));
+    affected_ips_other_clients: 0, firewall_429: 0,
+    ...Object.fromEntries(Object.keys(base).filter(k => k.startsWith("rejected_requests_")).map(k => [k, 0])) }));
   assert.equal(none.properties.affected_pct_24h, 0);
   for (const input of [{}, { error: "failed", summary: [] }, { summary: [base, base] },
     sample({ requests: -1 }), sample({ affected_ips: null }), sample({ affected_ips: 40 })])
     assert.throws(() => report(end, () => input));
+});
+
+test("missed hours are recovered from the previous successful start, bounded and newest first", () => {
+  const hour = 3600000;
+  assert.deepEqual(windows(end), [end]);
+  assert.deepEqual(windows(end, "2026-12-13T08:25:00Z"), [end, end - hour, end - 2*hour]);
+  assert.deepEqual(windows(end, "2026-12-13T10:09:00Z"), [end, end - hour]);
+  assert.equal(windows(end, "2026-11-01T10:00:00Z").length, 48);
+  assert.throws(() => windows(end, "invalid"));
+});
+
+test("billing exports only STC aggregates, with no made-up zero for missing data", () => {
+  const bill = { costUnit: "USD", groupBy: { dimension: "project", data: [
+    { name: "unrelated", totals: { cost: 53 } },
+    { name: "spanish-top-tech-companies", totals: { cost: 0.3 },
+      services: [{ product: "functionInvocation", cost: 0.03, quantity: 50000 }] },
+  ] } };
+  assert.deepEqual(projectCost(bill), { project_usd_24h: 0.3, invocation_usd_per_million: 0.6 });
+  bill.groupBy.data.pop();
+  assert.deepEqual(projectCost(bill), {});
+  assert.deepEqual(projectCost({}), {});
 });
 
 test("the reporter can distinguish accepted batches from rejected ones", async t => {

@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.14.0
+version: 1.14.1
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -75,8 +75,8 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   Use `rank` for global order. Relevance spreads equally strong results across
   employers in rounds of two unless `diversify: false`. `sort_by: "salary"`
   orders published annual EUR base minima first, followed by ceilings and
-  then role estimates. Quote `salary_basis` alongside the amount. For a shortlist,
-  use `compact: true` or choose `fields`. Pass `next_cursor` as `cursor`
+  then role estimates. Quote `salary_basis` alongside the amount. Start searches
+  with `compact: true` or select `fields`. Fetch full details with `get_jobs`. Pass `next_cursor` as `cursor`
   with the same filters to read the next page. If the index changed,
   restart from the first page.
   The answer is `companies`: each employer once, with its `postings` under
@@ -108,6 +108,8 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   includes nationwide remote work. Use `location_scope: "local"` to require
   that place, `"spain"` to include nationwide remote jobs alongside local
   openings or `"international"` to add possible European and global matches.
+  Without a region, `"spain"` and `"international"` start in Spain.
+  Using `region: "remote"` with either scope keeps only remote jobs.
   Read `location_match` and verify eligibility for international results.
   Use the canonical arguments. `applied_aliases` records accepted alternatives
   such as `remote: true`, `location` and `min_salary`. Correct unsupported or
