@@ -1058,6 +1058,9 @@ def main(argv: list[str]) -> int:
     # known only by their board, which have no salaries to answer with.
     data["employers"] = lib.unlisted_employers(data)
     data["instructions"] = mcp_instructions(data)
+    # Serve discovery without fetching the full salary dataset on cold starts.
+    metadata = {k: data[k] for k in ("instructions", "min_group", "min_ranked") if k in data}
+    (lib.ROOT / "api" / "_mcp_meta.json").write_text(dump(metadata) + "\n", encoding="utf-8")
     # boards.json is api/boards.js, which serves this file and counts the download.
     files = {"data.json": dump(data), "boards-list.json": dump(job_boards(data, cells)),
              "company-cells.json": dump(cells)}
