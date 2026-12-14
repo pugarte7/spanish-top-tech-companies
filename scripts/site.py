@@ -1192,7 +1192,7 @@ def agents_note() -> str:
             "Searches omit postings older than 90 days by publication date or first observation. "
             "Use include_older for all ages or posted_within_days for a specific window. "
             "Report missing coverage when no_match.missing_data is present. "
-            "Use compact results and next_cursor to page through matches. For match_jobs give only "
+            "Start with compact: true. Use next_cursor for more matches and get_jobs for shortlisted IDs. For match_jobs give only "
             "skills and job preferences. Keep CV text local. Use get_jobs, compare_jobs or similar_jobs "
             "for a shortlist, check_jobs and application_requirements to preview forms, and salary_benchmark "
             "to compare an offer. Use job_changes with the last saved as_of for updates. Check partial "

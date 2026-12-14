@@ -145,6 +145,27 @@ assert.equal((await fromBcn({ region: "CT" })).matches, 4);
 assert.equal((await call("match_jobs", { skills: ["python"], remote: true, location: "Barcelona" }, placeEnv)).matches, 3);
 assert.equal((await call("similar_jobs", { id: places[0].id, remote: true, location: "Barcelona" }, placeEnv)).matches, 2);
 assert((await respond(data, request("find_jobs", { location_scope: "local" }), placeEnv)).result.isError);
+for (const scope of ["spain", "international"]) {
+  const criteria = { location_scope: scope };
+  const lookup = args => call("find_jobs", { ...criteria, ...args }, placeEnv);
+  const national = await lookup({});
+  assert.equal(national.filters.region, "spain");
+  assert.equal(national.matches, scope === "spain" ? 6 : 8);
+  assert.deepEqual(ids(national), ids(await lookup({ region: "Spain" })));
+  const remote = await lookup({ region: "remote" });
+  assert.equal(remote.filters.workplace, "remote");
+  assert.equal(remote.matches, scope === "spain" ? 4 : 6);
+  assert.deepEqual(ids(remote), ids(await lookup({ workplace: "remote" })));
+  assert.deepEqual(ids(remote), ids(await lookup({ location: "remoto", exclude_companies: [] })));
+  const page = await lookup({ region: "remote", limit: 1 });
+  const rest = await lookup({ region: "spain", workplace: "remote", cursor: page.next_cursor });
+  assert.deepEqual([...ids(page), ...ids(rest)], ids(remote));
+  assert((await respond(data, request("find_jobs", { ...criteria, region: "remote", workplace: "onsite" }), placeEnv)).result.isError);
+  const matches = await call("match_jobs", { ...criteria, skills: ["python"], remote: true }, placeEnv);
+  assert.deepEqual(ids(matches), ids(remote));
+}
+assert.deepEqual(ids(await search({ exclude_companies: [] })), ids(await search({})));
+assert((await respond(data, request("find_jobs", { exclude_companies: [""] }), env)).result.isError);
 const remotePage = await search({ remote: true, limit: 1 });
 assert.deepEqual(remotePage.applied_aliases, { remote: "workplace" });
 assert.deepEqual(ids(await search({ workplace: "remote", cursor: remotePage.next_cursor })), [c.id]);

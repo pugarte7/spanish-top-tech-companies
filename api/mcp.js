@@ -32,7 +32,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.7.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.7.1" };
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -128,6 +128,7 @@ const TOOLS = {
                    "role, region or remote, workplace, level, the person's years of experience, company " +
                    "and minimum salary. Searches omit postings older than 90 days unless include_older or an explicit date window is supplied. " +
                    "Unknown or conflicting filters return an error. Read rank for global order. " +
+                   "Start with compact: true. Ask get_jobs for the full details of shortlisted IDs. " +
                    "The answer groups jobs by employer, with its median base " +
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
                    "read from the posting, its keywords (skills, tools, industries and spoken languages " +
@@ -1230,6 +1231,17 @@ function compileSkill(label) {
 export async function findJobs(data, input = {}, env = {}, profile = false) {
   const schema = (profile ? TOOLS.match_jobs : TOOLS.find_jobs).define(data).inputSchema;
   const { args, applied } = searchArguments(input, schema.properties);
+  // A wider search without a home city starts in Spain. Normalize before
+  // pagination so later pages can use the explicit equivalents.
+  if (args.location_scope === "spain" || args.location_scope === "international") {
+    const remote = REMOTE_PLACE.test(words(args.region));
+    if (remote) {
+      if (!blank(args.workplace) && resolveWorkplace(args.workplace) !== "remote")
+        throw new QueryError("The region requests remote work but workplace requires attendance. Choose one mode.");
+      args.workplace = "remote";
+    }
+    if (blank(args.region) || remote) args.region = "spain";
+  }
   const workplace = resolveWorkplace(args.workplace);
   const [regionRead, inRegion, inCity] = regionFilter(data, args.region, workplace, args.location_scope);
   const regionAsked = blank(args.region) ? null : String(args.region);
