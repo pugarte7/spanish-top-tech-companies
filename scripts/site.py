@@ -861,8 +861,11 @@ LEGAL = {
              "stores nothing in your browser, keeps no IP address and records no sessions. "
              "Your browser keeps, in its own "
              "storage, only the theme you chose; that never "
-             "leaves your device. The MCP server at /mcp stores nothing about you, its job tools "
-             "included; PostHog counts each call: the tool, the filters or the posting asked "
+             "leaves your device. To slow down continuous background requests, /mcp uses a "
+             "temporary code derived from the IP address and the client software. Each cache entry "
+             "expires within six hours and ten minutes of its last update. Neither the address nor "
+             "the code goes to PostHog. PostHog counts calls and pauses and samples response "
+             "times and sizes. It records the tool, the filters or the posting asked "
              "for, how many results it found, whether an application was sent or why not when "
              "your agent reports it, and what sending took (the browser tool it used, steps such "
              "as attaching the CV twice, and a short note about the job board, never about you), "
@@ -939,9 +942,12 @@ LEGAL = {
              "que carga. No pone cookies ni guarda nada en tu "
              "navegador, no conserva tu dirección IP y no graba sesiones. Tu navegador guarda, "
              "en su propio almacenamiento, solo el tema que "
-             "elegiste; eso no sale de tu dispositivo. El servidor MCP "
-             "de /mcp no guarda nada sobre ti, tampoco sus herramientas de ofertas; PostHog cuenta "
-             "cada llamada: la herramienta, los filtros o la oferta que se piden, cuántos "
+             "elegiste. Eso no sale de tu dispositivo. Para frenar las peticiones continuas en "
+             "segundo plano, /mcp usa un código temporal derivado de la dirección IP y del programa "
+             "que se conecta. Cada registro de la caché caduca en un máximo de seis horas y diez "
+             "minutos desde su última actualización. Ni la IP ni el código se envían a PostHog. "
+             "PostHog cuenta llamadas y pausas y mide el tiempo y tamaño de una muestra de "
+             "respuestas. Registra la herramienta, los filtros o la oferta que se piden, cuántos "
              "resultados encuentra, si una candidatura se envió o por qué no cuando tu agente lo "
              "cuenta, y qué hizo falta para enviarla (el navegador que usó, pasos como adjuntar "
              "el CV dos veces y una nota breve sobre el portal de empleo, nunca sobre ti), "
@@ -1211,8 +1217,7 @@ def agents_note() -> str:
             "where sending fails. application_guide gives the procedure and a template for the notes "
             "you keep for the user: a file such as ~/job-search.md if you have a filesystem, "
             "your memory otherwise. Each call sends the site only its own arguments (what was "
-            "searched, the ids of postings to leave out), counted as anonymous usage statistics; "
-            "it stores nothing about the user, and their CV, their answers and the applications "
+            "searched, the ids of postings to leave out). Their CV, their answers and the applications "
             "sent stay with you. You write the cover letter "
             "and the answers from the CV they gave you; questions marked for the person are "
             "theirs to answer, and a privacy or data-processing consent is accepted only with "
@@ -1290,7 +1295,7 @@ them the steps under Tools. The code is open at {REPO}.
 
 ## Tools
 
-- [MCP server]({SITE}/mcp): always on, Streamable HTTP, no sign-in; protocol 2026-07-28 and the handshake versions back to 2024-11-05; salary tools `salary_stats`, `top_companies`, `company_salaries`, `list_filters`, `salary_benchmark`. Use `job_changes`, `company_hiring` and `market_insights` for recent observations. Job tools include `match_jobs`, `get_jobs`, `compare_jobs`, `similar_jobs`, `check_jobs`, `application_requirements` and `find_jobs` (query, role, region or remote, workplace, location_scope, sort_by, diversify, seniority, the person's years of experience, company, min_salary_eur (published annual EUR base minimum by default, salary_mode=compatible also accepts a maximum or a role median estimate), `exclude` for the ids already applied to, limit; each posting with the roles its title reads as, its level (from the title, else from the years asked), its workplace (from the board, the location or the description), the years of experience its description asks, the keywords its description names (skills, tools, industries, spoken languages) and the company's median base for the role), `job_questions` (one posting's application form read live from its board, each question marked for the person or the agent, the posting text marked untrusted, the apply URL) `report_application` (id, status sent, uncertain, failed or handed_over, reason, and optionally what sending took: browser, steps, attempts, notes; the outcome of each application, nothing about the person), and `application_guide` (the procedure and a template for the notes the agent keeps for the person). `query` matches any of its words in the title or among the keywords, synonyms included (SRE, site reliability; golang, go), postings matching more of the words first, then rarer words and title matches, so a stack such as "angular typescript" works; `role` also takes specializations such as DevOps, SRE, backend or frontend, which Levels.fyi counts as software-engineer; with no match, `find_jobs` suggests the closest postings and says which filter they miss. The server stores nothing about the person
+- [MCP server]({SITE}/mcp): always on, Streamable HTTP, no sign-in; protocol 2026-07-28 and the handshake versions back to 2024-11-05; salary tools `salary_stats`, `top_companies`, `company_salaries`, `list_filters`, `salary_benchmark`. Use `job_changes`, `company_hiring` and `market_insights` for recent observations. Job tools include `match_jobs`, `get_jobs`, `compare_jobs`, `similar_jobs`, `check_jobs`, `application_requirements` and `find_jobs` (query, role, region or remote, workplace, location_scope, sort_by, diversify, seniority, the person's years of experience, company, min_salary_eur (published annual EUR base minimum by default, salary_mode=compatible also accepts a maximum or a role median estimate), `exclude` for the ids already applied to, limit; each posting with the roles its title reads as, its level (from the title, else from the years asked), its workplace (from the board, the location or the description), the years of experience its description asks, the keywords its description names (skills, tools, industries, spoken languages) and the company's median base for the role), `job_questions` (one posting's application form read live from its board, each question marked for the person or the agent, the posting text marked untrusted, the apply URL) `report_application` (id, status sent, uncertain, failed or handed_over, reason, and optionally what sending took: browser, steps, attempts, notes; the outcome of each application, nothing about the person), and `application_guide` (the procedure and a template for the notes the agent keeps for the person). `query` matches any of its words in the title or among the keywords, synonyms included (SRE, site reliability; golang, go), postings matching more of the words first, then rarer words and title matches, so a stack such as "angular typescript" works; `role` also takes specializations such as DevOps, SRE, backend or frontend, which Levels.fyi counts as software-engineer; with no match, `find_jobs` suggests the closest postings and says which filter they miss. The server does not store CVs or application answers
 - [Agent skill]({REPO}/tree/{BRANCH}/skills/tech-pay-spain): SKILL.md for Hermes and other agentskills.io agents; also at [{SITE}/.well-known/skills/index.json]({SITE}/.well-known/skills/index.json), installed in Hermes with `hermes skills install well-known:{SITE}/.well-known/skills/tech-pay-spain`
 
 ## Optional
