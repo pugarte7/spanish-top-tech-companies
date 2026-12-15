@@ -46,7 +46,7 @@ const first = await search({ limit: 1, compact: true });
 assert(first.next_cursor && !first.salary_note);
 const next = await search({ limit: 2, cursor: first.next_cursor, fields: ["workplace"] });
 assert(!next.next_cursor && new Set([...ids(first), ...ids(next)]).size === 3);
-assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "title", "workplace"]);
+assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "rank", "title", "workplace"]);
 for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:"python"},
   {include_older:"false"}, {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
   assert((await respond(data, request("find_jobs", args), env)).result.isError);
@@ -224,6 +224,38 @@ assert.equal((await queryCatalog("find_jobs", { company: "Dormant" })).event.emp
 const unknownEmployer = await queryCatalog("find_jobs", { company: "ClickHose" });
 assert.equal(unknownEmployer.event.empty_reason, "company_not_listed");
 assert.deepEqual(unknownEmployer.out.no_match.company_suggestions, ["ClickHouse"]);
+// Estimates carry the sample used for the decision, also for custom fields
+// and for salary-based ordering without a minimum.
+for (const n of [1, 4, 5]) {
+  const salaryData = { ...data, companies: [{ name: "Example", levels: "example" }] };
+  const salaryEnv = { ...mixed([{ ...c, slug: "example" }]), companies: { ...companies,
+    fields: ["c", "n", "median"], cells: { "software-engineer||": [[0, n, 70000]] } } };
+  const estimated = async args => (await respond(salaryData, request("find_jobs", args), salaryEnv)).result.structuredContent;
+  assert.equal((await estimated({ min_salary_eur: 60000 })).matches, 0);
+  for (const options of [{ min_salary_eur: 60000, salary_mode: "compatible" }, { sort_by: "salary" }]) {
+    for (const format of [{ compact: true }, { fields: ["location"] }]) {
+      const response = await estimated({ ...options, ...format });
+      const [row] = flatJobs(response);
+      assert.equal(row.salary_match ?? row.salary_basis, "estimate");
+      assert.equal(row.rank, 1);
+      assert.deepEqual(row.salary_context, { role: "software-engineer", for_this_role: true,
+        company_median_base_eur: 70000, people: n, few: n < 5 });
+      assert.match(response.salary_note, /sample size/);
+    }
+  }
+}
+const wd = { ...b, id: "workday:test/wd1/jobs:9", ats: "workday" };
+for (const options of [{}, { compact: true }, { fields: ["salary"] }]) {
+  const response = await call("find_jobs", options, mixed([wd, c]));
+  const row = flatJobs(response).find(j => j.id === wd.id);
+  assert.equal(row.account_required, true);
+  assert.equal(row.manual_step, "sign_in");
+  assert.equal(row.url, wd.url);
+  assert.match(response.application_note, /before collecting/);
+  assert(!flatJobs(response).find(j => j.id === c.id).manual_step);
+}
+for (const tool of ["get_jobs", "compare_jobs"])
+  assert.equal((await call(tool, { ids: [wd.id] }, mixed([wd]))).results[0].manual_step, "sign_in");
 const teams = Array.from({ length: 10 }, (_, n) => job(n + 11, ["python"], {
   company: n < 6 ? "First" : "Team " + n,
   salary: { ...a.salary, min: 70000 - n * 1000, max: 90000 - n * 1000 }, posted_at: a.posted_at,

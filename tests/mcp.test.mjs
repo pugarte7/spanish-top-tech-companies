@@ -1946,9 +1946,17 @@ report("a posting its board says has closed is not_found, a board that failed up
   /whether it is still open/.test(closed.content[0].text), [closedKind.$mcp_error_type, downKind.$mcp_error_type]);
 
 // --- What agents reported, handed out with the form ------------------------------------
-report("workday: a refusal gives the address of the posting's public data, to read from the agent's side",
+report("workday: a refusal keeps the public metadata link and puts sign-in before collecting answers",
   busy.posting_data.url === `${WD}/Busy_R-42900` && busy.posting_data.untrusted === true &&
-  /fetch posting_data from your side/.test(busy.form_source), busy.posting_data);
+  busy.manual_step === "sign_in" && /Do not retry/.test(busy.next.steps[0]) &&
+  /let the person sign in/.test(busy.next.steps[0]) && /Never request credentials/.test(busy.next.steps[0]) &&
+  workday.manual_step === "sign_in" && sharedWorkday.manual_step === "sign_in", busy.next.steps);
+const workdayChecks = (await run("application_requirements", { ids: ["workday:bbva/wd3/BBVA:R-42900",
+  "workday:bbva/wd3/BBVA:R-99999"] }, { jobs: more })).structuredContent.results;
+report("Workday requirements distinguish a refused read from a closed position",
+  workdayChecks[0].manual_step === "sign_in" && workdayChecks[0].board_refused === 429 &&
+  workdayChecks[0].question_count === null && workdayChecks[0].apply_url === busy.apply_url &&
+  workdayChecks[1].status === "closed" && !workdayChecks[1].manual_step, workdayChecks);
 report("greenhouse hands out what agents reported: the emailed code",
   gh.board_notes.notes.some((n) => /8-character security code/.test(n)) && /agents reported/.test(gh.board_notes.from), gh.board_notes);
 

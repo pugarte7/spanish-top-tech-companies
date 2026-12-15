@@ -77,7 +77,7 @@ export const extraFilters = {
   include_first_seen: { type: "boolean", description: "For undated jobs use the first index observation in date filters and newest order. Defaults to false." },
   compact: { type: "boolean", description: "Recommended for the first search. Returns a shortlist with IDs for get_jobs." },
   fields: { type: "array", items: { type: "string", enum: outputFields }, minItems: 1,
-    description: "Select result fields. ID, title, company and match evidence are always available." },
+    description: "Select result fields. ID, rank, title, company, sign-in requirements and evidence for salary estimates are always included when relevant." },
   cursor: { type: "string", description: "next_cursor from the same search and index. Repeat the filters." },
 };
 
@@ -143,10 +143,19 @@ export function constraints(args, index, compile, employerFilter, profile) {
 }
 
 export function project(job, fields) {
-  const keys = fields.length ? fields : ["rank", "location", "workplace", "workplace_source", "posted_at", "first_seen", "salary", "seniority",
-    "salary_sort_eur", "salary_basis"];
-  return Object.fromEntries(["id", "company", "title", ...keys, "older_than_90_days", "long_open", "board_last_read_at", "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against"]
+  const keys = fields.length ? fields : ["location", "workplace", "workplace_source", "posted_at", "first_seen", "salary", "seniority"];
+  const result = Object.fromEntries(["id", "company", "title", "rank", ...keys, "older_than_90_days", "long_open", "board_last_read_at",
+    "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against", "salary_sort_eur", "salary_basis",
+    "account_required", "manual_step"]
     .filter(k => job[k] != null).map(k => [k, job[k]]));
+  // Keep the basis of an estimate even when only a location or title was
+  // requested. Explicit salary_context still returns the complete record.
+  if ((job.salary_match === "estimate" || job.salary_basis === "estimate") && !result.salary_context) {
+    const { role, for_this_role, company_median_base_eur, people, few } = job.salary_context;
+    result.salary_context = { role, for_this_role, company_median_base_eur, people, few };
+  }
+  if (job.manual_step) result.url = job.url;
+  return result;
 }
 
 // Stateless cursors bind the offset to this snapshot and the same filter values.

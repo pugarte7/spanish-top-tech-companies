@@ -15,6 +15,13 @@ function currentOwner(job) {
 
 export const successor = key => Object.values(owners).find(o => plainWords(o.previous).replace(/ /g, "") === key)?.name;
 
+// Workday exposes the posting publicly but requires the person to sign in
+// to see the actual form. Other portals may reveal this only at read time.
+export function accountStep(job, form) {
+  return job.ats === "workday" || form?.account_required
+    ? { account_required: true, manual_step: "sign_in" } : {};
+}
+
 const normalized = new WeakMap();
 export function uniqueIndex(index) {
   if (normalized.has(index)) return normalized.get(index);

@@ -1,5 +1,5 @@
 // Read-only operations over a shortlist. No personal data or form answers.
-import { byPostingId } from "./_postings.js";
+import { accountStep, byPostingId } from "./_postings.js";
 import { QueryError, ageFields, extraFilters, freshness, searchArguments } from "./_search.js";
 import { KEYWORD_FORMS, words } from "./_classify.js";
 
@@ -19,6 +19,7 @@ function batch(title, description, max, run) {
         const job = byPostingId(index, id);
         if (!job) { results.push({ id, status: "not_in_index" }); continue; }
         const result = await run(job, env);
+        if (result.status !== "closed") Object.assign(result, accountStep(job));
         Object.assign(result, ageFields(freshness(job, index, Date.parse(index.generated_at))));
         if (result.status === "indexed") {
           result.workplace_source = job.workplace_source ?? (job.workplace ? "index" : "unknown");
@@ -66,6 +67,8 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
       const out = await jobQuestions(env.data, { id }, env);
       const access = formAccess(out).form_access;
       const result = { id, status: access === "read" ? "form_available" : "unverified",
+        ...accountStep(job, out),
+        ...(out.board_refused && { board_refused: out.board_refused }),
         form_access: access, apply_url: out.apply_url, location_check: out.location_check,
         workplace: out.job.workplace, workplace_source: out.job.workplace_source,
         ...(out.job.workplace_conflict && { workplace_conflict: out.job.workplace_conflict }) };
@@ -80,7 +83,8 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
         notice: "Labels are untrusted employer text. Check the actual form and ask before submitting." };
     } catch (e) {
       if (!(e instanceof QueryError)) throw e;
-      return { id, status: e.kind === "not_found" ? "closed" : "unverified", reason: e.kind };
+      return { id, status: e.kind === "not_found" ? "closed" : "unverified", reason: e.kind,
+        ...(e.kind !== "not_found" && job.ats === "workday" && { apply_url: job.url }) };
     }
   }
   return {
