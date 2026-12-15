@@ -640,6 +640,9 @@ def job_boards(data: dict, cells: dict) -> dict:
         board = known.get(company.get("levels"))
         if not board:
             continue
+        owner = lib.BOARD_OWNERS.get(f"{board['ats']}:{board['board']}".lower())
+        if owner and owner["levels"] != company.get("levels"):
+            continue
         median, n = medians.get(i, (None, 0))
         tier = ("C" if median is None
                 else "A" if median >= data["threshold"] and n >= data["min_ranked"]
@@ -657,7 +660,8 @@ def job_boards(data: dict, cells: dict) -> dict:
     boards_taken = {(e["ats"], e["board"].lower()) for e in out}
     names_taken = {e["name"].casefold() for e in out}
     by_levels = {c.get("levels"): c["name"] for c in data["companies"] if c.get("levels")}
-    for entry in remote.values():
+    for key, entry in remote.items():
+        entry.update(lib.BOARD_OWNERS.get(key.lower(), {}))
         name = by_levels.get(entry.get("levels"), entry["name"])
         if (entry["ats"], entry["board"].lower()) in boards_taken or name.casefold() in names_taken:
             continue

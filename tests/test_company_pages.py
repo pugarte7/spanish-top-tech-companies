@@ -70,6 +70,9 @@ for lang, words in (("es", ("Ofertas de trabajo en <mark>Acme</mark>", "ofertas 
         assert word in text, (lang, word)
     assert "<b>5</b>" in text and "<li><span>Software Engineer</span><b>3</b></li>" in text, lang
     assert 'href="https://boards.greenhouse.io/acme"' in text, lang
+    assert '>https://spanishtoptechcompanies.com/mcp</code>' in text, lang
+    assert 'id="setup-agent"' in text and 'data-copy="mcp"' in text and 'data-copy="setup"' in text, lang
+    assert 'data-manual="' in text and 'role="status"' in text, lang
     # Three figures at most: the total, the remote ones, one place.
     assert text.count("<div><b>") == 3 and "Catalonia" not in text and "Cataluña" not in text, lang
     # Nothing of a posting: no title, address, id, place or word of its own.
