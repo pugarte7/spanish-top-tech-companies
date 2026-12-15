@@ -128,70 +128,14 @@ function figures() {
 }
 
 // --- copy, theme, clicks ----------------------------------------------------------
-const agent = document.getElementById("setup-agent");
-if (agent) {
-  const instructions = document.getElementById("setup-instructions");
-  const snippet = instructions.querySelector(".copy-box");
-  const docs = instructions.querySelector("a");
-  const showGuide = () => {
-    const { hint, snippet: text, docs: url } = agent.selectedOptions[0].dataset;
-    instructions.hidden = !agent.value;
-    instructions.querySelector("[role=status]").textContent = hint || "";
-    snippet.hidden = !text;
-    snippet.querySelector("code").textContent = text || "";
-    snippet.querySelector(".copy-status").textContent = "";
-    const button = snippet.querySelector("button");
-    button.textContent = button.dataset.label;
-    docs.hidden = !url;
-    if (url) docs.href = url;
-    else docs.removeAttribute("href");
-  };
-  agent.hidden = false;
-  showGuide();
-  agent.onchange = () => {
-    showGuide();
-    if (agent.value) send("agent_setup", { agent: agent.value });
-  };
-}
-
-// The visible text is the copy source. It remains selectable without JS,
-// without the Clipboard API and when the browser denies clipboard access.
+// Only the buttons: on 2026-11-20 <body> matched too, and any click wrote "Copiado" over the page's name.
 for (const button of document.querySelectorAll("button[data-copy]")) {
-  const box = button.closest(".copy-box");
-  const code = box.querySelector("code");
-  const status = box.querySelector(".copy-status");
-  const what = button.dataset.copy;
-  let reset;
-  button.hidden = false;
   button.onclick = async () => {
-    const text = code.textContent;
-    const client = agent?.value;
-    clearTimeout(reset);
-    status.textContent = "";
-    status.classList.remove("manual");
-    button.textContent = button.dataset.label;
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch (error) {
-      if (code.textContent !== text) return;
-      status.classList.add("manual");
-      status.textContent = box.closest(".one").dataset.manual;
-      code.focus();
-      window.getSelection()?.selectAllChildren(code);
-      const reason = !navigator.clipboard?.writeText ? "unavailable" :
-        error?.name === "NotAllowedError" ? "denied" : "other";
-      send("copy_failed", { what, reason });
-      return;
-    }
-    if (what === "mcp") send("copy", { what });
-    else send("setup_copy", { agent: client });
-    if (code.textContent !== text) return;
-    button.textContent = document.body.dataset.sayCopied;
-    status.textContent = document.body.dataset.sayCopied;
-    reset = setTimeout(() => {
-      button.textContent = button.dataset.label;
-      status.textContent = "";
-    }, 1800);
+    try { await navigator.clipboard.writeText(button.dataset.copy); } catch { return; }
+    send("copy", { what: "mcp" });
+    const label = button.querySelector("span");
+    label.textContent = document.body.dataset.sayCopied;
+    setTimeout(() => { label.textContent = document.body.dataset.sayCopy; }, 1600);
   };
 }
 

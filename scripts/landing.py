@@ -15,7 +15,6 @@ company_pages.py writes its pages inside the same shell().
 from __future__ import annotations
 
 import html
-import json
 import re
 
 REPO = "https://github.com/pugarte7/spanish-top-tech-companies"
@@ -59,13 +58,9 @@ TEXT = {
         "agents": "tu agente", "cta": "Conéctalo a tu agente", "github": "Ver en GitHub",
         "stars": "{n} estrellas en GitHub", "theme": "Modo claro u oscuro", "mascot": "Mascota: España con dos ojos y seis brazos que envían CVs",
         "stats": ("llamadas de agentes, en directo", "ofertas abiertas hoy", "empresas"),
-        "connect": ("Conéctalo", "Copia el enlace o elige tu agente para ver los pasos.",
-                    "Servidor MCP remoto. **Sin registro ni claves.**"),
-        "copied": "Copiado",
-        "copy_link": "Copiar enlace", "copy_setup": "Copiar configuración",
-        "manual": "No se pudo copiar. Mantén pulsado el texto o selecciónalo y elige Copiar.",
-        "choose": "Configurar por agente", "other": "Otro agente MCP", "guide": "Guía oficial",
-        "try": "Para probarlo, pide a tu agente «Busca tres ofertas en remoto desde España».",
+        "connect": ("Conéctalo", "Un minuto, con el agente que ya usas.",
+                    "Pégalo en el chat de tu agente, o añádelo como servidor MCP. **Sin registro ni claves.**"),
+        "copy": "Copiar", "copied": "Copiado",
         "how": ("Cómo funciona", "Tu agente hace el trabajo, tú decides."),
         "steps": (("Conéctalo", "Un enlace en tu agente. **Sin registro, sin claves y sin instalar nada.**"),
                   ("Pídele ofertas", "«Backend en remoto por encima de 60k»: busca entre las ofertas de hoy y te "
@@ -103,13 +98,9 @@ TEXT = {
         "agents": "your agent", "cta": "Connect it to your agent", "github": "See it on GitHub",
         "stars": "{n} stars on GitHub", "theme": "Light or dark mode", "mascot": "Mascot: Spain with two eyes and six arms sending CVs",
         "stats": ("agent calls, live", "open postings today", "companies"),
-        "connect": ("Connect it", "Copy the link or choose your agent for setup instructions.",
-                    "Remote MCP server. **No sign-up, no keys.**"),
-        "copied": "Copied",
-        "copy_link": "Copy link", "copy_setup": "Copy configuration",
-        "manual": "Couldn’t copy. Touch and hold the text or select it and choose Copy.",
-        "choose": "Set up your agent", "other": "Another MCP agent", "guide": "Official guide",
-        "try": "To test it, ask your agent “Find three jobs I can do remotely from Spain.”",
+        "connect": ("Connect it", "One minute, with the agent you already use.",
+                    "Paste it into your agent's chat, or add it as an MCP server. **No sign-up, no keys.**"),
+        "copy": "Copy", "copied": "Copied",
         "how": ("How it works", "Your agent does the work, you decide."),
         "steps": (("Connect it", "One link in your agent. **No sign-up, no keys, nothing to install.**"),
                   ("Ask it for jobs", "“Remote backend above 60k”: it searches today's postings and tells you **what "
@@ -173,70 +164,18 @@ def cta(lang: str) -> str:
     return f'<a class="cta" href="#conectar" data-track="cta">{html.escape(TEXT[lang]["cta"])} {ARROW_ICON}</a>'
 
 
-def agent_options(lang: str) -> str:
-    """Keep instructions, commands and the plain URL on the same endpoint."""
-    es = lang == "es"
-    url = f"https://{MCP}"
-    terminal = "Ejecuta este comando en la terminal." if es else "Run this command in your terminal."
-    cursor = {"mcpServers": {"tech-pay-spain": {"url": url}}}
-    guides = [
-        ("instinct", "Instinct", "Pega esta petición en el chat." if es else "Paste this request into the chat.",
-         ("Añade este servidor MCP remoto " if es else "Add this remote MCP server ") + url, ""),
-        ("claude", "Claude Desktop / Cowork",
-         "En Personalizar, abre Conectores. Añade un conector personalizado y pega el enlace de arriba." if es else
-         "In Customize, open Connectors. Add a custom connector and paste the link above.", "",
-         "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"),
-        ("claude-code", "Claude Code", terminal, f"claude mcp add --transport http tech-pay-spain {url}",
-         "https://code.claude.com/docs/en/mcp"),
-        ("codex", "Codex", terminal, f"codex mcp add tech-pay-spain --url {url}",
-         "https://developers.openai.com/codex/mcp/"),
-        ("cursor", "Cursor",
-         "Añade tech-pay-spain a mcpServers en ~/.cursor/mcp.json. Conserva los demás servidores." if es else
-         "Add tech-pay-spain to mcpServers in ~/.cursor/mcp.json. Keep your other servers.",
-         json.dumps(cursor, indent=2), "https://cursor.com/guides/coding-agent-mcp"),
-        ("hermes", "Hermes", terminal, f"hermes mcp add tech-pay-spain --url {url}",
-         "https://github.com/NousResearch/hermes-agent/blob/main/website/docs/user-guide/features/mcp.md"),
-        ("grok", "Grok Build", terminal, f"grok mcp add --transport http tech-pay-spain {url}",
-         "https://docs.grok.com/build/features/mcp-servers"),
-        ("chatgpt", "ChatGPT",
-         "En la web, si tu espacio permite crear apps, abre Apps en Ajustes. Crea una conexión MCP con el enlace de arriba y sin autenticación." if es else
-         "On the web, if your workspace allows app creation, open Apps in Settings. Create an MCP connection with the link above and no authentication.",
-         "", "https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"),
-        ("other", TEXT[lang]["other"],
-         "Añade un servidor MCP remoto de tipo Streamable HTTP. Pega el enlace de arriba y elige sin autenticación." if es else
-         "Add a remote Streamable HTTP MCP server. Paste the link above and choose no authentication.", "", ""),
-    ]
-    e = html.escape
-    return "".join(f'<option value="{key}" data-hint="{e(hint)}" data-snippet="{e(snippet)}" '
-                   f'data-docs="{e(docs)}">{e(name)}</option>' for key, name, hint, snippet, docs in guides)
-
-
 def connect(lang: str) -> str:
     """The section with the link to copy, the one thing every page asks for."""
     t = TEXT[lang]
     e = html.escape
-    def copy_box(kind: str, label: str, value: str = "") -> str:
-        return f"""<div class="copy-box"{'' if value else ' hidden'}>
-      <div class="copy-row">
-        <code dir="ltr" tabindex="0">{e(value)}</code>
-        <button class="copy" type="button" data-copy="{kind}" data-label="{e(label)}" hidden>{e(label)}</button>
-      </div>
-      <div class="copy-status" role="status"></div>
-    </div>"""
-
+    logos = "".join(f'<img src="/agents/{file}" alt="{e(name)}" title="{e(name)}" width="28" height="28" '
+                    f'loading="lazy">' for name, file in AGENTS)
     return f"""<section class="block" id="conectar">
   <h2>{e(t['connect'][0])}</h2><p>{e(t['connect'][1])}</p>
-  <div class="one" data-manual="{e(t['manual'])}">
-    {copy_box('mcp', t['copy_link'], 'https://' + MCP)}
+  <div class="one">
+    <button class="copy" type="button" data-copy="https://{MCP}"><code>{MCP}</code><span>{e(t['copy'])}</span></button>
     <small>{ink(t['connect'][2])}</small>
-    <select id="setup-agent" hidden aria-label="{e(t['choose'])}" aria-controls="setup-instructions">
-      <option value="">{e(t['choose'])}</option>{agent_options(lang)}
-    </select>
-    <div id="setup-instructions" hidden>
-      <p><span role="status"></span> <a hidden target="_blank" rel="noopener">{e(t['guide'])}</a></p>
-      {copy_box('setup', t['copy_setup'])}
-      <p>{e(t['try'])}</p>
-    </div>
+    <div class="logos">{logos}</div>
   </div>
 </section>"""
 
@@ -269,7 +208,7 @@ def shell(lang: str, *, title: str, share: str, description: str, head: str, ver
 <link rel="preload" href="/fonts/InterTight-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/landing.css?v={version}">
 </head>
-<body data-lang="{lang}" data-say-copied="{e(t['copied'])}" data-mascot="{e(t['mascot'])}">
+<body data-lang="{lang}" data-say-copy="{e(t['copy'])}" data-say-copied="{e(t['copied'])}" data-mascot="{e(t['mascot'])}">
 <div class="page">
 <nav class="nav wrap">
   <span class="langs">{langs}</span>
