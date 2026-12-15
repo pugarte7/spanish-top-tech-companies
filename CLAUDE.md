@@ -190,7 +190,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
 - The agent calls on the home page come from `/api/calls`, PostHog's count of
   `$mcp_tool_call` without `internal` ones, about a minute late, so there is
   no counter of our own to run. It needs `POSTHOG_PERSONAL_API_KEY` on the
-  deployment; without it the page leaves the figure out.
+  deployment. During a PostHog outage a cold deployment can use the optional
+  `MCP_CALLS_SNAPSHOT` JSON with `calls` from the exact query in `api/calls.js`
+  and `at` in Unix milliseconds. The server refreshes in the background,
+  prefers newer readings and discards anything over seven days old.
 - The tab icon, the link previews and the card of Hermes' catalog
   (`hermes-plugin/assets/catalog-card.png`) are drawn by
   `tests/site/og-image.mjs` (`npm run og`); run it after a change to the
