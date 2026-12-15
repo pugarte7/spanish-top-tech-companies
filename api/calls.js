@@ -4,42 +4,69 @@
 // (`internal`). Reading PostHog means no counter of our own to run; an event
 // takes up to a minute to reach it, so this is the real total a moment ago.
 //
-// The page asks once a minute. The CDN keeps an answer 30 s and serves it while
-// it fetches the next, so PostHog is asked at most twice a minute per region
-// however many readers there are. `refresh: force_blocking` matters: without it
-// PostHog answers from its own cache and the count stands still for hours.
+// The page asks once a minute. Keep the last successful total across requests
+// and refresh it in the background. A slow query used to hide the whole column
+// for anyone opening the site while PostHog took over eight seconds to reply.
 //
 // It needs POSTHOG_PERSONAL_API_KEY on the deployment, a personal key with the
-// `query:read` scope on this project only. Without it, or when PostHog fails or
-// its hourly budget runs out, the answer is { calls: null } and the page keeps
-// the figure it has, or leaves it out.
+// `query:read` scope on this project only. Never store a failure as a count.
+import { getCache, waitUntil } from "@vercel/functions";
+
 const HOST = "https://eu.posthog.com", PROJECT = 331969;
 const QUERY = "SELECT count() FROM events WHERE event = '$mcp_tool_call' " +
               "AND timestamp >= toDateTime('2026-11-01 00:00:00') " +
               "AND ifNull(toString(properties.internal), '') != 'true'";
 
-export default {
-  async fetch() {
-    // 200 with no count: an error status would put a failed request in every reader's console.
-    const none = () => Response.json({ calls: null }, { headers: { "Cache-Control": "no-store" } });
-    const key = process.env.POSTHOG_PERSONAL_API_KEY;
-    if (!key) return none();
+const FRESH_MS = 30_000;
+const KEEP_SECONDS = 7 * 86400;
+const valid = n => Number.isSafeInteger(n) && n > 0;
+
+export function counter({ cache, request = fetch, now = Date.now, background = waitUntil }) {
+  let latest, pending;
+  async function refresh(key) {
     try {
-      const r = await fetch(`${HOST}/api/projects/${PROJECT}/query/`, {
+      const r = await request(`${HOST}/api/projects/${PROJECT}/query/`, {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({ query: { kind: "HogQLQuery", query: QUERY }, refresh: "force_blocking", name: "mcp calls total" }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(25_000),
       });
       if (!r.ok) throw new Error(`PostHog answered ${r.status}`);
       const calls = (await r.json()).results?.[0]?.[0];
-      if (!Number.isInteger(calls)) throw new Error("no count");
-      return Response.json({ calls }, {
-        headers: { "Cache-Control": "public, max-age=30, s-maxage=30, stale-while-revalidate=600" },
-      });
+      if (!valid(calls)) throw new Error("no count");
+      latest = { calls, at: now() };
+      await cache.set("total", latest, { ttl: KEEP_SECONDS, name: "mcp-calls" });
     } catch (e) {
       console.error("calls:", e?.message ?? e);
-      return none();
     }
+  }
+
+  return async key => {
+    if (!key) return null;
+    if (!latest || now() - latest.at >= FRESH_MS) {
+      try {
+        const saved = await cache.get("total");
+        if (valid(saved?.calls) && Number.isFinite(saved.at) && saved.at <= now() &&
+            (!latest || saved.at > latest.at)) latest = saved;
+      } catch { /* a warm instance can still serve its own last reading */ }
+    }
+    if (latest && now() - latest.at < FRESH_MS) return latest.calls;
+    // Share one query even when several visitors arrive on a cold instance.
+    pending ??= refresh(key).finally(() => { pending = undefined; });
+    if (latest && now() - latest.at < KEEP_SECONDS * 1000) {
+      background(pending);
+      return latest.calls;
+    }
+    await pending;
+    return latest && now() - latest.at < KEEP_SECONDS * 1000 ? latest.calls : null;
+  };
+}
+
+const read = counter({ cache: getCache({ namespace: "mcp-calls-v1" }) });
+export default {
+  async fetch() {
+    const calls = await read(process.env.POSTHOG_PERSONAL_API_KEY);
+    return Response.json({ calls }, { headers: { "Cache-Control": calls === null
+      ? "no-store" : "public, max-age=30, s-maxage=30, stale-while-revalidate=600" } });
   },
 };

@@ -17,12 +17,13 @@ try {
       const page = await browser.newPage({ reducedMotion: "reduce", isMobile: true, hasTouch: true });
       page.setDefaultTimeout(5000);
       page.on("pageerror", e => errors.push(e.message));
+      let calls = 12345;
       await page.route("**/*", route => {
         const url = new URL(route.request().url());
         if (url.origin !== root) return route.abort();
         const file = "_site" + url.pathname + (url.pathname.endsWith("/") ? "index.html" : "");
         if (existsSync(file)) return route.fulfill({ path: file });
-        return route.fulfill({ json: { calls: 12345, stars: 123, postings: 6789, companies: 432 } });
+        return route.fulfill({ json: { calls, stars: 123, postings: 6789, companies: 432 } });
       });
       await page.goto(root + path);
       await page.evaluate(async () => {
@@ -36,48 +37,45 @@ try {
           },
         } });
       });
-      const checkWidth = async () => assert(await page.evaluate(() =>
-        document.documentElement.scrollWidth <= innerWidth &&
-        Array.from(document.querySelectorAll(".copy-row code")).every(c => c.scrollWidth <= c.clientWidth + 1)));
-      const copy = page.locator('[data-copy="mcp"]');
-      const select = page.locator("#setup-agent");
+      const copy = page.locator('#conectar button.copy');
+      assert.equal(await copy.getAttribute("data-copy"), endpoint);
+      assert.equal(await copy.locator("code").textContent(), new URL(endpoint).host + "/mcp");
+      assert.deepEqual(await page.locator("#conectar .logos img").evaluateAll(images => images.map(i => i.alt)),
+        ["Instinct", "Claude Code", "Codex", "Cursor", "Hermes", "Grok"]);
+      assert.equal(await page.locator("#conectar select").count(), 0);
+      if (path === "/" + lang + "/") {
+        const figure = page.locator('[data-stat="calls"] b');
+        const displayed = lang === "es" ? "12.345" : "12,345";
+        await page.waitForSelector('[data-stat="calls"] b[data-shown]');
+        assert.equal(await figure.textContent(), displayed);
+        calls = null;
+        await page.evaluate(() => window.calls());
+        assert(await figure.isVisible());
+        assert.equal(await figure.textContent(), displayed);
+      }
       for (const width of [320, 390, 768, 1366]) {
         await page.setViewportSize({ width, height: 844 });
-        await page.evaluate(() => { window.canCopy = false; window.events = []; });
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path + " at " + width);
+        await page.evaluate(() => { window.canCopy = false; window.events = []; window.copied = null; });
         await copy.tap();
-        assert.equal(await page.evaluate(() => getSelection().toString()), endpoint);
-        assert.match(await page.locator(".one > .copy-box .copy-status").innerText(), /Mantén|Touch/);
-        assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", { what: "mcp", reason: "denied" }]]);
-        await checkWidth();
-        await page.evaluate(() => { window.canCopy = true; window.events = []; });
+        assert.equal(await page.evaluate(() => window.copied), null);
+        assert.deepEqual(await page.evaluate(() => window.events), []);
+        await page.evaluate(() => { window.canCopy = true; });
         await copy.tap();
         assert.equal(await page.evaluate(() => window.copied), endpoint);
         assert.deepEqual(await page.evaluate(() => window.events), [["copy", { what: "mcp" }]]);
-        for (const id of ["instinct", "claude", "claude-code", "codex", "cursor", "hermes", "grok", "chatgpt", "other"]) {
-          await select.selectOption(id);
-          const button = page.locator('[data-copy="setup"]');
-          await checkWidth();
-          assert.equal(await button.isVisible(), !["other", "chatgpt", "claude"].includes(id));
-          if (!await button.isVisible()) continue;
-          await button.tap();
-          const snippet = await page.evaluate(() => window.copied);
-          assert(snippet.includes(endpoint));
-          if (id === "cursor") assert.equal(JSON.parse(snippet).mcpServers["tech-pay-spain"].url, endpoint);
-          assert.deepEqual(await page.evaluate(() => window.events.at(-1)), ["setup_copy", { agent: id }]);
-        }
-        await select.selectOption("");
-        assert(await page.locator("#setup-instructions").isHidden());
       }
-      await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
-      await select.selectOption("codex");
-      await page.locator('[data-copy="setup"]').tap();
-      assert.equal(await page.evaluate(() => getSelection().toString()), "codex mcp add tech-pay-spain --url " + endpoint);
-      assert.deepEqual(await page.evaluate(() => window.events.at(-1)), ["copy_failed", { what: "setup", reason: "unavailable" }]);
+      await page.evaluate(() => {
+        window.events = [];
+        Object.defineProperty(navigator, "clipboard", { value: undefined });
+      });
+      await copy.tap();
+      assert.deepEqual(await page.evaluate(() => window.events), []);
       await page.close();
     }
   }
   assert.deepEqual(errors, []);
-  console.log("Connection guides and clipboard passed in", browser.browserType().name());
+  console.log("Original connection section, call count and clipboard passed in", browser.browserType().name());
 } finally {
   await browser.close();
 }
