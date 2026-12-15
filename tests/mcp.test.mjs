@@ -536,11 +536,15 @@ report("without the companies table find_jobs still lists postings, with no sala
   /could not be read/.test(noTable.structuredContent.salary_note));
 const noTop = await quietly(() => run("top_companies", {}, { companies: async () => { throw new Error("404"); } }));
 report("without it the company tools say so", noTop.isError === true && /company-cells\.json/.test(noTop.content[0].text));
-report("best salary figure first, then the newest", (() => {
+// A company's postings are adjacent on the wire. rank is the global order,
+// and diversification intentionally changes that order for equally good fits.
+const rankedByFigure = (await run("find_jobs", { diversify: false })).structuredContent.jobs.sort((a, b) => a.rank - b.rank);
+report("without diversification, best salary figure first, then the newest", (() => {
   const figure = (j) => j.salary?.currency === "EUR" ? (j.salary.min + j.salary.max) / 2
     : j.salary_context?.for_this_role ? j.salary_context.company_median_base_eur : -1;
-  return everything.every((j, k) => k === 0 || figure(everything[k - 1]) > figure(j) ||
-    (figure(everything[k - 1]) === figure(j) && String(everything[k - 1].posted_at ?? "") >= String(j.posted_at ?? "")));
+  return rankedByFigure.length === everything.length && rankedByFigure.every((j, k, rows) =>
+    j.rank === k + 1 && (k === 0 || figure(rows[k - 1]) > figure(j) ||
+      (figure(rows[k - 1]) === figure(j) && String(rows[k - 1].posted_at ?? "") >= String(j.posted_at ?? ""))));
 })());
 const many = { ...index, jobs: Array.from({ length: 80 }, (_, k) => ({ ...index.jobs[0], id: `greenhouse:glovo:${k}`,
   title: `Backend Engineer ${k}` })) };
@@ -1858,17 +1862,22 @@ report("company_salaries answers for an employer known only by its board: no sal
   solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.groups.length === 0 &&
   /find_jobs with company 'Solo'/.test(solo.reason), solo);
 // The names agents asked for and the site holds written another way.
-const named = { ...data, employers: [{ name: "Trading212", url: "https://jobs.ashbyhq.com/trading212" },
+// Keep this board-only catalogue independent of new weekly salary entries.
+const named = { ...data, companies: [], employers: [{ name: "Trading212", url: "https://jobs.ashbyhq.com/trading212" },
   { name: "Palantir Technologies", url: "https://jobs.lever.co/palantir" }, { name: "Cast AI", url: "https://boards.greenhouse.io/castai" },
   { name: "Sigma Software", url: "https://x.example" }, { name: "Sigma Labs", url: "https://y.example" }] };
-const namedEnv = { jobs: { ...index, jobs: [...index.jobs, { ...soloJob, id: "ashby:trading212:1", company: "Trading212" }] }, companies: table };
+const namedEnv = { jobs: { ...index, jobs: [{ ...soloJob, id: "ashby:trading212:1", company: "Trading212" }] },
+  companies: { ...table, cells: { "||": [] } } };
 const employerOf = async (name) => { try { return (await company(named, name, {}, namedEnv)).company; } catch (e) { return e.message; } };
 report("an employer is found by its name whatever its spacing, and by its first words when one starts so",
   await employerOf("Trading 212") === "Trading212" && await employerOf("trading212") === "Trading212" &&
   await employerOf("Palantir") === "Palantir Technologies" && await employerOf("cast.ai") === "Cast AI" &&
-  /several|no salaries for a company named 'Sigma'/.test(await employerOf("Sigma")) &&
   /Close names on the site: .*Palantir Technologies/.test(await employerOf("Palantir Tech")),
-  [await employerOf("Trading 212"), await employerOf("Palantir"), await employerOf("cast.ai"), await employerOf("Sigma"), await employerOf("Palantir Tech")]);
+  [await employerOf("Trading 212"), await employerOf("Palantir"), await employerOf("cast.ai"), await employerOf("Palantir Tech")]);
+const exactName = { ...named, employers: [...named.employers, { name: "Sigma", url: "https://sigma.example" }] };
+report("an ambiguous employer prefix never overrides an exact name",
+  /several|no salaries for a company named 'Sigma'/.test(await employerOf("Sigma")) &&
+  (await company(exactName, "Sigma", {}, namedEnv)).company === "Sigma");
 const spacedName = flat(await answer(named, { jsonrpc: "2.0", id: 1, ...tool("find_jobs", { company: "Trading 212", limit: 5 }) }, namedEnv))
   .result.structuredContent;
 report("find_jobs takes a company's name whatever its spacing",
