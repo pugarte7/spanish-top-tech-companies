@@ -72,7 +72,7 @@ export const extraFilters = {
   visa_sponsorship: choice("yes", "no"),
   max_office_days: { type: "integer", minimum: 0, maximum: 7, description: "Maximum weekly office days. Unknown schedules are excluded." },
   sort_by: { ...choice("relevance", "newest", "salary"),
-    description: "Salary sorts published annual EUR base minima first, then ceilings, then employer estimates. Newest uses publication dates." },
+    description: "Salary sorts published annual EUR base minima first, then ceilings, then role estimates from at least two people at the company. Newest uses publication dates." },
   diversify: { type: "boolean", description: "In relevance order, spread equally relevant results across employers. Defaults to true for relevance." },
   include_first_seen: { type: "boolean", description: "For undated jobs use the first index observation in date filters and newest order. Defaults to false." },
   compact: { type: "boolean", description: "Recommended for the first search. Returns a shortlist with IDs for get_jobs." },

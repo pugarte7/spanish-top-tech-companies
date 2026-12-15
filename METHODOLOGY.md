@@ -11,6 +11,8 @@ Every Spanish submission the fetcher can read is a row of one private file: ever
 - **What is left out.** A base under 15.000 € a year (`MIN_BASE_EUR`): Spain's full-time minimum wage has been above it since 2023, so such a row is a monthly figure, a stipend or part-time.
 - **When.** Old salaries stay in. The page and llms.txt say the months they were reported in and the month by which half of them were, and the date shown is when the salaries were last read, not when the page was built.
 
+The MCP uses a company median to filter or rank job postings only when at least two people reported base pay for that role at that company in Spain. A single report remains visible for reference. In `top_companies` these companies appear last in alphabetical order. A posting's published salary range stands on its own.
+
 ## Software engineers per company
 
 Until 2026-11-01 the README had a table of **what each company pays a software engineer**, and the weekly digest still reports it: the median over every one on file for it, at any experience, and how many of them are at 60.000 € or more. The CSV underneath is wider: since 2026-10-14 it holds every Spanish submission the fetcher can read — every job family and every seniority — because the same file feeds the website. The slice these medians are of:

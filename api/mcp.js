@@ -34,7 +34,9 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.8.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.8.1" };
+// A single report is useful in a lookup, but cannot justify a pay recommendation.
+const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
 // (mcp_instructions) beside llms.txt: the server holds no text of its own.
 
@@ -82,7 +84,8 @@ const TOOLS = {
     define: (data) => ({ title: "Best-paying companies",
       description: "Every company the site's companies table lists for a selection, by median " +
                    "base, highest first, down to one salary; companies with fewer than " +
-                   `${data.min_ranked ?? 3} salaries in the selection come after the rest. Each says ` +
+                   `${data.min_ranked ?? 3} salaries in the selection come after the rest. ` +
+                   "Single reports appear last, alphabetically, for reference only. Each says " +
                    `how many people its figures come from, and few: true marks fewer than ${data.min_group}. ` +
                    "Use search to look one company up within the selection.",
       inputSchema: { type: "object", properties: {
@@ -178,7 +181,7 @@ const TOOLS = {
         salary_mode: { type: "string", enum: ["minimum", "compatible"], default: "minimum",
                        description: "With min_salary_eur, minimum requires a published floor. Compatible also " +
                          "accepts a published maximum reaching it or, without annual EUR base pay, the company's " +
-                         "median base for the role. Label these as possibilities or estimates." },
+                         "median base for the role from at least two people. Label these as possibilities or estimates." },
         exclude: { type: "array", items: { type: "string" }, description: "Job ids to leave out: " +
                    "postings already applied to, shown or turned down." },
         ...extraFilters,
@@ -540,7 +543,7 @@ const companyFigures = (data, a) => ({ ...figures(a), few: a.n < data.min_group 
 
 const fewNote = (data) => `few: true marks a figure from fewer than ${data.min_group} people, ` +
   "which only the site's companies table shows; from one person it is that person's salary, " +
-  `rounded to the nearest ${data.round_eur ?? 1000} EUR, so say so when quoting it. p25 and p75 ` +
+  `rounded to the nearest ${data.round_eur ?? 1000} EUR. Never recommend a company or job based on one report. p25 and p75 ` +
   `come only from ${data.quartile_min ?? data.min_group} or more people.`;
 
 export async function topCompanies(data, args = {}, env = {}) {
@@ -551,19 +554,23 @@ export async function topCompanies(data, args = {}, env = {}) {
   if (!found?.length) return { selection, result: null, reason: "no company has salaries for " +
     "this selection; widen it (drop region or years)", ...note };
   const want = norm(args.search);
-  const rows = [];
+  const rows = [], references = [];
   for (const r of found) {
     const a = rowOf(table, r), c = data.companies[a.c];
     if (want && !norm(c.name).includes(want)) continue;
-    rows.push({ company: c.name, url: c.url, ...companyFigures(data, a) });
+    const list = a.n >= MIN_PAY_REPORTS ? rows : references;
+    list.push({ company: c.name, url: c.url, ...companyFigures(data, a) });
   }
+  // Preserve the table's ranking among eligible companies. Apply the limit
+  // only after moving individual reports out of the salary ranking.
+  rows.push(...references.sort((a, b) => a.company.localeCompare(b.company, "es")));
   const shown = rows.slice(0, limit);
   const ranked = data.min_ranked ?? 3;
   const close = want && !rows.length
     ? closeNames(found.map((r) => data.companies[rowOf(table, r).c]), args.search) : [];
   return { selection, companies_listed: rows.length,
-           order: `By median base, highest first, as on the site's companies table; a company with ` +
-             `fewer than ${ranked} salaries in the selection comes after every company with ${ranked} or more.`,
+           order: `By median base, highest first. A company with fewer than ${ranked} salaries in the selection ` +
+             `comes after every company with ${ranked} or more. Single reports appear last, alphabetically, for reference only.`,
            ...(shown.some((x) => x.few) ? { few_note: fewNote(data) } : {}),
            ...(want && !rows.length ? { search_note: `No company in this selection is named like ` +
              `'${args.search}'.` + (close.length ? ` Close names: ${close.join(", ")}.` : "") +
@@ -971,7 +978,7 @@ function lookups(data, table) {
 // The company's figure for the posting's role, or else its figure over every
 // role people report there, which says what the company pays, not what this
 // job pays: for_this_role tells them apart, and only the role's figure is
-// checked against min_salary_eur or ranks a posting. On 2026-11-21 the role's
+// eligible for filtering or ranking when at least two people report it. On 2026-11-21 the role's
 // figure covered 31% of the postings, the company's 94%: 42% name no role
 // the data knows, and most companies have salaries for engineers only.
 // Roles whose pay says something about another technical role's: Levels.fyi's
@@ -1033,7 +1040,7 @@ async function jobIndex(env) {
 
 const ORDER = "Skill coverage, matching query terms and preferences, experience, salary evidence and location. " +
   "For comparable matches prefer recently observed openings over postings older than 90 days or carried over after a failed read. " +
-  "Then use annual EUR base pay (midpoint or minimum) or the employer's role median, with newer dates breaking ties.";
+  "Then use annual EUR base pay (midpoint or minimum) or the employer's role median from at least two people, with newer dates breaking ties.";
 
 // What every filter reads of a posting, once per index and instance: the
 // fields jobs.mjs stores, or worked out here from the title and location for a
@@ -1381,6 +1388,10 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       const jobRole = g.special ? g.special.slug
         : g.classified && p.roles.includes(g.roleSlug) ? g.roleSlug : p.roles[0] ?? null;
       const context = salaryContext(data, table, job, jobRole, jobRole ? [jobRole, ...p.roles] : p.roles);
+      // Share the same evidence rule across threshold checks, explicit salary
+      // sorting, relevance tie-breaks and every relaxed search for suggestions.
+      const median = context?.for_this_role && context.people >= MIN_PAY_REPORTS
+        ? context.company_median_base_eur : null;
       const own = p.eur;
       const floor = own?.min ?? null;
       let salaryMatch;
@@ -1392,8 +1403,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
         } else if (own) {
           if ((own.max ?? own.min) < g.minSalary) continue;
           salaryMatch = "maximum";
-        } else if (context?.for_this_role) {
-          if (context.company_median_base_eur < g.minSalary) continue;
+        } else if (median != null) {
+          if (median < g.minSalary) continue;
           salaryMatch = "estimate";
         } else { unknownPay++; continue; }
       }
@@ -1405,7 +1416,6 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
         else older++;
         continue;
       }
-      const median = context?.for_this_role ? context.company_median_base_eur : null;
       const figure = floor !== null ? (floor + (own.max ?? floor)) / 2 : own ? null : median;
       const basis = advanced.sort === "salary" ? (floor !== null ? "minimum" : own ? "maximum" : median ? "estimate" : null) : null;
       const amount = floor ?? own?.max ?? median;
@@ -1525,7 +1535,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "quote it as published, with its currency and period, never as pay in Spain. min_salary_eur requires " +
       "a published minimum annual base in EUR by default. In compatible mode the range can start below " +
       "the threshold if its maximum reaches it; without a comparable range, the company's median for " +
-      "the role is an estimate. salary_match says minimum, maximum or estimate. salary_context is the company's " +
+      "the role is an estimate only with at least two reports. A single report is for reference only. " +
+      "Never use it to recommend a job. salary_match says minimum, maximum or estimate. salary_context is the company's " +
       "median base in Spain as the site's companies table shows it (Levels.fyi data), its median total " +
       "compensation (base plus bonus and stock, never checked against min_salary_eur), and how many " +
       `people it comes from; few: true marks fewer than ${data.min_group}, and from one person it is ` +
@@ -1568,8 +1579,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   if (args.compact || advanced.fields.length) {
     for (const k of ["order", "classification_note", "salary_note", "show_as", "grouped", "unmatched_note"]) delete response[k];
     delete response.filters.query_rule;
-    if (shown.some(j => j.salary_match === "estimate" || j.salary_basis === "estimate"))
-      response.salary_note = `Estimates use company medians for this role in Spain. Quote the sample size (people). few marks fewer than ${data.min_group} people. A single observation is insufficient to confirm pay. Verify the offer with the employer.`;
+    if ((minSalary !== null && salaryMode === "compatible") || advanced.sort === "salary" ||
+        (advanced.fields.includes("salary_context") && shown.some(j => j.salary_context?.people === 1)))
+      response.salary_note = `Estimates require at least two reports for this role and company in Spain. Quote the sample size (people). few marks fewer than ${data.min_group} people. Never recommend a job based on a single report. Verify pay with the employer.`;
     const shorten = j => project(j, advanced.fields);
     response.companies = byCompany(jobs.map(shorten));
     if (response.no_match?.suggestions) response.no_match.suggestions = response.no_match.suggestions.map(shorten);
