@@ -14,6 +14,9 @@ import unicodedata
 import taxonomy
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# A careers page can redirect to a new employer's board after an acquisition.
+# Keep salary histories separate, even when the old address still redirects.
+BOARD_OWNERS = json.loads((ROOT / "api" / "_board-owners.json").read_text(encoding="utf-8"))
 # One row per person: private, so it lives outside the repository, and only the
 # aggregates in data/ are published. STC_DATA points elsewhere. The parent
 # folder's own companies.csv is main's older dataset of senior engineers.
@@ -571,7 +574,8 @@ def unlisted_employers(data: dict) -> list[dict]:
         return []
     taken = {c.get("levels") for c in data.get("companies", [])}
     out = []
-    for _, entry in sorted(json.loads(path.read_text(encoding="utf-8")).items()):
+    for key, entry in sorted(json.loads(path.read_text(encoding="utf-8")).items()):
+        entry.update(BOARD_OWNERS.get(key.lower(), {}))
         slug = entry.get("levels") or slugify(entry["name"])
         template = BOARD_URLS.get(entry["ats"])
         if not slug or slug in taken or not template:

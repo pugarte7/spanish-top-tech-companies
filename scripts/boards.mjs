@@ -167,6 +167,14 @@ for (const company of snapshot.companies) {
   if (careers[company.levelsSlug]) company.careers = careers[company.levelsSlug];
 }
 const boards = existsSync(values.boards) ? readJson(values.boards) : {};
+const owners = readJson(new URL("../api/_board-owners.json", import.meta.url));
+const belongsElsewhere = (slug, entry) => {
+  const owner = owners[(entry.ats + ":" + entry.board).toLowerCase()];
+  return owner && owner.levels !== slug;
+};
+for (const [slug, entry] of Object.entries(boards)) {
+  if (belongsElsewhere(slug, entry)) delete boards[slug];
+}
 const none = existsSync(values.none) ? readJson(values.none) : {};
 // Weekly: a company with no board may have one by next Monday.
 const RECHECK_DAYS = 7;
@@ -231,7 +239,7 @@ for (const report of reports) {
   const slug = slugOf.get(report.name);
   if (!slug || report.timedOut) continue;
   const entry = kept.get(report.name);
-  if (!entry) {
+  if (!entry || belongsElsewhere(slug, entry)) {
     delete boards[slug];
     none[slug] = today;
     continue;

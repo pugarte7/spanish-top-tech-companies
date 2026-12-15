@@ -1,0 +1,3 @@
+{
+  "ashby:clickhouse": { "name": "ClickHouse", "levels": "clickhouse", "previous": "Xata" }
+}

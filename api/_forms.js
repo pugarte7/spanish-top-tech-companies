@@ -748,8 +748,7 @@ async function workdayForm(env, board, external, job) {
              description: null, captcha: null, account_required: true, employer_questions: "unknown",
              refused: e.status, standard_steps: true, same_unread: true, posting_data: api,
              source: `Workday's standard steps; Workday refused this server (${e.status}), so the posting ` +
-                     "was not read. Workday answers a person's own connection: fetch posting_data from your side " +
-                     "for the posting's text and whether the employer adds questions, or open url in the browser" };
+                     "was not read. Open the posting in the browser and let the person sign in to confirm the employer's questions." };
   }
   const info = p?.jobPostingInfo;
   if (!isObject(info) || info.canApply === false) {
