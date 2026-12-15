@@ -21,7 +21,7 @@ import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
   searchArguments, strings } from "./_search.js";
-import { byPostingId, uniqueIndex } from "./_postings.js";
+import { byPostingId, successor, uniqueIndex } from "./_postings.js";
 import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
@@ -628,27 +628,43 @@ function relatedCompanies(companies, c) {
     .sort(([a], [b]) => (b.n ?? 0) - (a.n ?? 0)).slice(0, 5);
 }
 
+// Use the same exact names, slugs and verified spellings for jobs and pay.
+// Strip legal/location suffixes only from a request, only as a fallback and
+// only when the remaining name is listed. Typos remain suggestions.
+const nameKey = name => plainWords(name).replace(/ /g, "");
+const COMPANY_NAMES = new Map([
+  ["ey", "ernstandyoung"], ["ernstyoung", "ernstandyoung"], ["pricewaterhousecoopers", "pwc"],
+  ["internationalbusinessmachines", "ibm"], ["booking", "bookingcom"],
+]);
+function exactEmployer(names, name) {
+  const key = nameKey(name);
+  if (!key) return null;
+  const exact = names.find(c => nameKey(c.name) === key) ?? names.find(c => nameKey(c.levels) === key);
+  if (exact) return exact.name;
+  const base = plainWords(name).replace(/(?: (?:s l u|s l|s a u|s a|sl|slu|sa|sau|inc|llc|ltd|spain|espana))+$/, "");
+  const short = nameKey(base);
+  const alias = COMPANY_NAMES.get(short) ?? (short.length >= 3 && short !== key ? short : null);
+  if (!alias) return null;
+  const matches = names.filter(c => nameKey(c.name) === alias || nameKey(c.levels) === alias);
+  return matches.length === 1 ? matches[0].name : null;
+}
+
 export async function company(data, name, args = {}, env = {}) {
   const table = await companyTable(env);
   const [key, selection, note] = select(data, args, table);
   if (blank(name)) throw new QueryError("name is required: a company such as Glovo");
   const want = norm(name);
-  // Spacing and punctuation aside: "Trading 212" is Trading212 and "cast.ai" is Cast AI.
-  const squash = (s) => plainWords(s).replace(/ /g, "");
-  const flat = squash(name);
   // Every company the table lists; data.json names each, with its salaries in Spain.
   const listed = new Set((table.cells["||"] ?? []).map((r) => r[0]));
   const companies = data.companies.map((c, i) => [c, i]).filter(([, i]) => listed.has(i));
-  let matches = companies.filter(([c]) => norm(c.name).includes(want));
-  const exact = companies.filter(([c]) => norm(c.name) === want || (flat && squash(c.name) === flat) ||
-    (c.levels && norm(c.levels) === want));
-  if (exact.length) matches = exact;
   const employers = data.employers ?? [];
+  const exact = exactEmployer([...companies.map(([c]) => c), ...employers], name);
+  let matches = companies.filter(([c]) => exact ? c.name === exact : norm(c.name).includes(want));
   if (want && !matches.length) {
     // Known only by its board (data.employers, from data/remote-boards.json): no salaries.
     // By its name, or as the one employer whose name starts with it: "Palantir" is Palantir Technologies.
-    let known = employers.filter((e) => (flat && squash(e.name) === flat) || norm(e.levels ?? "") === want);
-    if (!known.length && flat.length >= 3)
+    let known = employers.filter(e => e.name === exact);
+    if (!known.length && nameKey(name).length >= 3)
       known = employers.filter((e) => plainWords(e.name).startsWith(`${plainWords(name)} `));
     if (known.length === 1) {
       const [e] = known, open = await openPostings(env, e.name);
@@ -667,7 +683,6 @@ export async function company(data, name, args = {}, env = {}) {
       "website, and min_global_submissions in list_filters), so a company can be " +
       "missing for any of them" + (close.length
         ? `, or go by another name. Close names on the site: ${close.join(", ")}. `
-        // Agents asked again as MAISA, Clickhouse or Better Stack (2026-12): no spelling was going to find them.
         : ". No listed name is close to this one, case, accents and spacing aside, so another spelling " +
           "finds nothing; top_companies with search looks up a part of a name. ") +
       (open ? `It has ${open} open posting${open === 1 ? "" : "s"} in Spain or remote from Spain ` +
@@ -707,7 +722,9 @@ export async function company(data, name, args = {}, env = {}) {
     return { company: o.name, url: o.url, salaries_in_spain: o.n ?? null,
              selection_figures: r ? companyFigures(data, rowOf(table, r)) : null };
   });
+  const moved = successor(nameKey(c.name));
   return { company: c.name, url: c.url, cities: c.cities, salaries_in_spain: c.n ?? null, selection,
+           ...(moved && { company_note: `These salaries belong to ${c.name}. For current vacancies search ${moved}.` }),
            groups, ...(groups.length ? {} : { reason: "no salaries at this company for the selection; " +
              "drop role, region or years" }),
            ...(related.length ? { related_companies: related, related_note: "Listed apart on the site under a " +
@@ -722,7 +739,7 @@ export async function company(data, name, args = {}, env = {}) {
 async function openPostings(env, name) {
   try {
     const index = await jobIndex(env);
-    return index.jobs.filter(employerFilter(index, name)).length;
+    return index.jobs.filter(postingEmployer(index, name).match).length;
   } catch { return 0; }
 }
 
@@ -808,25 +825,30 @@ export const titleRole = (data, title) => titleRoles(title, knownRoles(data))[0]
 
 // Resolve the employer before other filters or exclusions. SAP must not turn
 // into Osapiens when the last SAP posting is excluded.
-function employerFilter(index, name) {
-  const want = plainWords(name), flat = want.replace(/ /g, "");
-  const exact = new Set(), partial = new Set();
-  const names = new Map();
-  for (const job of index.jobs) {
-    names.set(job.company, job.slug);
-    for (const alias of job.aliases ?? []) names.set(alias.company, alias.slug);
+const INDEX_NAMES = new WeakMap();
+function postingEmployer(index, name, data = {}) {
+  if (!INDEX_NAMES.has(index)) {
+    const names = new Map();
+    for (const job of index.jobs) {
+      names.set(job.company, job.slug);
+      for (const alias of job.aliases ?? []) names.set(alias.company, alias.slug);
+    }
+    INDEX_NAMES.set(index, Array.from(names, ([name, levels]) => ({ name, levels })));
   }
-  for (const [company, slug] of names) {
-    const label = plainWords(company);
-    if (flat && (label.replace(/ /g, "") === flat || plainWords(slug) === want)) exact.add(company);
-    else if ((flat === "ey" && slug === "ernst-and-young") || (want && hasPhrase(label, want))) partial.add(company);
-  }
-  const matches = exact.size ? exact : partial;
-  return (job) => {
+  const names = INDEX_NAMES.get(index);
+  const want = plainWords(name);
+  const known = exactEmployer([...(data.companies ?? []), ...(data.employers ?? [])], name);
+  const listed = exactEmployer(names, name);
+  const moved = !listed && successor(nameKey(known ?? name));
+  const exact = moved || listed || known;
+  const matches = exact ? new Set([exact]) :
+    new Set(names.filter(c => want && hasPhrase(plainWords(c.name), want)).map(c => c.name));
+  const match = job => {
     if (matches.has(job.company)) return job;
     const alias = job.aliases?.find((a) => matches.has(a.company));
     return alias && { ...job, ...alias };
   };
+  return { match, known, moved };
 }
 
 const WORKPLACES = { remote: "remote", remoto: "remote", teletrabajo: "remote", hybrid: "hybrid",
@@ -1145,7 +1167,7 @@ const levelsNear = (level) => {
   const at = SENIORITIES.indexOf(level);
   return SENIORITIES.slice(Math.max(at - 1, 0), at + 2);
 };
-function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped }) {
+function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped, employer }) {
   const set = Object.keys(NEUTRAL).filter((k) => dropped[k]);
   if (!set.length) return { no_match: { reason: "No opening meets these constraints outside exclude. Review required skills, dates and job conditions." } };
   const without = set.map((k) => ({ drop: k, matches: pass({ ...filtersSet, ...NEUTRAL[k] }).results.length }));
@@ -1186,10 +1208,13 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped }) {
       for (const { job } of list) {
         for (const { company } of [job, ...(job.aliases ?? [])]) counts.set(company, (counts.get(company) ?? 0) + 1);
       }
-      const close = closeNames([...counts].map(([name, n]) => ({ name, n })), args.company);
+      const close = employer.known ? [] : closeNames([...counts].map(([name, n]) => ({ name, n })), args.company);
+      if (employer.known) advice.company_known = true;
+      if (close.length) advice.company_suggestions = close;
       advice.company_note = `Today's index has no posting from '${args.company}'. It holds the open ` +
         `postings of the ${counts.size} companies the site lists whose job board it reads, kept to the ` +
-        "ones open to someone in Spain." + (close.length ? ` Close names in the index: ${close.join(", ")}.` : "");
+        "ones open to someone in Spain." + (employer.known ? ` ${employer.known} is listed. Check its careers page for other openings.`
+          : close.length ? ` Close names in the index: ${close.join(", ")}.` : "");
     }
   }
   if (dropped.query && !pass({ ...filtersSet, ...ALL_NEUTRAL, terms: filtersSet.terms, tellingTerms: filtersSet.tellingTerms }).results.length)
@@ -1261,7 +1286,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // Without the companies table the postings still come, with no salary_context.
   const [index, table] = await Promise.all([jobIndex(env),
     companyTable(env).catch((e) => { if (e instanceof Unavailable) return null; throw e; })]);
-  const makeConstraints = filters => constraints(filters, index, compileSkill, employerFilter, profile);
+  const employer = company ? postingEmployer(index, args.company, data) : null;
+  const makeConstraints = filters => constraints(filters, index, compileSkill, (i, name) => postingEmployer(i, name, data).match, profile);
   const advanced = makeConstraints(args);
   const roles = profile ? strings(args.roles, "roles", 8).map(role => {
     const special = specialization(role);
@@ -1304,7 +1330,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
 
   // One pass over the index with a set of filters; the no-match advice runs
   // it again with one filter dropped at a time.
-  const filtersSet = { employer: company ? employerFilter(index, args.company) : null,
+  const filtersSet = { employer: employer?.match ?? null,
                        terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
                        special, classified, roleSlug };
   const pass = (g) => {
@@ -1443,6 +1469,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       location_note: "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.",
     }),
     postings_in_index: index.jobs.length, postings_matched: found.length,
+    ...(employer?.moved && { company_note: `The ${employer.known ?? args.company} board now lists ${employer.moved} vacancies. Keep their salaries separate.` }),
     matches: results.length, returned: jobs.length,
     ranking: { sort_by: advanced.sort, diversify: advanced.diversify, companies_on_page: new Set(jobs.map(j => j.company)).size },
     ...(unmatched.length ? { unmatched_terms: unmatched, unmatched_note: "No posting under these filters " +
@@ -1464,7 +1491,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
         reason: "Only postings older than 90 days match. Use include_older to see them.", retry_with: { include_older: true },
       } } : seen ? { no_match: { reason: `nothing new: the ${seen} result${seen === 1 ? "" : "s"} ` +
         "these filters match today are all in exclude", in_exclude: seen } }
-      : noMatch({ data, index, args, filtersSet, pass, withTerms: terms.length > 0,
+      : noMatch({ data, index, args, filtersSet, pass, employer, withTerms: terms.length > 0,
       dropped: { min_salary_eur: minSalary !== null, years: Boolean(years), seniority: Boolean(seniority),
                  workplace: Boolean(workplace), region: Boolean(regionAsked), query: terms.length > 0,
                  role: Boolean(role) && !roleAsQuery, company: Boolean(company) } })),
@@ -2313,11 +2340,12 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
           measured.empty_reason = out.no_match.in_exclude ? "all_excluded"
             : out.left_out_older_than_90_days ? "older_only"
             : out.no_match.missing_data ? "missing_data"
+            : out.no_match.company_known ? "company_no_openings"
             : out.no_match.company_note ? "company_not_listed" : "filters";
           measured.relaxable_filters = (out.no_match.without_each_filter ?? [])
             .filter(f => f.matches > 0).map(f => f.drop);
         }
-        measured.company_not_found = Boolean(out.no_match?.company_note);
+        measured.company_not_found = Boolean(out.no_match?.company_note && !out.no_match.company_known);
         for (const kind of ["minimum", "maximum", "estimate"])
           measured["salary_match_" + kind] = rows.filter(j => j.salary_match === kind).length;
       }

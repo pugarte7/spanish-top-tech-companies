@@ -189,6 +189,41 @@ for (const [tool, args] of [["find_jobs", {}], ["match_jobs", { skills: ["python
 // across page sizes, and diversification never boosts a weaker match.
 const ranked = response => flatJobs(response).sort((a, b) => a.rank - b.rank);
 const mixed = (rows, extra = {}) => ({ ...env, jobs: { ...jobs, jobs: rows, ...extra } });
+// A push may reuse an index crawled before the board changed hands.
+const oldBoard = job(1, ["sql"], { company: "Xata", slug: "xata", tier: "B", ats: "ashby", id: "ashby:clickhouse:abc" });
+const catalog = { ...data, companies: [{ name: "Xata", levels: "xata", n: 1 }],
+  employers: [{ name: "ClickHouse", levels: "clickhouse" }, { name: "Ernst and Young", levels: "ernst-and-young" },
+    { name: "Dormant", levels: "dormant" }] };
+const boardEnv = { ...mixed([oldBoard, job(2, [], { company: "Ernst and Young" })]),
+  companies: { ...companies, fields: ["c", "n", "median"], cells: { "||": [[0, 1, 77000]] } } };
+const queryCatalog = async (name, args) => {
+  const message = request(name, args);
+  const reply = await respond(catalog, message, boardEnv);
+  assert(!reply.result.isError, reply.result.content[0].text);
+  return { out: reply.result.structuredContent, event: analytics(catalog, {}, message, reply, Date.now())[0].properties };
+};
+for (const name of ["Click House", "ClickHouse España S.L.", "Xata"]) {
+  const { out } = await queryCatalog("find_jobs", { company: name });
+  assert.deepEqual(ids(out), [oldBoard.id]);
+  const row = flatJobs(out)[0];
+  assert.equal(row.company, "ClickHouse");
+  assert.equal(row.salary_context, null);
+  assert.equal(row.tier, null);
+  if (name === "Xata") assert.match(out.company_note, /ClickHouse/);
+}
+assert.equal(oldBoard.company, "Xata");
+assert.equal((await queryCatalog("company_salaries", { name: "Xata" })).out.salaries_in_spain, 1);
+assert.equal((await queryCatalog("company_salaries", { name: "Click House" })).out.salaries_in_spain, 0);
+for (const name of ["EY", "Ernst & Young", "EY Spain"]) {
+  assert.equal((await queryCatalog("find_jobs", { company: name })).out.companies[0].company, "Ernst and Young");
+  assert.equal((await queryCatalog("company_salaries", { name })).out.company, "Ernst and Young");
+}
+assert.deepEqual(ids((await queryCatalog("find_jobs", { exclude_companies: ["EY"] })).out), [oldBoard.id]);
+assert.equal((await queryCatalog("find_jobs", { company: "Xata", exclude: [oldBoard.id] })).event.empty_reason, "all_excluded");
+assert.equal((await queryCatalog("find_jobs", { company: "Dormant" })).event.empty_reason, "company_no_openings");
+const unknownEmployer = await queryCatalog("find_jobs", { company: "ClickHose" });
+assert.equal(unknownEmployer.event.empty_reason, "company_not_listed");
+assert.deepEqual(unknownEmployer.out.no_match.company_suggestions, ["ClickHouse"]);
 const teams = Array.from({ length: 10 }, (_, n) => job(n + 11, ["python"], {
   company: n < 6 ? "First" : "Team " + n,
   salary: { ...a.salary, min: 70000 - n * 1000, max: 90000 - n * 1000 }, posted_at: a.posted_at,

@@ -1024,6 +1024,15 @@ def test_job_boards_follow_the_ranking() -> None:
                 "ashby:beta": {"name": "Beta", "ats": "ashby", "board": "beta", "levels": "beta"},
                 "greenhouse:acme": {"name": "Acme Corp", "ats": "greenhouse", "board": "acme"}}))
             with_remote = site_build.job_boards(data, site_build.company_cells(tables))
+            # A redirect from an acquired employer must not claim another
+            # employer's board or put the former employer's tier beside it.
+            (site_build.AGGREGATES / "boards.json").write_text(json.dumps({
+                "acme": {"ats": "ashby", "board": "clickhouse"}}))
+            (site_build.AGGREGATES / "remote-boards.json").write_text(json.dumps({
+                "ashby:clickhouse": {"name": "Clickhouse", "ats": "ashby", "board": "clickhouse"}}))
+            checked = site_build.job_boards(data, site_build.company_cells(tables))
+            check("only the current owner keeps its board", checked["companies"], [
+                {"name": "ClickHouse", "ats": "ashby", "board": "clickhouse", "remote": True, "tags": ["remote"]}])
         finally:
             site_build.AGGREGATES = original
     check("remote boards join untiered, under the site's name, behind a company's own board",

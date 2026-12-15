@@ -1,8 +1,19 @@
 // A board can be published by several brands. Keep one opening with its
 // original board id, and remember the other company names and old ids for
 // searches, exclusions and clients with a posting saved before the merge.
-import { workplaceEvidence } from "./_classify.js";
+import { plainWords, workplaceEvidence } from "./_classify.js";
 import { jobConditions } from "./_search.js";
+import owners from "./_board-owners.json" with { type: "json" };
+
+// A push can republish a previous crawl, including entries kept after a board
+// failed. Fix only the former owner of this board, preserving IDs and brands.
+function currentOwner(job) {
+  const owner = owners[job.id.split(":", 2).join(":").toLowerCase()];
+  return owner && job.company === owner.previous
+    ? { ...job, company: owner.name, slug: null, tier: null } : job;
+}
+
+export const successor = key => Object.values(owners).find(o => plainWords(o.previous).replace(/ /g, "") === key)?.name;
 
 const normalized = new WeakMap();
 export function uniqueIndex(index) {
@@ -13,9 +24,11 @@ export function uniqueIndex(index) {
   const legacy = !index.jobs.some(j => j?.conditions || j?.workplace_source);
   for (const row of index.jobs) {
     if (!row || typeof row.id !== "string") continue;
+    const current = currentOwner(row);
     const evidence = workplaceEvidence(row);
     let job = evidence.workplace !== (row.workplace ?? null) || (evidence.workplace_conflict && !row.workplace_conflict)
-      ? { ...row, ...evidence } : row;
+      ? { ...current, ...evidence } : current;
+    if (job.aliases?.length) job = { ...job, aliases: job.aliases.map(currentOwner) };
     if (legacy && job.title) {
       const conditions = jobConditions({ title: job.title });
       if (Object.keys(conditions).length) job = { ...job, conditions, conditions_source: "title" };
