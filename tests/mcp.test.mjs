@@ -362,7 +362,12 @@ const thin = ds.result.map((x) => x.people < (data.min_ranked ?? 3));
 report("top_companies lists every company, under min_ranked salaries after the rest",
   ds.companies_listed === rowsAt("data-scientist||").length && thin.includes(true) && thin.includes(false) &&
   thin.indexOf(true) === thin.lastIndexOf(false) + 1 &&
-  ds.result.every((x, k) => k === 0 || thin[k] !== thin[k - 1] || ds.result[k - 1].median_base_eur >= x.median_base_eur) &&
+  ds.result.every((x, k) => {
+    if (!k || thin[k] !== thin[k - 1]) return true;
+    const prior = ds.result[k - 1];
+    if (x.people === 1) return prior.people > 1 || prior.company.localeCompare(x.company, "es") <= 0;
+    return prior.people > 1 && prior.median_base_eur >= x.median_base_eur;
+  }) &&
   ds.result.every((x) => x.few === x.people < data.min_group) && /after every company/.test(ds.order) &&
   Boolean(ds.few_note), ds.result.map((x) => [x.people, x.median_base_eur]));
 // A selection the companies table lists but data.json withholds: the figure
@@ -541,7 +546,7 @@ report("without it the company tools say so", noTop.isError === true && /company
 const rankedByFigure = (await run("find_jobs", { diversify: false })).structuredContent.jobs.sort((a, b) => a.rank - b.rank);
 report("without diversification, best salary figure first, then the newest", (() => {
   const figure = (j) => j.salary?.currency === "EUR" ? (j.salary.min + j.salary.max) / 2
-    : j.salary_context?.for_this_role ? j.salary_context.company_median_base_eur : -1;
+    : j.salary_context?.for_this_role && j.salary_context.people >= 2 ? j.salary_context.company_median_base_eur : -1;
   return rankedByFigure.length === everything.length && rankedByFigure.every((j, k, rows) =>
     j.rank === k + 1 && (k === 0 || figure(rows[k - 1]) > figure(j) ||
       (figure(rows[k - 1]) === figure(j) && String(rows[k - 1].posted_at ?? "") >= String(j.posted_at ?? ""))));

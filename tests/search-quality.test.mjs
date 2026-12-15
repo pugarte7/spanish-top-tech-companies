@@ -27,6 +27,8 @@ const filters = [
   [{ posted_within_days: 7 }, j => j.age_source === "posted_at" && at - Date.parse(j.posted_at) <= 7 * 86400000],
   [{ sort_by: "newest" }, j => j.rank > 0],
   [{ sort_by: "salary" }, j => j.salary_basis !== "minimum" || j.salary.min === j.salary_sort_eur],
+  [{ min_salary_eur: 60000, salary_mode: "compatible", compact: true },
+    j => ["minimum", "maximum", "estimate"].includes(j.salary_match)],
 ];
 
 const ordered = out => flatJobs(out).sort((a, b) => a.rank - b.rank);
@@ -43,6 +45,10 @@ for (const base of bases) {
     assert(rows.every(j => !j.older_than_90_days), label);
     assert.equal(new Set(ids(out)).size, rows.length, label);
     assert(rows.every((j, i) => j.rank === i + 1 && test(j)), label);
+    for (const j of [...rows, ...(out.no_match?.suggestions ?? [])]) {
+      if (j.salary_match === "estimate" || j.salary_basis === "estimate")
+        assert(j.salary_context?.for_this_role && j.salary_context.people >= 2, label);
+    }
     if (filter.sort_by === "newest") {
       const times = rows.map(j => j.age_source === "posted_at" ? Date.parse(j.posted_at) : -Infinity);
       assert(times.every((t, i) => !i || t <= times[i - 1]), label);

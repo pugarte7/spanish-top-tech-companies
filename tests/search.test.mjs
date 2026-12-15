@@ -224,15 +224,22 @@ assert.equal((await queryCatalog("find_jobs", { company: "Dormant" })).event.emp
 const unknownEmployer = await queryCatalog("find_jobs", { company: "ClickHose" });
 assert.equal(unknownEmployer.event.empty_reason, "company_not_listed");
 assert.deepEqual(unknownEmployer.out.no_match.company_suggestions, ["ClickHouse"]);
-// Estimates carry the sample used for the decision, also for custom fields
-// and for salary-based ordering without a minimum.
-for (const n of [1, 4, 5]) {
-  const salaryData = { ...data, companies: [{ name: "Example", levels: "example" }] };
-  const salaryEnv = { ...mixed([{ ...c, slug: "example" }]), companies: { ...companies,
-    fields: ["c", "n", "median"], cells: { "software-engineer||": [[0, n, 70000]] } } };
-  const estimated = async args => (await respond(salaryData, request("find_jobs", args), salaryEnv)).result.structuredContent;
+// Only observations for this employer AND role can justify a recommendation.
+// The overall company sample can be large while this role has just one report.
+const salaryData = { ...data, companies: [{ name: "Example", levels: "example" }] };
+const salaryJob = { ...c, slug: "example" };
+const compatible = { min_salary_eur: 60000, salary_mode: "compatible" };
+const paySearch = async (n, args, postings = [salaryJob], tool = "find_jobs") => {
+  const salaryEnv = { ...mixed(postings), companies: { ...companies, fields: ["c", "n", "median"],
+    cells: { "||": [[0, 20, 90000]], "software-engineer||": [[0, n, 70000]] } } };
+  const reply = await respond(salaryData, request(tool, args), salaryEnv);
+  assert(!reply.result?.isError && !reply.error, JSON.stringify(reply));
+  return reply.result.structuredContent;
+};
+for (const n of [2, 4, 5]) {
+  const estimated = args => paySearch(n, args);
   assert.equal((await estimated({ min_salary_eur: 60000 })).matches, 0);
-  for (const options of [{ min_salary_eur: 60000, salary_mode: "compatible" }, { sort_by: "salary" }]) {
+  for (const options of [compatible, { sort_by: "salary" }]) {
     for (const format of [{ compact: true }, { fields: ["location"] }]) {
       const response = await estimated({ ...options, ...format });
       const [row] = flatJobs(response);
@@ -244,6 +251,48 @@ for (const n of [1, 4, 5]) {
     }
   }
 }
+for (const format of [{}, { compact: true }, { fields: ["location"] }, { fields: ["salary_context"] }]) {
+  const filtered = await paySearch(1, { ...compatible, ...format });
+  assert.equal(filtered.matches, 0);
+  assert.equal(filtered.left_out_without_salary_figure, 1);
+  assert.match(filtered.no_match.suggestions_are, /^without min_salary_eur/);
+  assert(!filtered.no_match.suggestions[0].salary_match);
+  assert.match(filtered.salary_note, /single|one person/i);
+  const sorted = await paySearch(1, { sort_by: "salary", ...format });
+  const [row] = flatJobs(sorted);
+  assert.equal(row.id, salaryJob.id);
+  assert.equal(row.salary_basis, undefined);
+  assert.equal(row.salary_sort_eur, undefined);
+  if (!format.compact && (!format.fields || format.fields.includes("salary_context"))) {
+    assert.equal(row.salary_context.people, 1);
+    assert.equal(row.salary_context.few, true);
+  }
+}
+// A single report cannot break relevance ties or lift a posting above a newer
+// one with no pay information. An employer's own published range still counts.
+const newer = job(4, ["python"], { company: "Newer", posted_at: "2026-12-03T10:00:00Z" });
+for (const sort_by of ["relevance", "salary"]) {
+  const ordered = await paySearch(1, { sort_by }, [salaryJob, newer]);
+  assert.deepEqual(ids(ordered), [newer.id, salaryJob.id]);
+  assert.deepEqual(ids(await paySearch(2, { sort_by }, [salaryJob, newer])), [salaryJob.id, newer.id]);
+}
+const skills = { ...compatible, skills: ["python"] };
+assert.equal((await paySearch(1, skills, [salaryJob], "match_jobs")).matches, 0);
+assert.equal((await paySearch(2, skills, [salaryJob], "match_jobs")).matches, 1);
+for (const [min, max, expected] of [[60000, 80000, "minimum"], [40000, 70000, "maximum"], [null, 59000, null]]) {
+  const published = { ...salaryJob, salary: { ...a.salary, min, max } };
+  const match = await paySearch(1, compatible, [published]);
+  assert.equal(flatJobs(match)[0]?.salary_match ?? null, expected);
+}
+// Keep named lookups available, but a large single observation must not
+// displace a company with two reports or order the remaining references.
+const employers = { ...data, companies: ["Zulu", "Alpha", "Beta"].map(name => ({ name })) };
+const payTable = { companies: { ...companies, fields: ["c", "n", "median"],
+  cells: { "||": [[0, 1, 90000], [1, 1, 80000], [2, 2, 60000]] } } };
+const top = async args => (await respond(employers, request("top_companies", args), payTable)).result.structuredContent;
+assert.deepEqual((await top({})).result.map(r => r.company), ["Beta", "Alpha", "Zulu"]);
+assert.equal((await top({ limit: 1 })).result[0].company, "Beta");
+assert.equal((await top({ search: "Zulu" })).result[0].people, 1);
 const wd = { ...b, id: "workday:test/wd1/jobs:9", ats: "workday" };
 for (const options of [{}, { compact: true }, { fields: ["salary"] }]) {
   const response = await call("find_jobs", options, mixed([wd, c]));

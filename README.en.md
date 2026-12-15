@@ -106,7 +106,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 - `find_jobs` searches the day's open postings by text, role, region, workplace, level, years of experience, company and minimum salary. By default the posting must state a gross annual minimum in euros that meets the threshold. With `salary_mode: "compatible"`, a range reaching the threshold or, in the absence of comparable pay, the company median for that role also qualifies. When nothing matches, it says which filter is in the way and suggests the closest ones.
   Require both technologies with `must_have: ["python", "django"]`. Rank preferences with `nice_to_have`, exclude employers or keywords, and filter by language, posting age, contract, schedule, visa sponsorship and office days. Use `compact: true` or `fields` and pass `next_cursor` as `cursor` with the same filters.
   Start with `compact: true` and fetch details for selected IDs with `get_jobs`. With no region, `location_scope` set to `spain` or `international` starts in Spain. Setting `region` to `remote` also restricts results to remote work.
-  Estimates keep the median, sample size (`people`) and `few` flag for fewer than five people, even with `fields`. A single observation cannot confirm the pay offered.
+  Filtering or ranking jobs by estimated pay requires at least two people in the same role at the same employer in Spain. A single report remains available for reference. Estimates keep the median, sample size (`people`) and `few` flag for fewer than five people, even with `fields`.
   Workday results include `manual_step: "sign_in"` from the first search. Open the link and sign in yourself to check the questions before drafting answers. Keep credentials private.
   A city with `workplace: "remote"` includes remote openings across Spain. Use `location_scope: "local"` to require the city or `"international"` to add European and global openings where eligibility in Spain needs checking. Check `workplace_conflict` when sources disagree.
   `find_jobs`, `match_jobs` and `similar_jobs` omit postings older than 90 days by default, using publication dates or the first observation for undated jobs. `left_out_older_than_90_days` counts omitted postings. Use `include_older: true` for all ages or `posted_within_days` to choose another window. Older postings remain available by ID.
@@ -122,7 +122,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 - `application_guide` gives the procedure for applying on someone's behalf and the template for the notes the agent keeps.
 - `report_application` records how each application went and what sending it took. It carries nothing about you.
 - `salary_stats` gives the median base salary, the range and the total for a role, region and experience.
-- `top_companies` lists the best-paying companies for a role, region and experience.
+- `top_companies` lists the best-paying companies for a role, region and experience. Companies with a single report in that selection appear last in alphabetical order.
 - `company_salaries` gives what one company pays, overall and by role, region or experience.
 - `list_filters` lists roles, regions, experience buckets and the data date.
 

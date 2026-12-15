@@ -106,7 +106,7 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 - `find_jobs` busca entre las ofertas abiertas del día por texto, rol, región, modalidad, nivel, años de experiencia, empresa y sueldo mínimo. Por defecto exige que la oferta publique un mínimo bruto anual en euros que alcance el umbral. Con `salary_mode: "compatible"` también admite rangos cuyo máximo lo alcance y, si falta la cifra, la mediana de la empresa para el rol. Si nada encaja, dice qué filtro sobra y propone las más cercanas.
   Para exigir dos tecnologías usa `must_have: ["python", "django"]`. Puedes priorizar otras con `nice_to_have`, excluir empresas o palabras, y filtrar por idioma, antigüedad de la oferta, contrato, jornada, visado y días de oficina. Usa `compact: true` o `fields` y pasa `next_cursor` como `cursor` con los mismos filtros.
   Empieza con `compact: true` y pide los detalles de las ofertas elegidas con `get_jobs`. Sin región, `location_scope` con `spain` o `international` parte de España. Si indicas `remote` en `region`, se mantienen solo ofertas remotas.
-  Las estimaciones conservan la mediana, el tamaño de la muestra (`people`) y el aviso `few` si hay menos de cinco personas, incluso con `fields`. Una sola observación es insuficiente para confirmar el sueldo de la oferta.
+  Para filtrar u ordenar ofertas por sueldo, la estimación necesita al menos dos personas en la misma empresa y el mismo rol en España. Una sola referencia sigue disponible para consulta. Las estimaciones conservan la mediana, el tamaño de la muestra (`people`) y el aviso `few` si hay menos de cinco personas, incluso con `fields`.
   En Workday, `manual_step: "sign_in"` avisa desde la búsqueda de que tienes que iniciar sesión. Abre el enlace y revisa las preguntas antes de preparar las respuestas. Las credenciales se quedan contigo.
   Al combinar una ciudad con `workplace: "remote"` se incluyen las ofertas en remoto desde toda España. Usa `location_scope: "local"` para exigir la ciudad o `"international"` para añadir puestos europeos y globales cuya disponibilidad en España hay que confirmar. Revisa `workplace_conflict` cuando las fuentes discrepen.
   `find_jobs`, `match_jobs` y `similar_jobs` omiten por defecto las ofertas de más de 90 días desde su publicación o, si falta la fecha, desde la primera vez que se vieron. `left_out_older_than_90_days` indica cuántas se han omitido. Usa `include_older: true` para verlas o `posted_within_days` para elegir otro plazo. Las ofertas antiguas siguen disponibles por ID.
@@ -122,7 +122,7 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 - `application_guide` da el procedimiento para aplicar por alguien y la plantilla de notas que guarda el agente.
 - `report_application` anota cómo fue cada solicitud y qué hizo falta para enviarla. No lleva nada sobre ti.
 - `salary_stats` da el sueldo base mediano, la horquilla y el total para un rol, región y experiencia.
-- `top_companies` lista las empresas que más pagan para un rol, región y experiencia.
+- `top_companies` lista las empresas que más pagan para un rol, región y experiencia. Las que tienen un solo salario en esa selección aparecen al final por orden alfabético.
 - `company_salaries` da lo que paga una empresa, en total y por rol, región o experiencia.
 - `list_filters` lista roles, regiones, tramos de experiencia y la fecha de los datos.
 
