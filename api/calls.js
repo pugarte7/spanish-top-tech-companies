@@ -1,8 +1,8 @@
 // How many times agents have called the MCP's tools, for the home page's first
 // figure: PostHog's count of `$mcp_tool_call` (api/mcp.js sends one per call)
 // since the server went up, without the site's own and the maintainer's calls
-// (`internal`). Reading PostHog means no counter of our own to run; an event
-// takes up to a minute to reach it, so this is the real total a moment ago.
+// (`internal`). The page shows the latest successful PostHog reading. Events
+// take up to a minute to arrive and the reading can be older during outages.
 //
 // The page asks once a minute. Keep the last successful total across requests
 // and refresh it in the background. A slow query used to hide the whole column
@@ -21,8 +21,18 @@ const FRESH_MS = 30_000;
 const KEEP_SECONDS = 7 * 86400;
 const valid = n => Number.isSafeInteger(n) && n > 0;
 
-export function counter({ cache, request = fetch, now = Date.now, background = waitUntil }) {
+export function counter({ cache, snapshot, request = fetch, now = Date.now, background = waitUntil }) {
   let latest, pending;
+  function remember(reading) {
+    if (valid(reading?.calls) && Number.isSafeInteger(reading.at) && reading.at <= now() &&
+        now() - reading.at < KEEP_SECONDS * 1000 && (!latest || reading.at > latest.at)) latest = reading;
+  }
+  // The regional cache can be empty during an outage. A verified PostHog
+  // reading can cover the gap without resetting its age on a new deployment.
+  if (snapshot) {
+    try { remember(JSON.parse(snapshot)); } catch { /* ignore malformed configuration */ }
+  }
+
   async function refresh(key) {
     try {
       const r = await request(`${HOST}/api/projects/${PROJECT}/query/`, {
@@ -45,9 +55,7 @@ export function counter({ cache, request = fetch, now = Date.now, background = w
     if (!key) return null;
     if (!latest || now() - latest.at >= FRESH_MS) {
       try {
-        const saved = await cache.get("total");
-        if (valid(saved?.calls) && Number.isFinite(saved.at) && saved.at <= now() &&
-            (!latest || saved.at > latest.at)) latest = saved;
+        remember(await cache.get("total"));
       } catch { /* a warm instance can still serve its own last reading */ }
     }
     if (latest && now() - latest.at < FRESH_MS) return latest.calls;
@@ -62,7 +70,10 @@ export function counter({ cache, request = fetch, now = Date.now, background = w
   };
 }
 
-const read = counter({ cache: getCache({ namespace: "mcp-calls-v1" }) });
+const read = counter({
+  cache: getCache({ namespace: "mcp-calls-v1" }),
+  snapshot: process.env.MCP_CALLS_SNAPSHOT,
+});
 export default {
   async fetch() {
     const calls = await read(process.env.POSTHOG_PERSONAL_API_KEY);

@@ -59,3 +59,28 @@ test("a cache outage still allows a warm instance to keep its reading", async t 
   assert.equal(await read("key"), 100);
   await refresh;
 });
+
+test("a dated snapshot covers an empty cache but gives way to newer readings", async t => {
+  t.mock.method(console, "error", () => {});
+  const cache = new Map();
+  let refresh;
+  const options = { cache, snapshot: JSON.stringify({ calls: 100, at: 0 }), now: () => 60000,
+    request: async () => { throw new Error("timeout"); }, background: task => { refresh = task; } };
+  const read = counter(options);
+  assert.equal(await read("key"), 100);
+  await refresh;
+  assert.equal(cache.size, 0);
+  cache.set("total", { calls: 110, at: 59000 });
+  assert.equal(await read("key"), 110);
+  assert.equal(await counter(options)("key"), 110);
+});
+
+test("invalid, expired or future snapshots are never displayed", async t => {
+  t.mock.method(console, "error", () => {});
+  const now = 8 * 86400000;
+  for (const snapshot of ["{", '{"calls":1,"at":0}', JSON.stringify({ calls: 0, at: now }),
+    JSON.stringify({ calls: 12345, at: now + 1 })]) {
+    const read = counter({ cache: new Map(), snapshot, now: () => now, request: async () => response(null) });
+    assert.equal(await read("key"), null);
+  }
+});
