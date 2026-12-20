@@ -71,8 +71,9 @@ jobs:
           node-version: "22"
 
       # The token lifts GitHub's 60-an-hour limit on the star count in the topbar.
-      - name: Build site
-        if: env.VERCEL_TOKEN == ''
+      # The MCP tests use a fixture for jobs, but the real employer catalogue.
+      # Catch regressions there before spending a full crawl on the deployment.
+      - name: Build site for MCP tests
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/site.py
@@ -80,6 +81,9 @@ jobs:
       # zod and fast-xml-parser, which lib/ats needs to crawl the boards.
       - name: Install
         run: npm ci --omit=dev
+
+      - name: /mcp answers
+        run: node tests/mcp.test.mjs
 
       # Some career sites refuse the runner's address. With BROWSERBASE_API_KEY
       # the crawl reads data/browser-hosts.json through a Browserbase cloud
@@ -100,9 +104,6 @@ jobs:
       - name: Summary
         if: ${{ hashFiles('_site/api/v1/jobs.json') != '' }}
         run: python3 scripts/run_summary.py postings _site/api/v1/jobs.json "$RUNNER_TEMP/build.log"
-
-      - name: /mcp answers
-        run: node tests/mcp.test.mjs
 
       # Without the index the job tools fail: production keeps what it has.
       - name: Job index built

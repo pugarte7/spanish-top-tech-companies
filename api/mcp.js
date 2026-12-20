@@ -597,7 +597,7 @@ function distance(a, b) {
 // an unlisted one is on file.
 const GENERIC = new Set(("bank banco group grupo tech technologies technology tecnologia labs spain " +
   "espana iberia solutions software digital consulting systems services global data cloud company " +
-  "inc ltd gmbh corp holding international").split(" "));
+  "inc ltd gmbh corp holding holdings international").split(" "));
 function closeNames(listed, name) {
   const squash = (s) => plainWords(s).replace(/ /g, "");
   const slack = (s) => Math.max(1, Math.floor(s.length / 4));

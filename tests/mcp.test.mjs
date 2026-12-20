@@ -352,11 +352,6 @@ const typo = await toolCall("company_salaries", { name: "Glvo" });
 report("a name the site does not list says so and offers close names", typo.isError === true &&
   /The site has no salaries for a company named 'Glvo'/.test(typo.content[0].text) &&
   /Close names on the site: Glovo/.test(typo.content[0].text), typo.content[0].text);
-const nothing = await toolCall("company_salaries", { name: "Zzyzx Qwfp Holdings" });
-report("with nothing close, it points to top_companies' search", nothing.isError === true &&
-  /has no salaries/.test(nothing.content[0].text) && /top_companies with search/.test(nothing.content[0].text) &&
-  /another spelling finds nothing/.test(nothing.content[0].text) && !/another spelling/.test(typo.content[0].text),
-  nothing.content[0].text);
 const ds = (await toolCall("top_companies", { role: "data-scientist", limit: 200 })).structuredContent;
 const thin = ds.result.map((x) => x.people < (data.min_ranked ?? 3));
 report("top_companies lists every company, under min_ranked salaries after the rest",
@@ -1868,12 +1863,24 @@ report("company_salaries answers for an employer known only by its board: no sal
   /find_jobs with company 'Solo'/.test(solo.reason), solo);
 // The names agents asked for and the site holds written another way.
 // Keep this board-only catalogue independent of new weekly salary entries.
-const named = { ...data, companies: [], employers: [{ name: "Trading212", url: "https://jobs.ashbyhq.com/trading212" },
+const named = { ...data, companies: [], employers: [
+  { name: "Example Group Holdings", url: "https://group.example" },
+  { name: "Trading212", url: "https://jobs.ashbyhq.com/trading212" },
   { name: "Palantir Technologies", url: "https://jobs.lever.co/palantir" }, { name: "Cast AI", url: "https://boards.greenhouse.io/castai" },
   { name: "Sigma Software", url: "https://x.example" }, { name: "Sigma Labs", url: "https://y.example" }] };
 const namedEnv = { jobs: { ...index, jobs: [{ ...soloJob, id: "ashby:trading212:1", company: "Trading212" }] },
   companies: { ...table, cells: { "||": [] } } };
 const employerOf = async (name) => { try { return (await company(named, name, {}, namedEnv)).company; } catch (e) { return e.message; } };
+// A board refresh introduced a company that shared only "Holdings" with a made-up name.
+const missingName = (await respond(named, { jsonrpc: "2.0", id: 1,
+  ...tool("company_salaries", { name: "Zzyzx Qwfp Holdings" }) }, namedEnv)).result;
+const nothing = missingName.content[0].text;
+report("a shared corporate suffix does not make an unrelated name a suggestion",
+  missingName.isError === true && /has no salaries/.test(nothing) && /top_companies with search/.test(nothing) &&
+  /another spelling finds nothing/.test(nothing) && !/another spelling/.test(typo.content[0].text), nothing);
+report("a real employer with Holdings in its name still matches",
+  await employerOf("Example Group Holdings") === "Example Group Holdings" &&
+  /Close names on the site: Example Group Holdings/.test(await employerOf("Exaple Holdings")));
 report("an employer is found by its name whatever its spacing, and by its first words when one starts so",
   await employerOf("Trading 212") === "Trading212" && await employerOf("trading212") === "Trading212" &&
   await employerOf("Palantir") === "Palantir Technologies" && await employerOf("cast.ai") === "Cast AI" &&
