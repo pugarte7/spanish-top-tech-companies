@@ -78,6 +78,29 @@ assert.deepEqual(emptyResult.result.structuredContent.no_match.without_each_filt
 const [emptyEvent] = analytics(data, {}, emptySearch, emptyResult, Date.now());
 assert.deepEqual(emptyEvent.properties.relaxable_filters, ["contract_type"]);
 assert.equal(emptyEvent.properties.empty_reason, "filters");
+for (const [field, value] of [["cursor", "unknown"], ["exclude_companies", [""]], ["fields", ["unknown"]]]) {
+  const attempt = request("find_jobs", { [field]: value });
+  const result = await respond(data, attempt, env);
+  const props = analytics(data, {}, attempt, result, Date.now())[0].properties;
+  assert.equal(props.validation_field, field);
+  assert.equal(props.$mcp_error_message, undefined);
+  assert.deepEqual(props.$mcp_parameters.request.params.arguments, {});
+}
+const follow = request("find_jobs", { cursor: first.next_cursor });
+const followResult = await respond(data, follow, env);
+for (const via of ["linkedin_remote", "linkedin_salary", "other", null, "linkedin_remote&private", "__proto__"]) {
+  const props = analytics(data, {}, follow, followResult, Date.now(), "connection", via)[0].properties;
+  assert.equal(props.stc_campaign, ["linkedin_remote", "linkedin_salary"].includes(via) ? via : undefined);
+  assert.equal(props.$mcp_session_linked, true);
+  assert.equal(props.search_page, "next");
+  assert(!JSON.stringify(props).includes(first.next_cursor));
+}
+const batch = [request("find_jobs", { company_name: "Example", fields: ["unknown"] }),
+  { ...request("find_jobs", { query: "python" }), id: 2 }];
+const trackedBatch = analytics(data, {}, batch, await respond(data, batch, env), Date.now());
+assert.deepEqual(trackedBatch.map(e => [e.properties.batch_position, e.properties.search_scope, e.properties.$mcp_is_error]),
+  [[0, "company", true], [1, "general", false]]);
+assert.deepEqual(trackedBatch[0].properties.$mcp_parameters.request.params.arguments, {});
 // Read the same evidence on a reused production index and a new crawl.
 for (const title of ["Dev (100% remoto)", "QA – 100 % REMOTE, Spain", "Developer (REMOTO) M/F", "Dev - Fully remote"])
   assert.equal(workplaceOf({ title }), "remote", title);

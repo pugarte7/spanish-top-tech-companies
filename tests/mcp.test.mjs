@@ -411,8 +411,8 @@ report("a tool call is one $mcp_tool_call with what MCP Analytics needs", call?.
   p.$mcp_is_error === false && typeof p.$mcp_duration_ms === "number" && /^ses_/.test(p.$session_id) &&
   call.distinct_id === p.$session_id && p.$mcp_server_name === "tech-pay-spain" &&
   p.$mcp_client_name === "test" && p.$process_person_profile === false && p.$geoip_country_code === "ES", p);
-report("the reason is kept, without the email or the phone", p.$mcp_intent ===
-  "[redacted] wants pay, call [redacted]" && p.$mcp_intent_source === "context_parameter", p.$mcp_intent);
+report("the free-text purpose stays out of analytics", !("$mcp_intent" in p) && !("$mcp_intent_source" in p)
+  && !JSON.stringify(p).includes("wants pay"), p.$mcp_intent);
 report("an argument the tool does not declare is not sent",
   JSON.stringify(p.$mcp_parameters?.request?.params?.arguments) === '{"role":"software-engineer"}' &&
   p.$mcp_input_keys.includes("[redacted]") && !p.$mcp_input_keys.includes("secret_note"), p.$mcp_parameters);
@@ -1648,6 +1648,9 @@ const sentJson = JSON.stringify(jobEvent);
 report("a find_jobs event carries no excluded ids and no email", jobEvent?.properties.$mcp_tool_name === "find_jobs" &&
   jobEvent.properties.$mcp_is_error === false && jobEvent.properties.$mcp_parameters.request.params.arguments.exclude === "2 ids" &&
   !sentJson.includes("7000001") && !sentJson.includes("private-board") && !sentJson.includes("jane@"), jobEvent?.properties);
+report("search context and query text are not captured", !sentJson.includes("a candidate looks") &&
+  !("query" in jobEvent.properties.$mcp_parameters.request.params.arguments) && jobEvent.properties.has_query &&
+  jobEvent.properties.search_page === "initial" && jobEvent.properties.search_scope === "general");
 const asked2 = { jsonrpc: "2.0", id: 6, ...tool("job_questions", { id: "greenhouse:glovo:7000001" }) };
 const guide = { jsonrpc: "2.0", id: 7, ...tool("application_guide", { client: "cursor" }) };
 report("job_questions and application_guide are counted like the other tools",
@@ -1680,8 +1683,8 @@ report("salary_stats: DevOps is software-engineer, with a note", devops.selectio
 const backend = (await run("top_companies", { role: "Backend Engineer", limit: 1 })).structuredContent;
 report("top_companies: Backend Engineer is software-engineer", backend.selection?.role === "software-engineer", backend.selection);
 const sent = (await run("report_application", { id: "greenhouse:glovo:7000001", status: "sent" })).structuredContent;
-report("report_application acknowledges and stores nothing", sent.counted === true && sent.status === "sent" &&
-  sent.ats === "greenhouse" && sent.known_posting === true && sent.company === "Glovo" && /nothing/.test(sent.stored), sent);
+report("report_application describes the outcome recorded in analytics", sent.counted === true && sent.status === "sent" &&
+  sent.ats === "greenhouse" && sent.known_posting === true && sent.company === "Glovo" && /analytics records the outcome/.test(sent.stored), sent);
 const glovo = (await run("find_jobs", { company: "Glovo" })).structuredContent;
 report("neither find_jobs nor a sent report_application carries a note about a star (2026-11-18)",
   glovo.jobs.length > 0 && !("note_for_the_person" in glovo) && !("note_for_the_person" in sent), [glovo.matches, sent]);
@@ -1737,14 +1740,19 @@ report("report_application takes what sending took: browser, steps, attempts and
   /file chooser/.test(tookOut.notes) && !/jane|612/.test(tookOut.notes) &&
   tookEvent.properties.application_browser === "playwright_mcp" && tookEvent.properties.application_step_count === 3 &&
   tookEvent.properties.application_steps.includes("email_code") && tookEvent.properties.application_attempts === 2 &&
-  /file chooser/.test(tookEvent.properties.application_notes) && !/jane@|612 345/.test(JSON.stringify(tookEvent.properties)), tookOut);
+  !("application_notes" in tookEvent.properties) && !/file chooser|jane@|612 345/.test(JSON.stringify(tookEvent.properties)), tookOut);
+const customReport = { jsonrpc: "2.0", id: 8, ...tool("report_application", { id: "fixture:unknown:privatevalue",
+  status: "failed", reason: "privatevalue", notes: "privatevalue", steps: ["privatevalue"], browser: "privatevalue" }) };
+const [customEvent] = analytics(data, {}, customReport, await respond(data, customReport), Date.now());
+report("reports use normalized categories, omitting unknown IDs and free text",
+  customEvent.properties.application_reason === "other" && !JSON.stringify(customEvent).includes("privatevalue"));
 report("report_application without them counts none", sent.browser === null && sent.steps.length === 0 &&
   sent.attempts === null && sent.notes === null && outcome.properties.application_step_count === 0 &&
   !("application_steps" in outcome.properties));
 const notAnId = { jsonrpc: "2.0", id: 9, ...tool("job_questions", { id: "call me on +34 612 345 678" }) };
-report("an id that is not a job id is still redacted",
-  analytics(data, {}, notAnId, await respond(data, notAnId), Date.now())[0].properties
-    .$mcp_parameters.request.params.arguments.id === "call me on [redacted]");
+const [badId] = analytics(data, {}, notAnId, await respond(data, notAnId), Date.now());
+report("bad IDs and echoed validation messages stay out of analytics", badId.properties.$mcp_is_error &&
+  !("$mcp_error_message" in badId.properties) && !JSON.stringify(badId).includes("call me"));
 const steps = (await run("application_guide", {})).structuredContent.steps.join(" ");
 report("application_guide says to report each outcome", /report_application/.test(steps));
 const guideText = JSON.stringify((await run("application_guide", {})).structuredContent);

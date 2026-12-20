@@ -197,6 +197,30 @@ landed.
   from Spain cross the Atlantic twice.
 - PostHog is cookieless, in the EU, through the `/ingest` rewrites; the
   project must have cookieless tracking on or it drops every event.
+
+### Measuring job searches
+
+- [Search to application](mcp-journey.sql) counts external agent calls
+  to find_jobs and match_jobs, excluding cursor pages. The first search
+  is the first observed in the selected window for a linked MCP session.
+  A later form must be read live or from the index. A subsequent sent
+  report must name that same posting. This is a sequence in a session,
+  not proof that the search returned that job or that an employer received it.
+  The coverage column is linked searches per hundred. Some clients omit
+  the session ID or start a new session on every call.
+- [Campaigns](mcp-campaigns.sql) compares web sessions, copies and MCP
+  searches by shared label. The web links use `utm_source=linkedin` with
+  `utm_campaign=stc_remote` or `stc_salary`. Only an explicit opt-in adds
+  `?via=linkedin_remote` or `?via=linkedin_salary` to the copied MCP URL.
+  Labels persist if shared or reused, and a client can strip them. Do
+  not join web and MCP identities or interpret the ratio as a user funnel.
+  Missing clipboard access records `copy_failed`. Count `copy` only after
+  the browser confirms a write.
+- Tool errors carry a category and, when recognized, `validation_field`.
+  Use `search_scope` to split employer and general searches, `search_page`
+  for pagination and `has_query` for text-filter presence. Compare the
+  same period, clients, and cursor rules across versions.
+
 ### MCP activity and costs
 
 - The Vercel firewall limits POST on both MCP paths to 120 per IP per five
@@ -244,7 +268,11 @@ landed.
   the same `respond` over stdio. It speaks both protocol eras (2026-07-28
   and the `initialize` handshake back to 2024-11-05). Bad input is a JSON-RPC
   error, never a crash; `tests/mcp.test.mjs` checks it over stdio and HTTP.
-- The job tools store nothing about the person. A posting's description is
+- Keep CVs and answers with the agent. The MCP tracks usage, selected
+  filters, known posting IDs and structured outcomes. Omit query text,
+  context, notes, errors that echo inputs and all arguments to match_jobs
+  and salary_benchmark. The privacy notice covers earlier events too.
+  A posting's description is
   read for `keywords` and `years` and never stored. `api/_classify.js` holds
   the classification rules for both `jobs.mjs` and the server.
 - `job_questions` reads forms only from allow-listed hosts. A board whose

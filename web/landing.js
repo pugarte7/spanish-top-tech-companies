@@ -166,6 +166,7 @@ for (const button of document.querySelectorAll("button[data-copy]")) {
     optIn.checked = false;
     optIn.onchange = reset;
   }
+  reset();
   button.onclick = async () => {
     reset();
     const url = button.dataset.copy;
