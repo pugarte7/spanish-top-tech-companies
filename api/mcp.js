@@ -34,7 +34,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.8.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.9.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -160,7 +160,7 @@ const TOOLS = {
                  "reliability; golang, go) included; the best matches come first. Accents and case are " +
                  "ignored." },
         role: { type: "string", description: "A role from list_filters, e.g. software-engineer or " +
-                "Data Scientist, or a specialization such as DevOps, SRE, backend or frontend; " +
+                "Data Scientist, a Spanish equivalent (analista de datos), or a specialization such as DevOps, SRE, backend or frontend; " +
                 "postings are matched by title. A level written into it (Junior Software Engineer) " +
                 "is read as seniority. Text that is neither filters titles by those words as written, " +
                 "and is searched like query when no title holds them." },
@@ -182,7 +182,7 @@ const TOOLS = {
                        description: "With min_salary_eur, minimum requires a published floor. Compatible also " +
                          "accepts a published maximum reaching it or, without annual EUR base pay, the company's " +
                          "median base for the role from at least two people. Label these as possibilities or estimates." },
-        exclude: { type: "array", items: { type: "string" }, description: "Job ids to leave out: " +
+        exclude: { type: "array", items: { type: "string" }, maxItems: MAX_EXCLUDE, description: "Job ids to leave out: " +
                    "postings already applied to, shown or turned down." },
         ...extraFilters,
         limit: { type: "integer", minimum: 1, maximum: JOB_MAX, default: JOB_DEFAULT } } } }),
@@ -326,7 +326,7 @@ const SPECIALIZATIONS = [
   ["software-engineer", "Frontend", ["frontend", "front end"]],
   ["software-engineer", "Full stack", ["fullstack", "full stack"]],
   ["software-engineer", "Mobile", ["mobile", "ios", "android"]],
-  ["software-engineer", "Data engineer", ["data engineer", "data engineering"]],
+  ["software-engineer", "Data engineer", ["data engineer", "data engineering", "ingeniero de datos", "ingeniera de datos"]],
   ["software-engineer", "Machine learning", ["machine learning", "ml", "ai engineer", "mlops"]],
   ["software-engineer", "QA", ["qa", "quality assurance", "test automation", "sdet"]],
   ["software-engineer", "Developer", ["developer", "programmer", "desarrollador", "programador"]],
@@ -856,7 +856,7 @@ function postingEmployer(index, name, data = {}) {
     const alias = job.aliases?.find((a) => matches.has(a.company));
     return alias && { ...job, ...alias };
   };
-  return { match, known, moved };
+  return { match, matches, known, moved };
 }
 
 const WORKPLACES = { remote: "remote", remoto: "remote", teletrabajo: "remote", hybrid: "hybrid",
@@ -867,6 +867,18 @@ function resolveWorkplace(workplace) {
   const found = WORKPLACES[words(workplace)];
   if (!found) throw new QueryError("workplace is one of remote, hybrid, onsite");
   return found;
+}
+
+function inSpain(p) {
+  return (p.job.location_classes ?? []).some(c => ["spain", "remote-spain", "es"].includes(String(c).toLowerCase())) ||
+    /\b(spain|espana)\b/.test(p.where) || p.regions.length > 0;
+}
+
+function internationalRemote(p) {
+  const classes = p.job.location_classes ?? [];
+  if (classes.includes("remote-europe")) return "remote_europe";
+  if (classes.includes("remote-global")) return "remote_global";
+  return false;
 }
 
 // A Spanish city names a place of work by default. Combined with remote,
@@ -884,20 +896,14 @@ function regionFilter(data, region, workplace, scope = "auto") {
   const wider = scope === "spain" || scope === "international" || (scope === "auto" && workplace === "remote");
   const match = p => {
     const classes = p.job.location_classes ?? [];
-    const inside = country
-      ? classes.some(c => ["spain", "remote-spain", "es"].includes(String(c).toLowerCase())) ||
-        /\b(spain|espana)\b/.test(p.where) || p.regions.length > 0
-      : p.regions.includes(code);
+    const inside = country ? inSpain(p) : p.regions.includes(code);
     if (inside && !city) return country ? "spain" : "region";
     if (city && names.some(n => hasPhrase(p.where, n))) return "city";
     if (wider && p.workplace === "remote") {
       if (classes.includes("remote-spain") ||
           (!p.regions.length && /^(?:remote )?(?:spain|espana|esp)(?: remote)?$/.test(p.where)))
         return "remote_spain";
-      if (scope === "international") {
-        if (classes.includes("remote-europe")) return "remote_europe";
-        if (classes.includes("remote-global")) return "remote_global";
-      }
+      if (scope === "international") return internationalRemote(p);
     }
     // Preserve the old, labelled regional fallback for ordinary city searches.
     return inside && city && !wider && scope === "auto" ? "region_fallback" : false;
@@ -1133,6 +1139,10 @@ function prepared(data, index) {
 // One result as find_jobs returns it.
 function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount }, also, withTerms) {
   const job = p.job;
+  // Broad searches also include international postings. Label them after
+  // ranking so lack of a location filter never changes eligibility or order.
+  if (locationMatch === true && p.workplace === "remote" && !inSpain(p))
+    locationMatch = internationalRemote(p);
   return {
     id: job.id, title: job.title, company: job.company, slug: job.slug, tier: job.tier ?? null,
     ...accountStep(job),
@@ -1235,6 +1245,18 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped, empl
   return { no_match: advice };
 }
 
+// Translate complete job roles only. A free-text query still follows its
+// own word rules, and we never discard an extra qualifier in a role.
+function jobRoleName(value) {
+  const role = words(value);
+  if (/^ingenier[oa] de software$/.test(role)) return "software-engineer";
+  if (/^cientific[oa] de datos$/.test(role)) return "data-scientist";
+  if (role === "analista de datos") return "data-analyst";
+  if (role === "analista de negocio") return "business-analyst";
+  const tech = /^(?:desarrollador(?:a)?|programador(?:a)?|ingenier[oa]) (?:de )?(back ?end|front ?end|full ?stack|devops|sre|qa)$/.exec(role);
+  return tech ? tech[1] : value;
+}
+
 // The role find_jobs is asked for: a role the data knows, a specialization, or
 // text to look for in titles. Agents write the level into it: on 2026-12-12
 // "Junior Software Engineer" found nothing and "Lead Software Engineer" two
@@ -1244,6 +1266,7 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped, empl
 // Manager"); `inTitles` says whether one does.
 function readRole(data, text, inTitles) {
   const read = (written, level) => {
+    written = jobRoleName(written);
     let slug = null;
     try { slug = resolveRole(data, written); } catch (e) { if (!(e instanceof QueryError)) throw e; }
     return { slug, special: specialization(written), written: words(written), level };
@@ -1296,9 +1319,15 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   const [index, table] = await Promise.all([jobIndex(env),
     companyTable(env).catch((e) => { if (e instanceof Unavailable) return null; throw e; })]);
   const employer = company ? postingEmployer(index, args.company, data) : null;
-  const makeConstraints = filters => constraints(filters, index, compileSkill, (i, name) => postingEmployer(i, name, data).match, profile);
+  // No-match advice can run several passes. Resolve each excluded brand once.
+  const excludedBrands = new Map();
+  const brands = name => {
+    if (!excludedBrands.has(name)) excludedBrands.set(name, postingEmployer(index, name, data).matches);
+    return excludedBrands.get(name);
+  };
+  const makeConstraints = filters => constraints(filters, index, compileSkill, brands, profile);
   const advanced = makeConstraints(args);
-  const roles = profile ? strings(args.roles, "roles", 8).map(role => {
+  const roles = profile ? strings(args.roles, "roles", 8).map(jobRoleName).map(role => {
     const special = specialization(role);
     if (special) {
       const pattern = termPattern(special.names);
@@ -1436,7 +1465,14 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // A search repeated every day with all it has shown in exclude: when the only matches are
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
-  const { page, start, remaining, next_cursor } = pageOf(args,
+  // The same search can be repeated with explicit defaults or a different
+  // ordering of previously seen IDs. Only normalize order-insensitive data.
+  const cursorFilters = { location_scope: "auto", include_first_seen: false, include_older: false, ...args,
+    sort_by: advanced.sort, diversify: advanced.diversify, workplace, seniority, min_salary_eur: minSalary,
+    salary_mode: salaryMode, years: years?.read ?? null, exclude: [...exclude].sort() };
+  for (const key of ["exclude_companies", "exclude_keywords"])
+    if (args[key]) cursorFilters[key] = [...new Set(args[key].map(v => v.trim()))].sort();
+  const { page, start, remaining, next_cursor } = pageOf(cursorFilters,
     [SERVER.version, profile, index.generated_at, data.data_as_of, Boolean(table)], results, limit);
   const jobs = page.map(({ f, also }, i) => ({ rank: start + i + 1, ...posting(f, also, terms.length > 0) }));
   // A query word no result matches: "software architect" under role software-engineer gave 344
@@ -1477,9 +1513,6 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
                  "figure in their description. Unless seniority is explicit, under 3 years " +
                  "keeps intern, junior and unknown, and under 5 also keeps mid. Matching levels rank first for equal relevance." } : {}),
                company: company || null, min_salary_eur: minSalary, ...(minSalary !== null ? { salary_mode: salaryMode } : {}), excluded },
-    ...(jobs.some(j => ["remote_europe", "remote_global"].includes(j.location_match)) && {
-      location_note: "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.",
-    }),
     postings_in_index: index.jobs.length, postings_matched: found.length,
     ...(employer?.moved && { company_note: `The ${employer.known ?? args.company} board now lists ${employer.moved} vacancies. Keep their salaries separate.` }),
     matches: results.length, returned: jobs.length,
@@ -1568,12 +1601,34 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     if (roles.length) strict.push("roles");
     for (const drop of strict) {
       const relaxed = { ...filtersSet, constraints: makeConstraints({ ...args, [drop]: undefined }), skipRoles: drop === "roles" };
-      (advice.without_each_filter ??= []).push({ drop, matches: pass(relaxed).results.length });
+      const alternative = pass(relaxed);
+      (advice.without_each_filter ??= []).push({ drop, matches: alternative.results.length });
+      if (drop === "posted_within_days") {
+        // Offer a bounded retry for the closest opening without silently
+        // changing recency, substituting discovery dates, or relaxing pay.
+        const days = args.posted_within_days;
+        let nearest = Infinity, observed = false;
+        for (const { p } of alternative.found) {
+          if (p.time == null) continue;
+          const age = Math.ceil((Date.parse(index.generated_at) - p.time) / 86400000);
+          if (p.ageSource === "posted_at" || args.include_first_seen) nearest = Math.min(nearest, age);
+          else if (age <= days) observed = true;
+        }
+        if (observed) {
+          advice.retry_with = { include_first_seen: true };
+          advice.retry_note = "Some undated jobs were first seen in that period. Ask before using discovery dates in place of publication dates.";
+        } else if (nearest > days && nearest <= 365) {
+          advice.retry_with = { posted_within_days: nearest };
+          advice.retry_note = "Ask before extending the date window. Keep all other filters and exclusions.";
+        }
+      }
     }
     // A word may be present elsewhere in the index, outside the constrained set.
     if (strict.length || profile) delete advice.query_note;
   }
   const shown = [...jobs, ...(response.no_match?.suggestions ?? [])];
+  if (shown.some(j => ["remote_europe", "remote_global"].includes(j.location_match)))
+    response.location_note = "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.";
   if (shown.some(j => j.manual_step))
     response.application_note = "For manual_step=sign_in, open the posting URL and let the person sign in before collecting answers. Never request credentials. Check the actual form and wait for approval before submitting.";
   if (args.compact || advanced.fields.length) {
