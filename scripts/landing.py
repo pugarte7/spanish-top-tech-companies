@@ -57,10 +57,13 @@ TEXT = {
         "sub": "Haz que {agent} aplique por ti. **Gratis.**",
         "agents": "tu agente", "cta": "Conéctalo a tu agente", "github": "Ver en GitHub",
         "stars": "{n} estrellas en GitHub", "theme": "Modo claro u oscuro", "mascot": "Mascota: España con dos ojos y seis brazos que envían CVs",
-        "stats": ("llamadas de agentes, en directo", "ofertas abiertas hoy", "empresas"),
+        "stats": ("llamadas a herramientas", "ofertas indexadas", "empresas"),
         "connect": ("Conéctalo", "Un minuto, con el agente que ya usas.",
                     "Pégalo en el chat de tu agente, o añádelo como servidor MCP. **Sin registro ni claves.**"),
         "copy": "Copiar", "copied": "Copiado",
+        "manual": "No se pudo copiar. Mantén pulsado el enlace o selecciónalo y elige Copiar.",
+        "address": "Enlace completo del servidor MCP",
+        "origin": "Incluir el origen de LinkedIn en el enlace para contar las consultas de esta publicación.",
         "how": ("Cómo funciona", "Tu agente hace el trabajo, tú decides."),
         "steps": (("Conéctalo", "Un enlace en tu agente. **Sin registro, sin claves y sin instalar nada.**"),
                   ("Pídele ofertas", "«Backend en remoto por encima de 60k»: busca entre las ofertas de hoy y te "
@@ -97,10 +100,13 @@ TEXT = {
         "sub": "Have {agent} apply for you. **Free.**",
         "agents": "your agent", "cta": "Connect it to your agent", "github": "See it on GitHub",
         "stars": "{n} stars on GitHub", "theme": "Light or dark mode", "mascot": "Mascot: Spain with two eyes and six arms sending CVs",
-        "stats": ("agent calls, live", "open postings today", "companies"),
+        "stats": ("total tool calls", "indexed jobs", "companies"),
         "connect": ("Connect it", "One minute, with the agent you already use.",
                     "Paste it into your agent's chat, or add it as an MCP server. **No sign-up, no keys.**"),
         "copy": "Copy", "copied": "Copied",
+        "manual": "Couldn’t copy automatically. Press and hold the link or select it, then choose Copy.",
+        "address": "Full MCP server URL",
+        "origin": "Include the LinkedIn post in the link to help count searches from this post.",
         "how": ("How it works", "Your agent does the work, you decide."),
         "steps": (("Connect it", "One link in your agent. **No sign-up, no keys, nothing to install.**"),
                   ("Ask it for jobs", "“Remote backend above 60k”: it searches today's postings and tells you **what "
@@ -173,7 +179,12 @@ def connect(lang: str) -> str:
     return f"""<section class="block" id="conectar">
   <h2>{e(t['connect'][0])}</h2><p>{e(t['connect'][1])}</p>
   <div class="one">
-    <button class="copy" type="button" data-copy="https://{MCP}"><code>{MCP}</code><span>{e(t['copy'])}</span></button>
+    <label class="origin" hidden><input type="checkbox" autocomplete="off"> {e(t['origin'])}</label>
+    <button class="copy" type="button" data-copy="https://{MCP}"><code>{MCP.split("/")[0]}<wbr>/mcp</code><span aria-live="polite">{e(t['copy'])}</span></button>
+    <div class="manual" hidden>
+      <small id="copy-help" role="status">{e(t['manual'])}</small>
+      <textarea class="ph-no-capture" readonly rows="3" spellcheck="false" aria-label="{e(t['address'])}" aria-describedby="copy-help">https://{MCP}</textarea>
+    </div>
     <small>{ink(t['connect'][2])}</small>
     <div class="logos">{logos}</div>
   </div>
@@ -213,7 +224,7 @@ def shell(lang: str, *, title: str, share: str, description: str, head: str, ver
 <nav class="nav wrap">
   <span class="langs">{langs}</span>
   <a class="brand" href="/{lang}/">{e(t['name'])}</a>
-  <button type="button" id="theme" title="{e(t['theme'])}" aria-label="{e(t['theme'])}"><span class="sun">{SUN_ICON}</span>/<span class="moon">{MOON_ICON}</span></button>
+  <button type="button" id="theme" class="ph-no-capture" title="{e(t['theme'])}" aria-label="{e(t['theme'])}"><span class="sun">{SUN_ICON}</span>/<span class="moon">{MOON_ICON}</span></button>
 </nav>
 <header class="center">
 {header}
@@ -252,7 +263,8 @@ def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
   <h1>{ink(t['h1'])}</h1>
   <p class="sub">{ink(t['sub']).replace("{agent}", agent)}</p>
   <div class="btns">{cta(lang)}{github}</div>
-  <div class="stats">{stat("calls", t['stats'][0])}{stat("postings", t['stats'][1])}{stat("companies", t['stats'][2])}</div>"""
+  <div class="stats">{stat("calls", t['stats'][0])}{stat("postings", t['stats'][1])}{stat("companies", t['stats'][2])}</div>
+  <time class="index-date" hidden></time>"""
     sections = f"""{connect(lang)}
 <section class="block">
   <h2>{e(t['how'][0])}</h2><p>{e(t['how'][1])}</p>
