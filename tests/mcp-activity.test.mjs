@@ -6,11 +6,26 @@ import { activity, methodOf, requestSample, step } from "../api/_activity.js";
 
 const minute = 60_000;
 const start = Date.UTC(2026, 11, 14);
-const env = { VERCEL_ENV: "production", MCP_ACTIVITY_SECRET: "test-secret",
+const env = { VERCEL_ENV: "production", MCP_ACTIVITY_MODE: "enforce", MCP_ACTIVITY_SECRET: "test-secret",
   MCP_ENFORCE_AFTER: new Date(start + 48 * 60 * minute).toISOString() };
 const headers = { "x-real-ip": "192.0.2.1", "user-agent": "Cursor/1.0" };
 const request = (extra = {}) => new Request("https://example.org/mcp", { headers: { ...headers, ...extra } });
 const clock = minutes => start + minutes * minute;
+
+test("past dates cannot turn the limiter back on, even for long-lived connections", async () => {
+  let reads = 0;
+  const store = { get() { reads++; return { until: clock(5000), level: 1, enforced: true }; } };
+  for (const mode of [undefined, "", "off", "invalid"]) {
+    for (const method of ["initialize", "server/discover", "ping", "tools/list", "tools/call"]) {
+      const result = await activity(request(), method, { ...env, MCP_ACTIVITY_MODE: mode }, store, clock(4000));
+      assert.deepEqual(result, { action: "off" });
+    }
+  }
+  assert.equal(reads, 0);
+  const observe = { ...env, MCP_ACTIVITY_MODE: "observe" };
+  assert.equal((await activity(request(), "ping", observe, store, clock(4000))).action, "observe");
+  assert.equal(reads, 1);
+});
 
 test("short bursts, intermittent activity and a shared address remain usable", async () => {
   const values = new Map(), writes = [];
@@ -79,7 +94,7 @@ test("the sample separates tools, handshakes and maintenance and carries no call
   assert.equal(methodOf([{ method: "initialize" }, { method: "ping" }]), "maintenance_batch");
   assert.equal(methodOf({ method: "untrusted" }), "other");
   assert.equal(methodOf(null), "other");
-  for (const action of ["allow", "unavailable"]) {
+  for (const action of ["off", "allow", "unavailable"]) {
     assert.equal(requestSample(headers, "ping", { action }, 200, 1, () => assert.fail(), false, () => 1), null);
     assert.equal(requestSample(headers, "ping", { action }, 200, 1, () => 20, false, () => 0).weight, 20);
   }

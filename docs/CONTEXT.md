@@ -200,19 +200,22 @@ landed.
 ### MCP activity and costs
 
 - The Vercel firewall limits POST on both MCP paths to 120 per IP per five
-  minutes. A 429 at that layer prevents the function from running. The
-  application can also return 429 for continuous background polling.
-  A function invocation still occurs for an application rejection.
-- The production function needs a random `MCP_ACTIVITY_SECRET`. A keyed
+  minutes. A 429 at that layer prevents the function from running. Application
+  pauses are off by default. After enabling them on 16 December, the next
+  48 hours saw more POSTs and function invocations than the previous 48.
+  Clients may retry rejected handshakes. Compare like days, tool success,
+  sampled handshakes, invocations and costs before another experiment.
+- Only `MCP_ACTIVITY_MODE=observe` or `enforce` accesses the Runtime Cache.
+  Either mode needs a random `MCP_ACTIVITY_SECRET`. A keyed
   digest of the Vercel IP and client user agent scopes temporary counters
   in the regional Runtime Cache. Cache failures allow the request. The
   digest never goes to PostHog. Calls to tools clear the polling streak.
-- Leave `MCP_ENFORCE_AFTER` unset to observe indefinitely. Set it to a UTC
-  ISO timestamp at least 48 hours after rollout to enable enforcement.
+- To enforce, set both `MCP_ACTIVITY_MODE=enforce` and `MCP_ENFORCE_AFTER`
+  to a UTC ISO timestamp at least 48 hours after starting observation.
   A simulated pause is never converted into a real one. A new full hour
   of maintenance with gaps of at most six minutes is needed for each pause.
   Successive pauses last 15, 60 and 360 minutes. Respect `Retry-After`.
-  To return to observation, clear the timestamp and redeploy.
+  Unset the mode and redeploy to stop both pauses and cache access.
 - `mcp_request` samples ordinary traffic at 5%. Sum `weight` to estimate
   volume. New pauses, application rejections and a return to tool use
   during a pause are recorded in full. A recovery suggests a possible
@@ -232,7 +235,8 @@ landed.
 - `project_usd_24h` is Vercel's reported usage for this project including
   the site and builds. Billing data can lag. Invocation-only estimates use
   the observed price per million, excluding CPU, memory and bandwidth.
-  Missing billing data leaves those properties unset.
+  The report also separates observability events, cache reads and writes,
+  and firewall rate limiting. Missing billing lines leave properties unset.
 
 ### MCP data sources
 

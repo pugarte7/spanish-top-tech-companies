@@ -93,6 +93,12 @@ test("billing exports only STC aggregates, with no made-up zero for missing data
       services: [{ product: "functionInvocation", cost: 0.03, quantity: 50000 }] },
   ] } };
   assert.deepEqual(projectCost(bill), { project_usd_24h: 0.3, invocation_usd_per_million: 0.6 });
+  bill.groupBy.data[1].services.push(
+    { product: "observabilityEvent", cost: 0 }, { product: "observabilityEvent", cost: 0.1 },
+    { product: "runtimeCacheRead", cost: 0.02 }, { product: "runtimeCacheWrite", cost: 0.07 },
+    { product: "wafRateLimitRequest", cost: null }, { product: "other", cost: 0.08 });
+  assert.deepEqual(projectCost(bill), { project_usd_24h: 0.3, invocation_usd_per_million: 0.6,
+    observability_usd_24h: 0.1, cache_read_usd_24h: 0.02, cache_write_usd_24h: 0.07 });
   bill.groupBy.data.pop();
   assert.deepEqual(projectCost(bill), {});
   assert.deepEqual(projectCost({}), {});

@@ -68,7 +68,17 @@ export function projectCost(bill) {
   const total = project?.totals?.cost;
   if (!Number.isFinite(total) || total < 0) return {};
   const result = { project_usd_24h: total };
-  const fee = project.services?.find(s => s.product === "functionInvocation");
+  // Included and billable units can appear on separate lines for a product.
+  const services = Array.isArray(project.services) ? project.services : [];
+  for (const [product, field] of Object.entries({
+    observabilityEvent: "observability", runtimeCacheRead: "cache_read",
+    runtimeCacheWrite: "cache_write", wafRateLimitRequest: "firewall_limit",
+  })) {
+    const lines = services.filter(s => s.product === product);
+    if (lines.length && lines.every(s => Number.isFinite(s.cost) && s.cost >= 0))
+      result[field + "_usd_24h"] = lines.reduce((sum, s) => sum + s.cost, 0);
+  }
+  const fee = services.find(s => s.product === "functionInvocation");
   if (fee?.quantity > 0 && Number.isFinite(fee.cost) && fee.cost >= 0)
     result.invocation_usd_per_million = 1e6 * fee.cost / fee.quantity;
   return result;
