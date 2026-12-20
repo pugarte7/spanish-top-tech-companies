@@ -52,19 +52,22 @@ TEXT = {
         "title": "Aplica a miles de trabajos en tech con tu agente · Spanish Top Tech Companies",
         "search": "Trabajo tech en España y en remoto: tu agente de IA aplica por ti · Spanish Top Tech Companies",
         "description": ("Servidor MCP gratuito para Claude Code, Codex o Cursor: tu agente busca trabajo tech en "
-                        "España o en remoto, te dice lo que paga cada empresa y aplica con tu sí."),
+                        "España o en remoto, compara sueldos cuando hay datos y aplica con tu sí."),
         "h1": "Aplica a **miles de trabajos** en tech con tu agente",
         "sub": "Haz que {agent} aplique por ti. **Gratis.**",
         "agents": "tu agente", "cta": "Conéctalo a tu agente", "github": "Ver en GitHub",
         "stars": "{n} estrellas en GitHub", "theme": "Modo claro u oscuro", "mascot": "Mascota: España con dos ojos y seis brazos que envían CVs",
-        "stats": ("llamadas de agentes, en directo", "ofertas abiertas hoy", "empresas"),
+        "stats": ("llamadas a herramientas", "ofertas indexadas", "empresas"),
         "connect": ("Conéctalo", "Un minuto, con el agente que ya usas.",
                     "Pégalo en el chat de tu agente, o añádelo como servidor MCP. **Sin registro ni claves.**"),
         "copy": "Copiar", "copied": "Copiado",
+        "manual": "No se pudo copiar. Mantén pulsado el enlace o selecciónalo y elige Copiar.",
+        "address": "Enlace completo del servidor MCP",
+        "origin": "Incluir el origen de LinkedIn en el enlace para contar las consultas de esta publicación.",
         "how": ("Cómo funciona", "Tu agente hace el trabajo, tú decides."),
         "steps": (("Conéctalo", "Un enlace en tu agente. **Sin registro, sin claves y sin instalar nada.**"),
-                  ("Pídele ofertas", "«Backend en remoto por encima de 60k»: busca entre las ofertas de hoy y te "
-                                     "dice **lo que paga cada empresa**."),
+                  ("Pídele ofertas", "Prueba con «backend en remoto desde 60.000 €». Tu agente busca ofertas "
+                                     "con ese **mínimo publicado**."),
                   ("Aplica con tu sí", "Rellena el formulario con tu CV, te pregunta lo que no sabe y envía **solo "
                                        "cuando lo apruebas**.")),
         "faq_title": "Preguntas frecuentes",
@@ -77,10 +80,12 @@ TEXT = {
                  "cuando dices que sí."),
                 ("¿Se inventa respuestas?", "No. Rellena con lo que dice tu CV y te pregunta lo que falta, las "
                  "preguntas de opinión son tuyas."),
-                ("¿Qué datos míos se guardan?", "Ninguno. Tu CV, tus respuestas y tus candidaturas se quedan en tu "
-                 "agente, de cada llamada solo se cuenta una estadística anónima."),
-                ("¿De dónde salen las ofertas?", "De los portales de empleo de las propias empresas, más de 800, "
-                 "leídos cada día: puestos en España o en remoto abiertos a España o Europa."),
+                ("¿Qué datos míos se guardan?", "Tu CV y tus respuestas se quedan con tu agente hasta que decidas "
+                 "enviarlos a una empresa. Medimos el uso de la web y de las herramientas, algunos filtros, "
+                 "las ofertas consultadas y el estado que comunica tu agente. Consulta el aviso de privacidad al pie."),
+                ("¿De dónde salen las ofertas?", "De los portales de las empresas. La portada muestra la fecha y el "
+                 "total del índice. Por defecto, la búsqueda omite ofertas de más de 90 días. En puestos remotos "
+                 "para Europa o todo el mundo, confirma que puedas trabajar desde España."),
                 ("¿Con qué agentes funciona?", "Con cualquiera que admita MCP: Claude Code, Codex, Cursor, Hermes, "
                  "Grok, Instinct y los demás."),
                 ("No me funciona, ¿qué hago?", "En {readme} está explicado paso a paso cómo conectarlo y cómo "
@@ -92,19 +97,22 @@ TEXT = {
         "title": "Apply to thousands of tech jobs with your agent · Spanish Top Tech Companies",
         "search": "Tech jobs in Spain and remote: your AI agent applies for you · Spanish Top Tech Companies",
         "description": ("A free MCP server for Claude Code, Codex or Cursor: your agent finds tech jobs in Spain "
-                        "or remote, tells you what each company pays and applies with your yes."),
+                        "or remote, compares pay when available and applies with your approval."),
         "h1": "Apply to **thousands of tech jobs** with your agent",
         "sub": "Have {agent} apply for you. **Free.**",
         "agents": "your agent", "cta": "Connect it to your agent", "github": "See it on GitHub",
         "stars": "{n} stars on GitHub", "theme": "Light or dark mode", "mascot": "Mascot: Spain with two eyes and six arms sending CVs",
-        "stats": ("agent calls, live", "open postings today", "companies"),
+        "stats": ("total tool calls", "indexed jobs", "companies"),
         "connect": ("Connect it", "One minute, with the agent you already use.",
                     "Paste it into your agent's chat, or add it as an MCP server. **No sign-up, no keys.**"),
         "copy": "Copy", "copied": "Copied",
+        "manual": "Couldn’t copy automatically. Press and hold the link or select it, then choose Copy.",
+        "address": "Full MCP server URL",
+        "origin": "Include the LinkedIn post in the link to help count searches from this post.",
         "how": ("How it works", "Your agent does the work, you decide."),
         "steps": (("Connect it", "One link in your agent. **No sign-up, no keys, nothing to install.**"),
-                  ("Ask it for jobs", "“Remote backend above 60k”: it searches today's postings and tells you **what "
-                                      "each company pays**."),
+                  ("Ask it for jobs", "Try “remote backend roles paying at least €60,000”. Your agent looks for "
+                                      "jobs with that **published minimum**."),
                   ("Apply with your yes", "It fills in the form from your CV, asks you what it does not know and "
                                           "sends **only when you approve**.")),
         "faq_title": "Questions",
@@ -117,10 +125,12 @@ TEXT = {
                  "it only when you say yes."),
                 ("Does it make up answers?", "No. It fills in what your CV says and asks you for the rest, opinion "
                  "questions are yours to answer."),
-                ("What data of mine is stored?", "None. Your CV, your answers and your applications stay with your "
-                 "agent, each call is only counted as an anonymous statistic."),
-                ("Where do the postings come from?", "From the companies' own job boards, more than 800, read "
-                 "every day: roles in Spain or remote ones open to Spain or Europe."),
+                ("What data of mine is stored?", "Your CV and answers stay with your agent until you choose to "
+                 "send them to an employer. We measure website and tool usage, some filters, postings viewed and "
+                 "the outcome your agent reports. See the privacy notice below."),
+                ("Where do the postings come from?", "From employers’ job boards. The homepage shows the index date "
+                 "and total. Searches omit jobs older than 90 days by default. For Europe-wide and global remote "
+                 "jobs, check that you can work from Spain."),
                 ("Which agents does it work with?", "Any that supports MCP: Claude Code, Codex, Cursor, Hermes, "
                  "Grok, Instinct and the rest."),
                 ("It is not working. What do I do?", "{readme} explains step by step how to connect it and how "
@@ -173,7 +183,12 @@ def connect(lang: str) -> str:
     return f"""<section class="block" id="conectar">
   <h2>{e(t['connect'][0])}</h2><p>{e(t['connect'][1])}</p>
   <div class="one">
-    <button class="copy" type="button" data-copy="https://{MCP}"><code>{MCP}</code><span>{e(t['copy'])}</span></button>
+    <label class="origin" hidden><input type="checkbox" autocomplete="off"> {e(t['origin'])}</label>
+    <button class="copy" type="button" data-copy="https://{MCP}"><code>{MCP}</code><span aria-live="polite">{e(t['copy'])}</span></button>
+    <div class="manual" hidden>
+      <small id="copy-help" role="status">{e(t['manual'])}</small>
+      <textarea class="ph-no-capture" readonly rows="3" spellcheck="false" aria-label="{e(t['address'])}" aria-describedby="copy-help">https://{MCP}</textarea>
+    </div>
     <small>{ink(t['connect'][2])}</small>
     <div class="logos">{logos}</div>
   </div>
@@ -213,7 +228,7 @@ def shell(lang: str, *, title: str, share: str, description: str, head: str, ver
 <nav class="nav wrap">
   <span class="langs">{langs}</span>
   <a class="brand" href="/{lang}/">{e(t['name'])}</a>
-  <button type="button" id="theme" title="{e(t['theme'])}" aria-label="{e(t['theme'])}"><span class="sun">{SUN_ICON}</span>/<span class="moon">{MOON_ICON}</span></button>
+  <button type="button" id="theme" class="ph-no-capture" title="{e(t['theme'])}" aria-label="{e(t['theme'])}"><span class="sun">{SUN_ICON}</span>/<span class="moon">{MOON_ICON}</span></button>
 </nav>
 <header class="center">
 {header}
@@ -252,7 +267,8 @@ def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
   <h1>{ink(t['h1'])}</h1>
   <p class="sub">{ink(t['sub']).replace("{agent}", agent)}</p>
   <div class="btns">{cta(lang)}{github}</div>
-  <div class="stats">{stat("calls", t['stats'][0])}{stat("postings", t['stats'][1])}{stat("companies", t['stats'][2])}</div>"""
+  <div class="stats">{stat("calls", t['stats'][0])}{stat("postings", t['stats'][1])}{stat("companies", t['stats'][2])}</div>
+  <time class="index-date" hidden></time>"""
     sections = f"""{connect(lang)}
 <section class="block">
   <h2>{e(t['how'][0])}</h2><p>{e(t['how'][1])}</p>

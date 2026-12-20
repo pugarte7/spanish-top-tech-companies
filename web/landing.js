@@ -83,8 +83,7 @@ function show(key, n) {
 
 const read = async (url) => (await fetch(url)).json();
 
-// /api/calls is PostHog's count of tool calls. Asked once a minute with the
-// other figures: every answer is an Edge Request on Vercel's bill, cached or
+// /api/calls is PostHog's count of tool calls. Asked once a minute: every answer is an Edge Request on Vercel's bill, cached or
 // not, and asking every second spent the Hobby plan's million in a month. With
 // no count (no key on the deployment, PostHog down) the figure stays as it is,
 // or its column is taken away.
@@ -99,12 +98,18 @@ async function calls() {
 }
 
 // The postings and the companies change when the job boards are read again,
-// the stars when someone gives one: asked once a minute, so a page left open
-// keeps up with all three.
+// the stars when someone gives one. Refresh these less often than calls.
 async function slow() {
   try {
     const jobs = await read("/api/v1/jobs-summary.json");
     show("postings", jobs.postings); show("companies", jobs.companies);
+    const stamp = document.querySelector(".index-date");
+    if (stamp && Number.isFinite(Date.parse(jobs.generated_at))) {
+      const date = new Date(jobs.generated_at).toLocaleDateString(LANG, { dateStyle: "medium", timeZone: "Europe/Madrid" });
+      stamp.dateTime = jobs.generated_at;
+      stamp.textContent = (LANG === "es" ? "Fecha del índice · " : "Index date · ") + date;
+      stamp.hidden = false;
+    }
   } catch { /* the index is written after the build: none on a local one */ }
   for (const key of ["postings", "companies"]) {
     const el = document.querySelector(`[data-stat="${key}"]`);
@@ -120,22 +125,70 @@ async function slow() {
 function figures() {
   // A company's page has its figures written in: nothing to ask for.
   if (!document.querySelector("[data-stat]")) return;
-  const all = () => { calls(); slow(); };
-  all();
-  setInterval(() => { if (!document.hidden) all(); }, 60000);
-  // Back on the tab after a while away: up to date at once.
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) all(); });
+  let nextCall = 0, nextIndex = 0;
+  function refresh() {
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now >= nextCall) { nextCall = now + 60000; calls(); }
+    if (now >= nextIndex) { nextIndex = now + 15 * 60000; slow(); }
+  }
+  refresh();
+  setInterval(refresh, 60000);
+  document.addEventListener("visibilitychange", refresh);
 }
 
 // --- copy, theme, clicks ----------------------------------------------------------
 // Only the buttons: on 2026-11-20 <body> matched too, and any click wrote "Copiado" over the page's name.
 for (const button of document.querySelectorAll("button[data-copy]")) {
+  const box = button.closest(".one");
+  const manual = box.querySelector(".manual"), field = manual.querySelector("textarea");
+  const label = button.querySelector("span");
+  const plain = button.dataset.copy;
+  const source = box.querySelector(".origin"), optIn = source.querySelector("input");
+  // Only these two shared labels can reach the MCP, never a click or session ID.
+  const params = new URLSearchParams(location.search);
+  const post = params.get("utm_campaign");
+  const campaign = params.get("utm_source") === "linkedin" &&
+    (post === "stc_remote" ? "linkedin_remote" : post === "stc_salary" ? "linkedin_salary" : null);
+  const tagged = Boolean(campaign);
+  let timer;
+  function reset() {
+    clearTimeout(timer);
+    label.textContent = document.body.dataset.sayCopy;
+    manual.hidden = true;
+    const url = tagged && optIn.checked ? plain + "?via=" + campaign : plain;
+    button.dataset.copy = field.value = url;
+    const { host, pathname, search } = new URL(url);
+    button.querySelector("code").replaceChildren(host, document.createElement("wbr"), pathname, document.createElement("wbr"), search);
+  }
+  if (tagged) {
+    source.hidden = false;
+    optIn.checked = false;
+    optIn.onchange = reset;
+  }
+  reset();
   button.onclick = async () => {
-    try { await navigator.clipboard.writeText(button.dataset.copy); } catch { return; }
-    send("copy", { what: "mcp" });
-    const label = button.querySelector("span");
-    label.textContent = document.body.dataset.sayCopied;
-    setTimeout(() => { label.textContent = document.body.dataset.sayCopy; }, 1600);
+    reset();
+    const url = button.dataset.copy;
+    const props = { what: "mcp", ...(tagged && { stc_campaign: campaign, source_included: optIn.checked }) };
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      if (url !== button.dataset.copy) return;
+      manual.hidden = false;
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + 2 + "px";
+      field.focus();
+      field.select();
+      field.setSelectionRange(0, url.length);
+      send("copy_failed", props);
+      return;
+    }
+    send("copy", props);
+    if (url === button.dataset.copy) {
+      label.textContent = document.body.dataset.sayCopied;
+      timer = setTimeout(reset, 1600);
+    }
   };
 }
 
@@ -143,7 +196,6 @@ document.getElementById("theme").onclick = () => {
   const theme = dark() ? "light" : "dark";
   document.documentElement.dataset.theme = theme;
   try { localStorage.setItem("theme", theme); } catch { /* private mode: the choice lasts the visit */ }
-  send("theme", { theme });
   mascot(false);
 };
 

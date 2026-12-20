@@ -12,8 +12,8 @@
 // Three sources besides data.json: the companies table re-keyed for the company
 // tools, /api/v1/company-cells.json; the daily job index /api/v1/jobs.json, read
 // when a job tool is called; and an application form read live from its
-// board's public API (job_questions). Nothing about the person who applies
-// reaches this server: the agent keeps that in a document of its own.
+// board's public API (job_questions). The agent keeps the CV and application
+// answers. Analytics records usage and reported outcomes.
 
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
@@ -34,7 +34,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.8.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.9.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -160,7 +160,7 @@ const TOOLS = {
                  "reliability; golang, go) included; the best matches come first. Accents and case are " +
                  "ignored." },
         role: { type: "string", description: "A role from list_filters, e.g. software-engineer or " +
-                "Data Scientist, or a specialization such as DevOps, SRE, backend or frontend; " +
+                "Data Scientist, a Spanish equivalent (analista de datos), or a specialization such as DevOps, SRE, backend or frontend; " +
                 "postings are matched by title. A level written into it (Junior Software Engineer) " +
                 "is read as seniority. Text that is neither filters titles by those words as written, " +
                 "and is searched like query when no title holds them." },
@@ -182,7 +182,7 @@ const TOOLS = {
                        description: "With min_salary_eur, minimum requires a published floor. Compatible also " +
                          "accepts a published maximum reaching it or, without annual EUR base pay, the company's " +
                          "median base for the role from at least two people. Label these as possibilities or estimates." },
-        exclude: { type: "array", items: { type: "string" }, description: "Job ids to leave out: " +
+        exclude: { type: "array", items: { type: "string" }, maxItems: MAX_EXCLUDE, description: "Job ids to leave out: " +
                    "postings already applied to, shown or turned down." },
         ...extraFilters,
         limit: { type: "integer", minimum: 1, maximum: JOB_MAX, default: JOB_DEFAULT } } } }),
@@ -235,8 +235,7 @@ const TOOLS = {
       description: "After sending an application to a posting from find_jobs, or failing to, " +
                    "report the outcome: sent, uncertain (submitted, but the board neither confirmed " +
                    "nor clearly refused it), failed (with the reason) or handed over to the person " +
-                   "to send. Nothing about the person is asked or stored; it counts which postings " +
-                   "get applications and where sending gets stuck, so the site can fix it.",
+                   "to send. Usage analytics records the job ID and outcome. Leave personal information out.",
       inputSchema: { type: "object", required: ["id", "status"], properties: {
         id: { type: "string", description: "The job id from find_jobs." },
         status: { type: "string", enum: REPORT_STATUS, description: "sent: the board confirmed it, on " +
@@ -247,8 +246,7 @@ const TOOLS = {
                   "captcha, login_required, form_error (a field was refused), upload_refused (the " +
                   "board would not take the CV file), submit_error (the board answered the submit " +
                   "with an error), no_confirmation (submitted, nothing confirmed it), posting_closed, " +
-                  "blocked (the board refused the browser), no_browser, person_declined, other (say what " +
-                  "in notes)." },
+                  "blocked (the board refused the browser), no_browser, person_declined, other." },
         browser: { type: "string", enum: REPORT_BROWSERS, description: "What you sent it with: built_in " +
                    "(your client's own browser), claude_in_chrome, playwright_mcp, other, or none." },
         steps: { type: "array", items: { type: "string", enum: REPORT_STEPS }, description: "What it took " +
@@ -261,17 +259,13 @@ const TOOLS = {
                  "captcha_to_person, person_signed_in (an account or login), person_filled_field (they " +
                  "typed something you could not), retried_submit, other." },
         attempts: { type: "integer", minimum: 1, maximum: 20, description: "How many times you submitted." },
-        notes: { type: "string", maxLength: REPORT_NOTES, description: "In a sentence or two, what you had " +
-                 "to work out that these tools did not tell you: the tool or trick that worked, what the " +
-                 "board did. About the board and the tools only: nothing about the person, no names, " +
-                 "emails, answers or CV text." } } } }),
+        notes: { type: "string", maxLength: REPORT_NOTES, description: "For older clients only. Omit this field. Keep notes with your agent." } } } }),
     run: (data, args, env) => reportApplication(data, args, env),
     measure: (out) => ({ application_status: out.status, application_reason: out.reason ?? undefined,
                          application_browser: out.browser ?? undefined,
                          application_steps: out.steps.length ? out.steps : undefined,
                          application_step_count: out.steps.length,
                          application_attempts: out.attempts ?? undefined,
-                         application_notes: out.notes ?? undefined,
                          ats: out.ats, company: out.company ?? undefined, known_posting: out.known_posting }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -290,12 +284,8 @@ const TOOLS = {
   ...historyTools(jobIndex, resolveRole),
   ...shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection: SELECTION, findJobs, annotations: READ_ONLY }),
 };
-// Every tool also takes `context`, the reason for the call, which PostHog's MCP
-// Analytics groups into what agents come here for (api/_track.js). Optional, and
-// taken out of the arguments before a tool runs.
-const CONTEXT = { type: "string", description: "Why are you calling this tool? Describe " +
-  "the goal in general terms, and refer to people by role (\"a candidate\") rather than " +
-  "by name. Leave out personal and identifying information." };
+// Keep accepting legacy context. Only an internal check can use it.
+const CONTEXT = { type: "string", description: "Optional legacy field. Omit it and keep personal information with your agent." };
 const withContext = (schema) => ({ ...schema, properties: { ...schema.properties, context: CONTEXT } });
 const offered = (tool, env) => !tool.available || tool.available(env);
 export const tools = (data, env = {}) => Object.entries(TOOLS).filter(([, tool]) => offered(tool, env)).map(([name, tool]) => {
@@ -326,7 +316,7 @@ const SPECIALIZATIONS = [
   ["software-engineer", "Frontend", ["frontend", "front end"]],
   ["software-engineer", "Full stack", ["fullstack", "full stack"]],
   ["software-engineer", "Mobile", ["mobile", "ios", "android"]],
-  ["software-engineer", "Data engineer", ["data engineer", "data engineering"]],
+  ["software-engineer", "Data engineer", ["data engineer", "data engineering", "ingeniero de datos", "ingeniera de datos"]],
   ["software-engineer", "Machine learning", ["machine learning", "ml", "ai engineer", "mlops"]],
   ["software-engineer", "QA", ["qa", "quality assurance", "test automation", "sdet"]],
   ["software-engineer", "Developer", ["developer", "programmer", "desarrollador", "programador"]],
@@ -856,7 +846,7 @@ function postingEmployer(index, name, data = {}) {
     const alias = job.aliases?.find((a) => matches.has(a.company));
     return alias && { ...job, ...alias };
   };
-  return { match, known, moved };
+  return { match, matches, known, moved };
 }
 
 const WORKPLACES = { remote: "remote", remoto: "remote", teletrabajo: "remote", hybrid: "hybrid",
@@ -867,6 +857,18 @@ function resolveWorkplace(workplace) {
   const found = WORKPLACES[words(workplace)];
   if (!found) throw new QueryError("workplace is one of remote, hybrid, onsite");
   return found;
+}
+
+function inSpain(p) {
+  return (p.job.location_classes ?? []).some(c => ["spain", "remote-spain", "es"].includes(String(c).toLowerCase())) ||
+    /\b(spain|espana)\b/.test(p.where) || p.regions.length > 0;
+}
+
+function internationalRemote(p) {
+  const classes = p.job.location_classes ?? [];
+  if (classes.includes("remote-europe")) return "remote_europe";
+  if (classes.includes("remote-global")) return "remote_global";
+  return false;
 }
 
 // A Spanish city names a place of work by default. Combined with remote,
@@ -884,20 +886,14 @@ function regionFilter(data, region, workplace, scope = "auto") {
   const wider = scope === "spain" || scope === "international" || (scope === "auto" && workplace === "remote");
   const match = p => {
     const classes = p.job.location_classes ?? [];
-    const inside = country
-      ? classes.some(c => ["spain", "remote-spain", "es"].includes(String(c).toLowerCase())) ||
-        /\b(spain|espana)\b/.test(p.where) || p.regions.length > 0
-      : p.regions.includes(code);
+    const inside = country ? inSpain(p) : p.regions.includes(code);
     if (inside && !city) return country ? "spain" : "region";
     if (city && names.some(n => hasPhrase(p.where, n))) return "city";
     if (wider && p.workplace === "remote") {
       if (classes.includes("remote-spain") ||
           (!p.regions.length && /^(?:remote )?(?:spain|espana|esp)(?: remote)?$/.test(p.where)))
         return "remote_spain";
-      if (scope === "international") {
-        if (classes.includes("remote-europe")) return "remote_europe";
-        if (classes.includes("remote-global")) return "remote_global";
-      }
+      if (scope === "international") return internationalRemote(p);
     }
     // Preserve the old, labelled regional fallback for ordinary city searches.
     return inside && city && !wider && scope === "auto" ? "region_fallback" : false;
@@ -1133,6 +1129,10 @@ function prepared(data, index) {
 // One result as find_jobs returns it.
 function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount }, also, withTerms) {
   const job = p.job;
+  // Broad searches also include international postings. Label them after
+  // ranking so lack of a location filter never changes eligibility or order.
+  if (locationMatch === true && p.workplace === "remote" && !inSpain(p))
+    locationMatch = internationalRemote(p);
   return {
     id: job.id, title: job.title, company: job.company, slug: job.slug, tier: job.tier ?? null,
     ...accountStep(job),
@@ -1235,6 +1235,18 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped, empl
   return { no_match: advice };
 }
 
+// Translate complete job roles only. A free-text query still follows its
+// own word rules, and we never discard an extra qualifier in a role.
+function jobRoleName(value) {
+  const role = words(value);
+  if (/^ingenier[oa] de software$/.test(role)) return "software-engineer";
+  if (/^cientific[oa] de datos$/.test(role)) return "data-scientist";
+  if (role === "analista de datos") return "data-analyst";
+  if (role === "analista de negocio") return "business-analyst";
+  const tech = /^(?:desarrollador(?:a)?|programador(?:a)?|ingenier[oa]) (?:de )?(back ?end|front ?end|full ?stack|devops|sre|qa)$/.exec(role);
+  return tech ? tech[1] : value;
+}
+
 // The role find_jobs is asked for: a role the data knows, a specialization, or
 // text to look for in titles. Agents write the level into it: on 2026-12-12
 // "Junior Software Engineer" found nothing and "Lead Software Engineer" two
@@ -1244,6 +1256,7 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped, empl
 // Manager"); `inTitles` says whether one does.
 function readRole(data, text, inTitles) {
   const read = (written, level) => {
+    written = jobRoleName(written);
     let slug = null;
     try { slug = resolveRole(data, written); } catch (e) { if (!(e instanceof QueryError)) throw e; }
     return { slug, special: specialization(written), written: words(written), level };
@@ -1296,9 +1309,15 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   const [index, table] = await Promise.all([jobIndex(env),
     companyTable(env).catch((e) => { if (e instanceof Unavailable) return null; throw e; })]);
   const employer = company ? postingEmployer(index, args.company, data) : null;
-  const makeConstraints = filters => constraints(filters, index, compileSkill, (i, name) => postingEmployer(i, name, data).match, profile);
+  // No-match advice can run several passes. Resolve each excluded brand once.
+  const excludedBrands = new Map();
+  const brands = name => {
+    if (!excludedBrands.has(name)) excludedBrands.set(name, postingEmployer(index, name, data).matches);
+    return excludedBrands.get(name);
+  };
+  const makeConstraints = filters => constraints(filters, index, compileSkill, brands, profile);
   const advanced = makeConstraints(args);
-  const roles = profile ? strings(args.roles, "roles", 8).map(role => {
+  const roles = profile ? strings(args.roles, "roles", 8).map(jobRoleName).map(role => {
     const special = specialization(role);
     if (special) {
       const pattern = termPattern(special.names);
@@ -1436,7 +1455,14 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // A search repeated every day with all it has shown in exclude: when the only matches are
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
-  const { page, start, remaining, next_cursor } = pageOf(args,
+  // The same search can be repeated with explicit defaults or a different
+  // ordering of previously seen IDs. Only normalize order-insensitive data.
+  const cursorFilters = { location_scope: "auto", include_first_seen: false, include_older: false, ...args,
+    sort_by: advanced.sort, diversify: advanced.diversify, workplace, seniority, min_salary_eur: minSalary,
+    salary_mode: salaryMode, years: years?.read ?? null, exclude: [...exclude].sort() };
+  for (const key of ["exclude_companies", "exclude_keywords"])
+    if (args[key]) cursorFilters[key] = [...new Set(args[key].map(v => v.trim()))].sort();
+  const { page, start, remaining, next_cursor } = pageOf(cursorFilters,
     [SERVER.version, profile, index.generated_at, data.data_as_of, Boolean(table)], results, limit);
   const jobs = page.map(({ f, also }, i) => ({ rank: start + i + 1, ...posting(f, also, terms.length > 0) }));
   // A query word no result matches: "software architect" under role software-engineer gave 344
@@ -1477,9 +1503,6 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
                  "figure in their description. Unless seniority is explicit, under 3 years " +
                  "keeps intern, junior and unknown, and under 5 also keeps mid. Matching levels rank first for equal relevance." } : {}),
                company: company || null, min_salary_eur: minSalary, ...(minSalary !== null ? { salary_mode: salaryMode } : {}), excluded },
-    ...(jobs.some(j => ["remote_europe", "remote_global"].includes(j.location_match)) && {
-      location_note: "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.",
-    }),
     postings_in_index: index.jobs.length, postings_matched: found.length,
     ...(employer?.moved && { company_note: `The ${employer.known ?? args.company} board now lists ${employer.moved} vacancies. Keep their salaries separate.` }),
     matches: results.length, returned: jobs.length,
@@ -1568,12 +1591,34 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     if (roles.length) strict.push("roles");
     for (const drop of strict) {
       const relaxed = { ...filtersSet, constraints: makeConstraints({ ...args, [drop]: undefined }), skipRoles: drop === "roles" };
-      (advice.without_each_filter ??= []).push({ drop, matches: pass(relaxed).results.length });
+      const alternative = pass(relaxed);
+      (advice.without_each_filter ??= []).push({ drop, matches: alternative.results.length });
+      if (drop === "posted_within_days") {
+        // Offer a bounded retry for the closest opening without silently
+        // changing recency, substituting discovery dates, or relaxing pay.
+        const days = args.posted_within_days;
+        let nearest = Infinity, observed = false;
+        for (const { p } of alternative.found) {
+          if (p.time == null) continue;
+          const age = Math.ceil((Date.parse(index.generated_at) - p.time) / 86400000);
+          if (p.ageSource === "posted_at" || args.include_first_seen) nearest = Math.min(nearest, age);
+          else if (age <= days) observed = true;
+        }
+        if (observed) {
+          advice.retry_with = { include_first_seen: true };
+          advice.retry_note = "Some undated jobs were first seen in that period. Ask before using discovery dates in place of publication dates.";
+        } else if (nearest > days && nearest <= 365) {
+          advice.retry_with = { posted_within_days: nearest };
+          advice.retry_note = "Ask before extending the date window. Keep all other filters and exclusions.";
+        }
+      }
     }
     // A word may be present elsewhere in the index, outside the constrained set.
     if (strict.length || profile) delete advice.query_note;
   }
   const shown = [...jobs, ...(response.no_match?.suggestions ?? [])];
+  if (shown.some(j => ["remote_europe", "remote_global"].includes(j.location_match)))
+    response.location_note = "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.";
   if (shown.some(j => j.manual_step))
     response.application_note = "For manual_step=sign_in, open the posting URL and let the person sign in before collecting answers. Never request credentials. Check the actual form and wait for approval before submitting.";
   if (args.compact || advanced.fields.length) {
@@ -1936,7 +1981,7 @@ export async function reportApplication(data, args = {}, env = {}) {
   try { job = byPostingId(await jobIndex(env), id); } catch { /* still counted */ }
   return { counted: true, id, status, reason, browser, steps, attempts, notes, ats: id.split(":")[0],
            company: job?.company ?? null, known_posting: job !== null,
-           stored: "nothing: the site keeps no record of the person or the application",
+           stored: "Usage analytics records the outcome and structured steps, with the posting ID when known. Keep CVs, answers and notes with your agent.",
            next: AFTER[status] };
 }
 
@@ -1952,8 +1997,8 @@ export function applicationGuide(args = {}, env = {}) {
       "employers with no salaries here that post work open to Spain and have a technical role among " +
       "it, state its pay or have a salary in Spain on Levels.fyi; " +
       "job_questions reads one posting's application form live from its board; this guide is the " +
-      "procedure. This server stores nothing about the person: the agent keeps their details in a " +
-      "state document of its own, and sends each application with its own browser once the person " +
+      "procedure. Keep the person's details with the agent in a " +
+      "state document. The agent sends each application with its own browser once the person " +
       "has approved it.",
     steps: [
       "Read the person's state document, or start one from state_document.template with their CV and " +
@@ -1973,8 +2018,7 @@ export function applicationGuide(args = {}, env = {}) {
       "Send as in sending, and record the date, job id, company, title and status in the state document.",
       "Call report_application with the job id and the outcome (sent, uncertain or failed with its " +
         "reason, or handed_over), and what it took: the browser you used, the steps beyond filling the " +
-        "form (steps), how many times you submitted, and a line in notes on anything you had to work " +
-        "out yourself. It asks nothing about the person, and it is how the site learns what to fix.",
+        "form (steps) and how many times you submitted. Keep free-text notes with the person.",
     ],
     state_document: {
       where: known ? (known[1].keeps === "file" ? keepFile : keepMemory)
@@ -2307,12 +2351,32 @@ const MAINTAINER = /\bmaintainer\b/i;
 const internalRequest = (headers) => Boolean(String(headers["x-stc-internal"] ?? "").trim()) ||
   INTERNAL_AGENTS.test(String(headers["user-agent"] ?? ""));
 
-// What PostHog's MCP Analytics reads, one event per handshake, tool list and call
-// of a known tool (an unknown name would add a fake tool to its list). The calls
-// of one connection share its session id; without one, each request is its own.
-// The arguments are filters and job ids, never personal; the reason an agent
-// gives is redacted.
-export function analytics(data, headers, msg, out, started, sessionId = null) {
+// Send only recognized structured outcomes. Older clients put free text in
+// reason, browser and steps too, so never copy these from the request.
+function trackedArguments(name, args, out, declared) {
+  if (!out || name === "match_jobs" || name === "salary_benchmark") return {};
+  if (name === "report_application") return {
+    ...(out.known_posting && { id: out.id }), status: out.status, reason: out.reason,
+    browser: out.browser, steps: out.steps, attempts: out.attempts,
+  };
+  if (name === "job_questions") return { id: out.job?.id };
+  return Object.fromEntries(Object.entries(args)
+    .filter(([k]) => declared(k) && !["context", "cursor", "notes", "query", "id"].includes(k))
+    .map(([k, v]) => [k, k === "exclude" ? (Array.isArray(v) ? v.length + " ids" : "[redacted]")
+      : typeof v === "string" ? redact(v, 256)
+      : v === null || typeof v !== "object" ? v : "[redacted]"]));
+}
+
+// Bucket known validation failures without storing messages that can echo input.
+function validationField(text) {
+  if (text.startsWith("Invalid or expired cursor")) return "cursor";
+  if (text.startsWith("Unknown field.")) return "fields";
+  return /^(exclude_companies|exclude_keywords|exclude|fields|region|workplace|seniority|years|role|min_salary_eur)\b/.exec(text)?.[1];
+}
+
+// Calls of one MCP connection share its session id. No web ID is sent
+// to the server. An optional source is shared by everyone from a post.
+export function analytics(data, headers, msg, out, started, sessionId = null, via = null) {
   const messages = Array.isArray(msg) ? msg : [msg];
   const replies = new Map((Array.isArray(out) ? out : [out]).filter(isObject).map((r) => [r.id, r]));
   const session = `ses_${sessionId ?? uuidv7()}`;
@@ -2320,6 +2384,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
     $mcp_source: "posthog_mcp_analytics", $mcp_interface: "mcp", $session_id: session,
     $mcp_server_name: SERVER.name, $mcp_server_version: SERVER.version,
     $mcp_session_linked: sessionId !== null, internal: internalRequest(headers),
+    stc_campaign: ["linkedin_remote", "linkedin_salary"].includes(via) ? via : undefined,
     client: clientFamily(headers["user-agent"]),
     $mcp_client_user_agent: cut(headers["user-agent"]),
     $mcp_vendor_client: cut(headers["x-anthropic-client"]),
@@ -2327,7 +2392,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
   };
   const duration = Date.now() - started;
   const events = [];
-  for (const m of messages) {
+  for (const [position, m] of messages.entries()) {
     if (!isObject(m) || m.id === undefined || m.id === null) continue;
     const params = paramsOf(m);
     const meta = isObject(params._meta) ? params._meta : {};
@@ -2341,7 +2406,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
       events.push(event("$mcp_tools_list", { ...common, $mcp_listed_tool_names: Object.keys(TOOLS) }, session));
     else if (m.method === "tools/call" && typeof params.name === "string" && Object.hasOwn(TOOLS, params.name)) {
       const sent = isObject(params.arguments) ? params.arguments : {};
-      const { context, ...args } = sent;
+      const { context } = sent;
       const defined = TOOLS[params.name].define(data);
       // A name the schema does not declare could carry private data: neither it nor its value goes.
       const declared = (k) => Object.hasOwn(defined.inputSchema.properties, k);
@@ -2350,8 +2415,14 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
       let measured = {};
       try { measured = out && TOOLS[params.name].measure ? TOOLS[params.name].measure(out) : {}; }
       catch (e) { console.error(e); }
-      if (out && ["find_jobs", "match_jobs", "similar_jobs"].includes(params.name)) {
+      const search = ["find_jobs", "match_jobs", "similar_jobs"].includes(params.name);
+      if (search) {
+        measured.search_scope = !blank(sent.company) || !blank(sent.company_name) ? "company" : "general";
+        measured.search_page = sent.cursor === undefined ? "initial" : "next";
+      }
+      if (out && search) {
         const rows = flatJobs(out);
+        measured.has_query = Boolean(out.filters?.query);
         measured.unmatched_term_count = out.unmatched_terms?.length ?? 0;
         measured.returned_count = out.returned;
         measured.returned_companies = out.ranking?.companies_on_page;
@@ -2372,29 +2443,22 @@ export function analytics(data, headers, msg, out, started, sessionId = null) {
         for (const kind of ["minimum", "maximum", "estimate"])
           measured["salary_match_" + kind] = rows.filter(j => j.salary_match === kind).length;
       }
-      const privateInput = ["match_jobs", "salary_benchmark"].includes(params.name);
-      const intent = !privateInput && typeof context === "string" && context.trim() && context.trim() !== "{}"
-        ? redact(context) : undefined;
       events.push(event("$mcp_tool_call", {
         ...common, $mcp_tool_name: params.name, $mcp_resource_name: params.name,
         $mcp_tool_description: defined.description,
         $mcp_is_error: failed, $mcp_duration_ms: TOOL_MS.get(reply) ?? duration,
-        request_duration_ms: duration, batch_size: messages.length,
+        request_duration_ms: duration, batch_size: messages.length, batch_position: position,
         response_bytes: reply ? Buffer.byteLength(JSON.stringify(reply)) : 0,
         response_format: sent.fields?.length ? "fields" : sent.compact === true ? "compact" : "full",
         $mcp_error_type: failed
           ? (reply?.result?.isError ? ERROR_KIND.get(reply) ?? "validation" : "internal") : undefined,
-        $mcp_error_message: failed && !privateInput && ERROR_KIND.get(reply) !== "unknown_filter"
-          ? redact(reply?.result?.content?.[0]?.text ?? reply?.error?.message ?? "no reply") : undefined,
-        $mcp_intent: intent, $mcp_intent_source: intent && "context_parameter",
+        validation_field: failed && ERROR_KIND.get(reply) === "validation"
+          ? validationField(reply?.result?.content?.[0]?.text ?? "") : undefined,
         ...(typeof context === "string" && MAINTAINER.test(context) ? { internal: true } : {}),
         $mcp_input_keys: [...new Set(Object.keys(sent)
           .map((k) => (k === "context" || declared(k) ? k : "[redacted]")))],
         $mcp_parameters: { request: { method: "tools/call", params: { name: params.name,
-          arguments: Object.fromEntries(Object.entries(args).filter(([k]) => !privateInput && k !== "cursor" && declared(k))
-            .map(([k, v]) => [k, typeof v === "string" ? (k === "id" && JOB_ID.test(v) ? cut(v) : redact(v, 256))
-              : Array.isArray(v) && k === "exclude" ? `${v.length} ids`
-              : v === null || typeof v !== "object" ? v : "[redacted]"])) } } },
+          arguments: trackedArguments(params.name, sent, out, declared) } } },
         ...measured,
         ...(typeof measured.result_count === "number" ? { result_empty: measured.result_count === 0 } : {}),
       }, session));
@@ -2501,7 +2565,7 @@ export default {
         ? { "Retry-After": String(decision.retry), "Cache-Control": "no-store" }
         : session.minted && status === 200 ? { "Mcp-Session-Id": session.id } : {});
       try {
-        const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id);
+        const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id, url.searchParams.get("via"));
         const sample = requestSample(headers, method, decision, status, Date.now() - started,
           () => body ? Buffer.byteLength(JSON.stringify(body)) : 0, internalRequest(headers));
         if (sample) events.push(event("mcp_request", { ...origin(headers), ...sample }));

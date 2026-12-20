@@ -50,6 +50,27 @@ assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "rank"
 for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:"python"},
   {include_older:"false"}, {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
   assert((await respond(data, request("find_jobs", args), env)).result.isError);
+// A client can spell out defaults, including empty exclusions, when paging.
+const withDefaults = await search({ cursor: first.next_cursor, sort_by: "relevance", diversify: true,
+  location_scope: "auto", include_first_seen: false, include_older: false, salary_mode: "minimum",
+  exclude: [], exclude_keywords: [], exclude_companies: [], fields: ["id", "company", "title", "workplace", "match", "manual_step"] });
+assert.deepEqual(flatJobs(withDefaults), flatJobs(next));
+const seen = ["fixture:previous:1", "fixture:previous:2"];
+const paged = await search({ exclude: seen, limit: 1 });
+assert.deepEqual(ids(await search({ cursor: paged.next_cursor, exclude: [seen[1], seen[0], seen[1]] })), ids(next));
+for (const changes of [{ exclude: [a.id] }, { exclude_companies: ["Other"] }, { include_older: true },
+  { include_first_seen: true }, { diversify: false }, { salary_mode: "compatible" }])
+  assert((await respond(data, request("find_jobs", { ...changes, cursor: first.next_cursor }), env)).result.isError);
+const excludedNames = [...Array.from({ length: 25 }, (_, i) => "Excluded " + i), "Other"];
+assert.deepEqual(ids(await search({ exclude_companies: excludedNames })).sort(), [a.id, c.id]);
+for (const exclude_companies of [Array(101).fill("Other"), ["Other", 1], [""]])
+  assert((await respond(data, request("find_jobs", { exclude_companies }), env)).result.isError);
+const dated = { posted_within_days: 1, min_salary_eur: 60000, workplace: "remote", exclude: [b.id] };
+const noneToday = await search(dated);
+assert.equal(noneToday.matches, 0);
+assert.deepEqual(noneToday.no_match.retry_with, { posted_within_days: 3 });
+assert.deepEqual(ids(await search({ ...dated, ...noneToday.no_match.retry_with })), [a.id]);
+assert(!(await search({ ...dated, exclude: [a.id] })).no_match.retry_with);
 const emptySearch = request("find_jobs", { must_have: ["python"], contract_type: "temporary" });
 const emptyResult = await respond(data, emptySearch, env);
 assert.deepEqual(emptyResult.result.structuredContent.no_match.without_each_filter,
@@ -57,6 +78,29 @@ assert.deepEqual(emptyResult.result.structuredContent.no_match.without_each_filt
 const [emptyEvent] = analytics(data, {}, emptySearch, emptyResult, Date.now());
 assert.deepEqual(emptyEvent.properties.relaxable_filters, ["contract_type"]);
 assert.equal(emptyEvent.properties.empty_reason, "filters");
+for (const [field, value] of [["cursor", "unknown"], ["exclude_companies", [""]], ["fields", ["unknown"]]]) {
+  const attempt = request("find_jobs", { [field]: value });
+  const result = await respond(data, attempt, env);
+  const props = analytics(data, {}, attempt, result, Date.now())[0].properties;
+  assert.equal(props.validation_field, field);
+  assert.equal(props.$mcp_error_message, undefined);
+  assert.deepEqual(props.$mcp_parameters.request.params.arguments, {});
+}
+const follow = request("find_jobs", { cursor: first.next_cursor });
+const followResult = await respond(data, follow, env);
+for (const via of ["linkedin_remote", "linkedin_salary", "other", null, "linkedin_remote&private", "__proto__"]) {
+  const props = analytics(data, {}, follow, followResult, Date.now(), "connection", via)[0].properties;
+  assert.equal(props.stc_campaign, ["linkedin_remote", "linkedin_salary"].includes(via) ? via : undefined);
+  assert.equal(props.$mcp_session_linked, true);
+  assert.equal(props.search_page, "next");
+  assert(!JSON.stringify(props).includes(first.next_cursor));
+}
+const batch = [request("find_jobs", { company_name: "Example", fields: ["unknown"] }),
+  { ...request("find_jobs", { query: "python" }), id: 2 }];
+const trackedBatch = analytics(data, {}, batch, await respond(data, batch, env), Date.now());
+assert.deepEqual(trackedBatch.map(e => [e.properties.batch_position, e.properties.search_scope, e.properties.$mcp_is_error]),
+  [[0, "company", true], [1, "general", false]]);
+assert.deepEqual(trackedBatch[0].properties.$mcp_parameters.request.params.arguments, {});
 // Read the same evidence on a reused production index and a new crawl.
 for (const title of ["Dev (100% remoto)", "QA – 100 % REMOTE, Spain", "Developer (REMOTO) M/F", "Dev - Fully remote"])
   assert.equal(workplaceOf({ title }), "remote", title);
@@ -132,6 +176,12 @@ const places = [
 ].map(([location, category, workplace], i) => job(i + 1, ["python"], { location, location_classes: [category], workplace }));
 const placeEnv = { ...env, jobs: { ...jobs, jobs: places } };
 const fromBcn = async options => call("find_jobs", { region: "Barcelona", workplace: "remote", ...options }, placeEnv);
+for (const criteria of [{ workplace: "remote" }, { region: "remote" }, { fields: ["title"] }]) {
+  const broad = await call("find_jobs", criteria, placeEnv);
+  assert.match(broad.location_note, /unconfirmed/);
+  const geography = flatJobs(broad).filter(j => j.location_match).map(j => j.location_match);
+  assert.deepEqual(geography.sort(), ["remote_europe", "remote_global"]);
+}
 const nearby = await fromBcn({ compact: true });
 assert.deepEqual(ids(nearby).sort(), [places[0].id, places[2].id, places[6].id]);
 assert.deepEqual(flatJobs(nearby).map(j => j.location_match).sort(), ["city", "remote_spain", "remote_spain"]);
@@ -323,6 +373,21 @@ assert.equal((await call("find_jobs", { limit: 4, nice_to_have: ["aws"] }, mixed
 assert.equal((await call("match_jobs", { limit: 4, skills: ["python", "aws"] }, mixed(preferred))).companies.length, 1);
 assert((await respond(data, request("find_jobs", { sort_by: "newest", diversify: true }), env)).result.isError);
 assert((await respond(data, request("find_jobs", { diversify: 1 }), env)).result.isError);
+const bilingual = mixed([
+  { ...a, title: "Senior Data Engineer", seniority: "senior" },
+  { ...b, title: "Ingeniero de Datos" }, { ...c, title: "Data Scientist", roles: ["data-scientist"] },
+  job(4, ["python"], { title: "Data Analyst", roles: ["data-analyst"] }),
+  job(5, ["python"], { title: "Frontend Developer" }),
+]);
+for (const [es, en] of [["ingeniero de datos", "data engineer"], ["Ingeniera de datos sénior", "Senior Data Engineer"],
+  ["científica de datos", "data scientist"], ["analista de datos", "data analyst"],
+  ["Ingeniera de software", "software-engineer"], ["desarrolladora front-end", "frontend"]]) {
+  const lookup = role => call("find_jobs", { role, workplace: "remote" }, bilingual);
+  assert((await lookup(es)).matches > 0);
+  assert.deepEqual(ids(await lookup(es)), ids(await lookup(en)));
+}
+assert.deepEqual(ids(await call("match_jobs", { roles: ["científico de datos"], skills: ["python"] }, bilingual)), [c.id]);
+assert.equal((await call("find_jobs", { role: "ingeniero de datos", workplace: "hybrid" }, bilingual)).matches, 1);
 const bands = [
   { ...a.salary, min: null, max: 480000 }, { ...a.salary, min: 55000, max: 200000 },
   { ...a.salary, min: 65000, max: 90000 }, { ...a.salary, min: 100000, max: 110000, variable_included: true },
@@ -361,6 +426,9 @@ assert.equal(observed[2].board_last_read_at, "2026-11-30T12:00:00Z");
 assert.equal(observed[0].age_source, "first_seen");
 assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7 }, ages)), [stale.id]);
 assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7, include_first_seen: true }, ages)).sort(), [stale.id, b.id]);
+const undatedOnly = await call("find_jobs", { workplace: "hybrid", posted_within_days: 7 }, ages);
+assert.equal(undatedOnly.matches, 0);
+assert.deepEqual(undatedOnly.no_match.retry_with, { include_first_seen: true });
 const carried = await call("compare_jobs", { ids: [stale.id] }, ages);
 assert.equal(carried.results[0].board_last_read_at, observed[2].board_last_read_at);
 const noData = request("find_jobs", { schedule: "full_time", compact: true });

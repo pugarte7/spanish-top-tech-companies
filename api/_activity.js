@@ -54,12 +54,16 @@ const unavailable = { action: "unavailable" };
 // network address to analytics. Time out instead of holding a search open.
 export async function activity(request, method, env = process.env, storage = cache, now = Date.now()) {
   if (env.VERCEL_ENV !== "production" || method === "other") return { action: "skip" };
+  // Rejected handshakes can prompt immediate reconnects. A past rollout
+  // date alone must not restart this experiment or incur cache charges.
+  const mode = env.MCP_ACTIVITY_MODE;
+  if (mode !== "observe" && mode !== "enforce") return { action: "off" };
   const secret = env.MCP_ACTIVITY_SECRET;
   const ip = ipAddress(request);
   if (!secret || !ip) return unavailable;
   const ua = (request.headers.get("user-agent") || "").slice(0, 256);
   const key = createHmac("sha256", secret).update(ip).update("\n").update(ua).digest("hex");
-  const enforce = now >= Date.parse(env.MCP_ENFORCE_AFTER);
+  const enforce = mode === "enforce" && now >= Date.parse(env.MCP_ENFORCE_AFTER);
   let timer, expired = false;
   async function check() {
     const current = await storage.get(key);

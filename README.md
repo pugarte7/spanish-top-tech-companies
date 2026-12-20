@@ -27,7 +27,7 @@ Sin registro, sin claves y sin instalar nada. Funciona con cualquier agente que 
 Tu agente hace el trabajo, tú decides.
 
 1. **Conéctalo.** Un enlace en tu agente. Sin registro, sin claves y sin instalar nada.
-2. **Pídele ofertas.** «Backend en remoto por encima de 60k». Busca entre las ofertas de hoy y te dice lo que paga cada empresa.
+2. **Pídele ofertas.** «Backend en remoto por encima de 60k». Busca ofertas con ese mínimo publicado y te enseña referencias salariales cuando hay datos.
 3. **Aplica con tu sí.** Rellena el formulario con tu CV, te pregunta lo que no sabe y envía solo cuando lo apruebas.
 
 <p align="center"><img alt="La mascota conecta el MCP con un enlace, pide ofertas de software engineer en remoto por encima de 80k, ve lo que paga cada empresa, rellena el formulario con el CV y envía solo con tu sí" src="docs/img/mcp-video.es.gif" width="320"></p>
@@ -57,13 +57,13 @@ Para todos los que las empresas tienen abiertos: ingeniería, datos, producto, d
 <details>
 <summary>¿De dónde salen las ofertas?</summary>
 
-De los portales de empleo de las propias empresas, más de 800, leídos cada día: puestos en España o en remoto abiertos a España o Europa. Las que ya has visto o a las que ya has aplicado no vuelven a salir.
+De los portales de empleo de las empresas. La portada muestra la fecha del índice y el total de ofertas. Confirma la disponibilidad en España cuando el anuncio solo indique Europa o todo el mundo. Tu agente puede omitir las ofertas que ya has visto pasando sus identificadores en `exclude`.
 </details>
 
 <details>
 <summary>¿De dónde salen los sueldos?</summary>
 
-De [Levels.fyi](https://www.levels.fyi), y solo de gente cuya ubicación está en España. Cada oferta lleva el sueldo base mediano de la empresa para ese rol y de cuánta gente sale. Las reglas están en [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
+El sueldo publicado sale de la oferta. Cuando hay datos, se añade como referencia la mediana del sueldo base de la empresa en España y el tamaño de la muestra de [Levels.fyi](https://www.levels.fyi). Comprueba si corresponde al mismo puesto. Las reglas están en [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
 </details>
 
 <details>
@@ -81,7 +81,7 @@ No. Rellena con lo que dice tu CV y te pregunta lo que falta, todo en un mensaje
 <details>
 <summary>¿Qué datos míos se guardan?</summary>
 
-Ninguno. Tu CV, tus respuestas y tus candidaturas se quedan en tu agente, en su memoria o en un archivo como `~/job-search.md`. De cada llamada solo se cuenta una estadística anónima.
+Tu CV y tus respuestas se quedan con tu agente hasta que decidas enviarlos a una empresa. Medimos el uso de la web y de las herramientas, algunos filtros, las ofertas consultadas y el estado que comunica tu agente. Evita poner datos personales en los filtros. Consulta [qué se registra y durante cuánto tiempo](https://spanishtoptechcompanies.com/es/legal/).
 </details>
 
 <details>
@@ -111,6 +111,7 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
   Al combinar una ciudad con `workplace: "remote"` se incluyen las ofertas en remoto desde toda España. Usa `location_scope: "local"` para exigir la ciudad o `"international"` para añadir puestos europeos y globales cuya disponibilidad en España hay que confirmar. Revisa `workplace_conflict` cuando las fuentes discrepen.
   `find_jobs`, `match_jobs` y `similar_jobs` omiten por defecto las ofertas de más de 90 días desde su publicación o, si falta la fecha, desde la primera vez que se vieron. `left_out_older_than_90_days` indica cuántas se han omitido. Usa `include_older: true` para verlas o `posted_within_days` para elegir otro plazo. Las ofertas antiguas siguen disponibles por ID.
   El orden por relevancia reparte las ofertas equivalentes entre empresas. `rank` indica la posición global y `diversify: false` desactiva el reparto. `sort_by: "salary"` prioriza los mínimos publicados. `include_first_seen: true` permite usar la primera observación si falta la fecha de publicación.
+  Puedes pedir `role: "ingeniero de datos"` o `role: "data engineer"`. Al paginar, repite los filtros y las exclusiones con `next_cursor`. Si no hay resultados, `no_match.retry_with` puede sugerir otra ventana de fechas. Confirma el cambio antes de aplicarlo.
   `applied_aliases` indica los filtros interpretados. Los parámetros desconocidos o contradictorios devuelven un error. `index_quality` resume la cobertura y `no_match.missing_data` identifica los filtros sin datos.
 - `match_jobs` muestra qué habilidades menciona cada oferta y cuáles faltan. Envía solo la lista de habilidades y las preferencias. El CV se queda con tu agente.
 - `get_jobs` recupera hasta 25 ofertas por ID, `compare_jobs` compara hasta 10 y `similar_jobs` busca alternativas.
@@ -120,7 +121,7 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 - `company_hiring` y `market_insights` muestran hasta 90 días de evolución de las ofertas por empresa y del mercado. Los recuentos miden ofertas abiertas.
 - `job_questions` lee en directo el formulario de una oferta: cada pregunta, si es obligatoria y si la respondes tú o el agente.
 - `application_guide` da el procedimiento para aplicar por alguien y la plantilla de notas que guarda el agente.
-- `report_application` anota cómo fue cada solicitud y qué hizo falta para enviarla. No lleva nada sobre ti.
+- `report_application` registra el resultado declarado y los pasos del envío. Guarda las notas libres con tu agente.
 - `salary_stats` da el sueldo base mediano, la horquilla y el total para un rol, región y experiencia.
 - `top_companies` lista las empresas que más pagan para un rol, región y experiencia. Las que tienen un solo salario en esa selección aparecen al final por orden alfabético.
 - `company_salaries` da lo que paga una empresa, en total y por rol, región o experiencia.

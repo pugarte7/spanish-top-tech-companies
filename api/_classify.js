@@ -102,7 +102,7 @@ export const ROLE_TITLES = [
   ["security-analyst", /\bsecurity (analyst|specialist|operations)\b|\bsoc analyst\b|\bcyber ?security\b|\bcyber\b|\bciberseguridad\b/, /\b(marketing|sales|account|recruit\w*)\b/],
   ["security-analyst", /\b(information|it|cloud|application|offensive|ot) security\b|\bseguridad (de la informacion|informatica|it|ot)\b|\bpentest|\bpenetration test|\bred team\b|\bgrc\b|\bvulnerabilit/,
     /\b(engineer|ingenier[oa]|marketing|sales|account|recruit\w*)\b/],
-  ["data-scientist", /\bdata scien|\b(research|applied|applied ai|ai|machine learning|ml) scientist\b|\bcientifico de datos\b/],
+  ["data-scientist", /\bdata scien|\b(research|applied|applied ai|ai|machine learning|ml) scientist\b|\bcientific[oa] de datos\b/],
   ["data-analyst", /\b(data|bi|business intelligence|analytics|product|marketing) analyst\b|\banalista de datos\b/],
   ["business-analyst", /\bbusiness analyst\b|\banalista de negocio/],
   ["financial-analyst", /\b(financial|finance|fp a) analyst\b/],

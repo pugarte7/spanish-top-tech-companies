@@ -8,6 +8,15 @@ const endpoint = "https://spanishtoptechcompanies.com/mcp";
 const root = "https://stc.test";
 const browser = await (process.argv[2] === "webkit" ? webkit : chromium).launch();
 const errors = [];
+async function selected(page, url) {
+  const field = page.locator("#conectar .manual textarea");
+  assert(await field.isVisible());
+  assert.equal(await field.inputValue(), url);
+  assert(await field.evaluate(e => e.readOnly && document.activeElement === e &&
+    e.selectionStart === 0 && e.selectionEnd === e.value.length &&
+    e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1));
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
 try {
   for (const [lang, folder] of [["es", "empresas"], ["en", "companies"]]) {
     const dir = "/" + lang + "/" + folder + "/";
@@ -39,6 +48,7 @@ try {
       });
       const copy = page.locator('#conectar button.copy');
       assert.equal(await copy.getAttribute("data-copy"), endpoint);
+      assert(await page.locator("#conectar .origin").isHidden());
       assert.equal(await copy.locator("code").textContent(), new URL(endpoint).host + "/mcp");
       assert.deepEqual(await page.locator("#conectar .logos img").evaluateAll(images => images.map(i => i.alt)),
         ["Instinct", "Claude Code", "Codex", "Cursor", "Hermes", "Grok"]);
@@ -59,23 +69,58 @@ try {
         await page.evaluate(() => { window.canCopy = false; window.events = []; window.copied = null; });
         await copy.tap();
         assert.equal(await page.evaluate(() => window.copied), null);
-        assert.deepEqual(await page.evaluate(() => window.events), []);
+        await selected(page, endpoint);
+        assert(await copy.locator("code").evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+        assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", { what: "mcp" }]]);
         await page.evaluate(() => { window.canCopy = true; });
         await copy.tap();
         assert.equal(await page.evaluate(() => window.copied), endpoint);
-        assert.deepEqual(await page.evaluate(() => window.events), [["copy", { what: "mcp" }]]);
+        assert(await page.locator("#conectar .manual").isHidden());
+        assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", { what: "mcp" }], ["copy", { what: "mcp" }]]);
       }
       await page.evaluate(() => {
         window.events = [];
         Object.defineProperty(navigator, "clipboard", { value: undefined });
       });
       await copy.tap();
-      assert.deepEqual(await page.evaluate(() => window.events), []);
+      await selected(page, endpoint);
+      assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", { what: "mcp" }]]);
+      await page.locator("#theme").tap();
+      assert.equal(await page.evaluate(() => window.events.length), 1);
+      await page.setViewportSize({ width: 320, height: 844 });
+      for (const post of ["remote", "salary", "untrusted"]) {
+        await page.goto(root + path + "?utm_source=linkedin&utm_campaign=stc_" + post + "&click_id=ignored");
+        const box = page.locator("#conectar .origin input");
+        assert.equal(await copy.getAttribute("data-copy"), endpoint);
+        if (post === "untrusted") { assert(await box.isHidden()); continue; }
+        await page.evaluate(() => {
+          window.events = [];
+          window.posthog = { capture: (name, props) => window.events.push([name, props]) };
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+        });
+        assert(!(await box.isChecked()));
+        await box.check();
+        const tagged = endpoint + "?via=linkedin_" + post;
+        assert.equal(await copy.getAttribute("data-copy"), tagged);
+        await copy.tap();
+        await selected(page, tagged);
+        await box.uncheck();
+        assert(await page.locator("#conectar .manual").isHidden());
+        assert.equal(await copy.getAttribute("data-copy"), endpoint);
+        await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: async v => { window.copied = v; } },
+        }));
+        await box.check();
+        await copy.tap();
+        assert.equal(await page.evaluate(() => window.copied), tagged);
+        const props = { what: "mcp", stc_campaign: "linkedin_" + post, source_included: true };
+        assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", props], ["copy", props]]);
+      }
       await page.close();
     }
   }
   assert.deepEqual(errors, []);
-  console.log("Original connection section, call count and clipboard passed in", browser.browserType().name());
+  console.log("Connection, call count, manual selection and opt-in campaign links passed in", browser.browserType().name());
 } finally {
   await browser.close();
 }

@@ -27,7 +27,7 @@ No sign-up, no keys, nothing to install. It works with any agent that supports M
 Your agent does the work, you decide.
 
 1. **Connect it.** One link in your agent. No sign-up, no keys, nothing to install.
-2. **Ask it for jobs.** “Remote backend above 60k”. It searches today's postings and tells you what each company pays.
+2. **Ask it for jobs.** “Remote backend above 60k”. It looks for that published minimum and shows pay benchmarks when available.
 3. **Apply with your yes.** It fills in the form from your CV, asks you what it does not know and sends only when you approve.
 
 <p align="center"><img alt="The mascot connects the MCP with a link, asks for remote software engineer jobs above 80k, sees what each company pays, fills in the form from the CV and sends only with your yes" src="docs/img/mcp-video.en.gif" width="320"></p>
@@ -57,13 +57,13 @@ Every role the companies have open: engineering, data, product, design, sales, m
 <details>
 <summary>Where do the postings come from?</summary>
 
-From the companies' own job boards, more than 800, read every day: roles in Spain or remote ones open to Spain or Europe. Those you have already seen or applied to do not come back.
+From employers’ job boards. The homepage shows the index date and total. Check eligibility in Spain when a posting mentions only Europe or worldwide work. Your agent can skip jobs you have seen by passing their IDs in `exclude`.
 </details>
 
 <details>
 <summary>Where do the salaries come from?</summary>
 
-From [Levels.fyi](https://www.levels.fyi), and only from people whose location is in Spain. Every posting carries the company's median base salary for that role and how many people it comes from. The rules are in [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
+Published pay comes from the job posting. Where available, the company’s median base salary in Spain and sample size from [Levels.fyi](https://www.levels.fyi) provide a benchmark. Check whether it covers the same role. The rules are in [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
 </details>
 
 <details>
@@ -81,7 +81,7 @@ No. It fills in what your CV says and asks you for the rest, all in one message.
 <details>
 <summary>What data of mine is stored?</summary>
 
-None. Your CV, your answers and your applications stay with your agent, in its memory or in a file such as `~/job-search.md`. Each call is only counted as an anonymous statistic.
+Your CV and answers stay with your agent until you choose to send them to an employer. We measure website and tool usage, some filters, postings viewed and the outcome your agent reports. Keep personal details out of filters. See [what is recorded and for how long](https://spanishtoptechcompanies.com/en/legal/).
 </details>
 
 <details>
@@ -111,6 +111,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
   A city with `workplace: "remote"` includes remote openings across Spain. Use `location_scope: "local"` to require the city or `"international"` to add European and global openings where eligibility in Spain needs checking. Check `workplace_conflict` when sources disagree.
   `find_jobs`, `match_jobs` and `similar_jobs` omit postings older than 90 days by default, using publication dates or the first observation for undated jobs. `left_out_older_than_90_days` counts omitted postings. Use `include_older: true` for all ages or `posted_within_days` to choose another window. Older postings remain available by ID.
   Relevance spreads equally strong results across employers. `rank` gives the global order and `diversify: false` disables the spread. `sort_by: "salary"` prioritizes published minima. `include_first_seen: true` allows the first observation to stand in for a missing publication date.
+  You can use `role: "ingeniero de datos"` or `role: "data engineer"`. Repeat the filters and exclusions with `next_cursor` for later pages. With no matches, `no_match.retry_with` can suggest another date window. Confirm the change first.
   `applied_aliases` records accepted aliases. Unknown or conflicting filters return an error. `index_quality` summarizes coverage and `no_match.missing_data` identifies filters without data.
 - `match_jobs` lists which skills each posting mentions and which it omits. Send skills and preferences only. Your agent keeps your CV locally.
 - `get_jobs` retrieves up to 25 postings by ID, `compare_jobs` compares up to 10 and `similar_jobs` finds alternatives.
@@ -120,7 +121,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 - `company_hiring` and `market_insights` show up to 90 days of daily posting counts for employers and the market.
 - `job_questions` reads a posting's application form live: each question, whether it is required and whether it is yours or the agent's to answer.
 - `application_guide` gives the procedure for applying on someone's behalf and the template for the notes the agent keeps.
-- `report_application` records how each application went and what sending it took. It carries nothing about you.
+- `report_application` records reported outcomes and submission steps. Keep free-text notes with your agent.
 - `salary_stats` gives the median base salary, the range and the total for a role, region and experience.
 - `top_companies` lists the best-paying companies for a role, region and experience. Companies with a single report in that selection appear last in alphabetical order.
 - `company_salaries` gives what one company pays, overall and by role, region or experience.

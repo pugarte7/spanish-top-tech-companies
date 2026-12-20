@@ -197,22 +197,49 @@ landed.
   from Spain cross the Atlantic twice.
 - PostHog is cookieless, in the EU, through the `/ingest` rewrites; the
   project must have cookieless tracking on or it drops every event.
+
+### Measuring job searches
+
+- [Search to application](mcp-journey.sql) counts external agent calls
+  to find_jobs and match_jobs, excluding cursor pages. The first search
+  is the first observed in the selected window for a linked MCP session.
+  A later form must be read live or from the index. A subsequent sent
+  report must name that same posting. This is a sequence in a session,
+  not proof that the search returned that job or that an employer received it.
+  The coverage column is linked searches per hundred. Some clients omit
+  the session ID or start a new session on every call.
+- [Campaigns](mcp-campaigns.sql) compares web sessions, copies and MCP
+  searches by shared label. The web links use `utm_source=linkedin` with
+  `utm_campaign=stc_remote` or `stc_salary`. Only an explicit opt-in adds
+  `?via=linkedin_remote` or `?via=linkedin_salary` to the copied MCP URL.
+  Labels persist if shared or reused, and a client can strip them. Do
+  not join web and MCP identities or interpret the ratio as a user funnel.
+  Missing clipboard access records `copy_failed`. Count `copy` only after
+  the browser confirms a write.
+- Tool errors carry a category and, when recognized, `validation_field`.
+  Use `search_scope` to split employer and general searches, `search_page`
+  for pagination and `has_query` for text-filter presence. Compare the
+  same period, clients, and cursor rules across versions.
+
 ### MCP activity and costs
 
 - The Vercel firewall limits POST on both MCP paths to 120 per IP per five
-  minutes. A 429 at that layer prevents the function from running. The
-  application can also return 429 for continuous background polling.
-  A function invocation still occurs for an application rejection.
-- The production function needs a random `MCP_ACTIVITY_SECRET`. A keyed
+  minutes. A 429 at that layer prevents the function from running. Application
+  pauses are off by default. After enabling them on 16 December, the next
+  48 hours saw more POSTs and function invocations than the previous 48.
+  Clients may retry rejected handshakes. Compare like days, tool success,
+  sampled handshakes, invocations and costs before another experiment.
+- Only `MCP_ACTIVITY_MODE=observe` or `enforce` accesses the Runtime Cache.
+  Either mode needs a random `MCP_ACTIVITY_SECRET`. A keyed
   digest of the Vercel IP and client user agent scopes temporary counters
   in the regional Runtime Cache. Cache failures allow the request. The
   digest never goes to PostHog. Calls to tools clear the polling streak.
-- Leave `MCP_ENFORCE_AFTER` unset to observe indefinitely. Set it to a UTC
-  ISO timestamp at least 48 hours after rollout to enable enforcement.
+- To enforce, set both `MCP_ACTIVITY_MODE=enforce` and `MCP_ENFORCE_AFTER`
+  to a UTC ISO timestamp at least 48 hours after starting observation.
   A simulated pause is never converted into a real one. A new full hour
   of maintenance with gaps of at most six minutes is needed for each pause.
   Successive pauses last 15, 60 and 360 minutes. Respect `Retry-After`.
-  To return to observation, clear the timestamp and redeploy.
+  Unset the mode and redeploy to stop both pauses and cache access.
 - `mcp_request` samples ordinary traffic at 5%. Sum `weight` to estimate
   volume. New pauses, application rejections and a return to tool use
   during a pause are recorded in full. A recovery suggests a possible
@@ -232,7 +259,8 @@ landed.
 - `project_usd_24h` is Vercel's reported usage for this project including
   the site and builds. Billing data can lag. Invocation-only estimates use
   the observed price per million, excluding CPU, memory and bandwidth.
-  Missing billing data leaves those properties unset.
+  The report also separates observability events, cache reads and writes,
+  and firewall rate limiting. Missing billing lines leave properties unset.
 
 ### MCP data sources
 
@@ -240,7 +268,11 @@ landed.
   the same `respond` over stdio. It speaks both protocol eras (2026-07-28
   and the `initialize` handshake back to 2024-11-05). Bad input is a JSON-RPC
   error, never a crash; `tests/mcp.test.mjs` checks it over stdio and HTTP.
-- The job tools store nothing about the person. A posting's description is
+- Keep CVs and answers with the agent. The MCP tracks usage, selected
+  filters, known posting IDs and structured outcomes. Omit query text,
+  context, notes, errors that echo inputs and all arguments to match_jobs
+  and salary_benchmark. The privacy notice covers earlier events too.
+  A posting's description is
   read for `keywords` and `years` and never stored. `api/_classify.js` holds
   the classification rules for both `jobs.mjs` and the server.
 - `job_questions` reads forms only from allow-listed hosts. A board whose

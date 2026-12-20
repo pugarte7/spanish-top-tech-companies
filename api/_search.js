@@ -35,7 +35,7 @@ export function searchArguments(input, properties) {
       throw new QueryError("Unsupported search filter" + label + ". Supported arguments include " +
         Object.keys(properties).join(", "), "unknown_filter");
     }
-    if (name === "exclude_companies" && Array.isArray(raw) && !raw.length) continue;
+    if (["exclude_companies", "exclude_keywords"].includes(name) && Array.isArray(raw) && !raw.length) continue;
     let value = raw;
     if (name !== key) {
       applied[key] = name;
@@ -53,15 +53,17 @@ export function searchArguments(input, properties) {
 }
 
 const choice = (...values) => ({ type: "string", enum: values });
-const outputFields = ["url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
+const alwaysShown = ["id", "company", "title", "rank", "older_than_90_days", "long_open", "board_last_read_at",
+  "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against", "salary_sort_eur",
+  "salary_basis", "account_required", "manual_step"];
+const outputFields = [...alwaysShown, "url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
-  "conditions", "conditions_source", "rank", "age_days", "age_source", "older_than_90_days", "long_open", "board_last_read_at",
-  "salary_basis", "salary_sort_eur", "location_match", "workplace_source", "workplace_conflict", "ats", "department", "location_classes", "slug", "tier"];
+  "conditions", "conditions_source", "age_days", "age_source", "workplace_source", "ats", "department", "location_classes", "slug", "tier"];
 export const extraFilters = {
   must_have: listOf("Every skill or phrase must occur in the title or indexed keywords."),
   nice_to_have: listOf("Prefer these skills. Missing skills do not disqualify a posting."),
-  exclude_keywords: listOf("Skip postings mentioning any of these skills or phrases."),
-  exclude_companies: { ...listOf("Company names or slugs. Excluding a brand covers shared postings."), minItems: 0 },
+  exclude_keywords: { ...listOf("Skip postings mentioning any of these skills or phrases."), minItems: 0 },
+  exclude_companies: { ...listOf("Company names or slugs. Excluding a brand covers shared postings.", 100), minItems: 0 },
   languages: listOf("Every language must be mentioned in the posting. A mention may be optional.", 8),
   include_older: { type: "boolean", description: "Include postings older than 90 days by publication or first observation. Defaults to false. An explicit posted_within_days takes precedence." },
   posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Replace the default 90-day window. Excludes undated jobs unless include_first_seen is true." },
@@ -89,7 +91,7 @@ function integer(args, key) {
 }
 
 // A multi-word list entry is one phrase. Known terms keep the same synonyms as query.
-export function constraints(args, index, compile, employerFilter, profile) {
+export function constraints(args, index, compile, brands, profile) {
   for (const [k, schema] of Object.entries(extraFilters)) {
     if (args[k] !== undefined && schema.enum && !schema.enum.includes(args[k]))
       throw new QueryError(k + " must be one of " + schema.enum.join(", "));
@@ -99,13 +101,14 @@ export function constraints(args, index, compile, employerFilter, profile) {
   const sort = args.sort_by ?? "relevance";
   if (args.diversify && sort !== "relevance") throw new QueryError("diversify requires relevance order");
   const fields = strings(args.fields, "fields", outputFields.length);
-  if (fields.some(k => !outputFields.includes(k))) throw new QueryError("unknown field in fields");
+  if (fields.some(k => !outputFields.includes(k))) throw new QueryError("Unknown field. Choose from " + outputFields.join(", ") + " or omit fields and set compact to true.");
   const terms = (k, n) => strings(args[k], k, n).map(compile);
   const required = [...terms("must_have"), ...terms("languages", 8)];
   const preferred = terms("nice_to_have"), avoid = terms("exclude_keywords");
   const skills = profile ? terms("skills") : [];
   if (profile && !skills.length) throw new QueryError("skills needs at least one professional skill");
-  const companies = strings(args.exclude_companies, "exclude_companies").map(name => employerFilter(index, name));
+  const names = strings(args.exclude_companies, "exclude_companies", extraFilters.exclude_companies.maxItems);
+  const companies = new Set(names.flatMap(name => [...brands(name)]));
   const days = integer(args, "posted_within_days"), office = integer(args, "max_office_days");
   const at = Date.parse(index.generated_at);
   if (days && !Number.isFinite(at)) throw new QueryError("Posting dates need a dated index");
@@ -113,7 +116,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
     .filter(k => !["compact", "fields", "cursor"].includes(k) && args[k] !== undefined).map(k => [k, args[k]]));
   function test(p) {
     const j = p.job, c = j.conditions ?? {};
-    if (companies.some(match => match(j))) return false;
+    if (companies.size && (companies.has(j.company) || j.aliases?.some(a => companies.has(a.company)))) return false;
     if (days) {
       const t = publicationTime(p, args.include_first_seen);
       if (t == null || t > at || t < at - days * DAY) return false;
@@ -144,9 +147,7 @@ export function constraints(args, index, compile, employerFilter, profile) {
 
 export function project(job, fields) {
   const keys = fields.length ? fields : ["location", "workplace", "workplace_source", "posted_at", "first_seen", "salary", "seniority"];
-  const result = Object.fromEntries(["id", "company", "title", "rank", ...keys, "older_than_90_days", "long_open", "board_last_read_at",
-    "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against", "salary_sort_eur", "salary_basis",
-    "account_required", "manual_step"]
+  const result = Object.fromEntries([...alwaysShown, ...keys]
     .filter(k => job[k] != null).map(k => [k, job[k]]));
   // Keep the basis of an estimate even when only a location or title was
   // requested. Explicit salary_context still returns the complete record.
@@ -167,7 +168,7 @@ export function pageOf(args, version, results, limit) {
   if (args.cursor !== undefined) {
     const m = typeof args.cursor === "string" && /^([a-f0-9]{20}):([1-9]\d*)$/.exec(args.cursor);
     if (!m || m[1] !== key || Number(m[2]) >= results.length)
-      throw new QueryError("Invalid or expired cursor. Start again with the same filters and the latest index.");
+      throw new QueryError("Invalid or expired cursor. Omit cursor to start over. For later pages repeat the same filters and exclusions, and use next_cursor unchanged.");
     start = Number(m[2]);
   }
   const page = results.slice(start, start + limit);

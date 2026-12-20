@@ -117,7 +117,7 @@ thing.
 - No number in a headline: it goes stale. "Miles de trabajos", and the exact
   count in the live figures.
 - A promise is one the product keeps: it asks before sending, it fills in only
-  what the CV says, it stores nothing about the person.
+  what the CV says, it explains what usage data it records.
 - Never repeat a line or a call to action further down the page.
 - Blue marks the words to read first: in the headline, in the sentence under
   it, one phrase per step, the reassurance under the link. Not in the answers
