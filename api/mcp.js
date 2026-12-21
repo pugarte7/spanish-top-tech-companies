@@ -69,7 +69,8 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: f
 const TOOLS = {
   salary_stats: {
     define: (data) => ({ title: "Salary statistics",
-      description: "What a job pays in Spain across companies: median base, the middle half " +
+      description: "Use this when estimating pay across companies in Spain by role, region or experience. " +
+                   "Returns median base, the middle half " +
                    "(p25-p75), median total compensation (base plus bonus and stock) and the share " +
                    "of people at 60,000 EUR base or more, in euros per year, with how many people " +
                    "the figures come from. Every argument is optional and narrows the selection " +
@@ -129,7 +130,9 @@ const TOOLS = {
   },
   find_jobs: {
     define: (data) => ({ title: "Open job postings",
-      description: "Open postings at the companies on this site, and at employers with no salaries here " +
+      description: "Use this when looking for job openings in Spain or remote work open to Spain. " +
+                   "For a salary estimate without a job search use salary_stats. " +
+                   "Open postings at the companies on this site, and at employers with no salaries here " +
                    "that post work open to Spain and have a technical role among it, state its pay or have a " +
                    "salary in Spain on Levels.fyi, " +
                    "from their public job boards " +
@@ -199,7 +202,7 @@ const TOOLS = {
   },
   match_jobs: {
     define: data => ({ title: "Match postings to skills",
-      description: "Rank by share of supplied skills mentioned. Send professional keywords only, never a CV. At least one skill must match. Roles are alternatives. All find_jobs filters apply.",
+      description: "Use this when matching skills to jobs open to Spain. Rank by share of supplied skills mentioned. Send professional keywords only, never a CV. At least one skill must match. Roles are alternatives. All find_jobs filters apply.",
       inputSchema: { type: "object", required: ["skills"], properties: {
         ...TOOLS.find_jobs.define(data).inputSchema.properties,
         skills: listOf("Professional skills to compare, without personal details."),
@@ -296,7 +299,7 @@ export const tools = (data, env = {}) => Object.entries(TOOLS).filter(([, tool])
   const defined = tool.define(data);
   const view = JOB_SEARCHES.has(name) ? {
     _meta: jobsUI,
-    description: "Opens interactive job cards automatically in MCP Apps clients. " + defined.description,
+    description: defined.description + " Results open as interactive job cards in MCP Apps clients.",
   } : {};
   return { name, ...defined, ...view, inputSchema: withContext(defined.inputSchema),
            annotations: tool.annotations ?? READ_ONLY };

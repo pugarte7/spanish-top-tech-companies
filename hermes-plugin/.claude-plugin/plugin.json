@@ -1,7 +1,7 @@
 {
   "name": "spanish-top-tech-companies",
   "version": "1.11.0",
-  "description": "Search tech jobs in Spain and remote roles open to Spain. Review job cards, compare published pay with reported salaries and prepare applications from your CV. You approve each application before sending. No API key required.",
+  "description": "Find tech jobs in Spain, remote roles open to Spain and salary benchmarks by company. Busca ofertas de empleo en España, trabajo en remoto y sueldos por puesto. Review applications before sending.",
   "author": {
     "name": "pugarte7",
     "url": "https://github.com/pugarte7"
@@ -9,7 +9,7 @@
   "homepage": "https://spanishtoptechcompanies.com",
   "repository": "https://github.com/pugarte7/spanish-top-tech-companies",
   "license": "CC-BY-SA-4.0",
-  "keywords": ["jobs", "job-search", "job-applications", "tech-jobs", "remote-jobs", "salaries", "resume", "spain", "careers", "recruiting", "mcp"],
+  "keywords": ["jobs", "job-search", "job-applications", "tech-jobs", "remote-jobs", "salaries", "spain", "empleo", "ofertas", "sueldos", "salarios", "teletrabajo", "mcp"],
   "privacyPolicyUrl": "https://spanishtoptechcompanies.com/en/legal/",
   "termsOfServiceUrl": "https://spanishtoptechcompanies.com/en/legal/",
   "supportUrl": "https://github.com/pugarte7/spanish-top-tech-companies/issues",

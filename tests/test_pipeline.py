@@ -1339,7 +1339,8 @@ def test_plugin_distributions() -> None:
         openai_zip(path)
         with zipfile.ZipFile(path) as upload:
             check("portal gets only portable plugin files", sorted(upload.namelist()),
-                  ["assets/logo.png", "mcp.json", "plugin.json", "skills/tech-pay-spain/SKILL.md"])
+                  ["assets/logo.png", "mcp.json", "plugin.json", "skills/tech-pay-spain/SKILL.md",
+                   "skills/tech-pay-spain/agents/openai.yaml"])
             remote = json.loads(upload.read("mcp.json"))["mcpServers"]["tech-pay-spain"]
             check("portal declares anonymous access", remote.pop("extensions"),
                   {"com.openai": {"auth": {"type": "none"}}})
@@ -1351,9 +1352,9 @@ def test_plugin_distributions() -> None:
                 check(f"clients include {name}", clients.read(name), (ROOT / name).read_bytes())
             check("local Codex uses the same server without portal auth",
                   json.loads(clients.read("hermes-plugin/mcp.json"))["mcpServers"]["tech-pay-spain"], remote)
-            skill = "skills/tech-pay-spain/SKILL.md"
-            check("Gemini and the marketplaces ship the same skill",
-                  clients.read(skill), clients.read("hermes-plugin/" + skill))
+            for name in ("skills/tech-pay-spain/SKILL.md", "skills/tech-pay-spain/agents/openai.yaml"):
+                check(f"Gemini and the marketplaces ship the same {name}",
+                      clients.read(name), clients.read("hermes-plugin/" + name))
 
 
 def main() -> int:

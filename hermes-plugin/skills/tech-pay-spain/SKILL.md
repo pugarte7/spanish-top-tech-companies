@@ -1,6 +1,6 @@
 ---
 name: tech-pay-spain
-description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
+description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies, compare salaries by role or company and prepare applications. Use for ofertas de empleo en España, trabajo en remoto, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
 version: 1.15.0
 author: pugarte7
 license: CC-BY-SA-4.0

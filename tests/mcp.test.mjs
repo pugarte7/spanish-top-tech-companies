@@ -376,6 +376,13 @@ report("the local Codex plugin uses Streamable HTTP without portal-only auth fie
        hermesServers["tech-pay-spain"].type === "streamable-http" &&
        !hermesServers["tech-pay-spain"].extensions &&
        openai.publication.release_notes.length > 0);
+const skillPolicy = readFileSync("skills/tech-pay-spain/agents/openai.yaml", "utf8");
+report("discovery metadata covers Spanish and English job and pay requests",
+       [listing.description, plugin.description, skill.split("\n").find(l => l.startsWith("description:"))]
+         .every(d => /jobs/i.test(d) && /salar/i.test(d) && /empleo/i.test(d) && /sueldos/i.test(d)) &&
+       !skill.includes("disable-model-invocation: true") &&
+       skillPolicy.includes("allow_implicit_invocation: true") &&
+       skillPolicy === readFileSync("hermes-plugin/skills/tech-pay-spain/agents/openai.yaml", "utf8"));
 report("Claude's manifest is the plugin's own, and its server is /mcp over http",
        claudePlugin.name === plugin.name && claudePlugin.version === plugin.version &&
        claudePlugin.description === plugin.description &&

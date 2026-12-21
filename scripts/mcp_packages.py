@@ -6,8 +6,8 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "hermes-plugin"
-SKILL = "skills/tech-pay-spain/SKILL.md"
-COMMON = ("plugin.json", SKILL, "assets/logo.png")
+SKILL = ("skills/tech-pay-spain/SKILL.md", "skills/tech-pay-spain/agents/openai.yaml")
+COMMON = ("plugin.json", *SKILL, "assets/logo.png")
 
 
 def openai_zip(path: Path) -> None:
@@ -29,7 +29,7 @@ def clients_zip(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(path, "w", ZIP_DEFLATED) as out:
         for name in (".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json",
-                     "gemini-extension.json", SKILL, "docs/mcp-clients.md"):
+                     "gemini-extension.json", *SKILL, "docs/mcp-clients.md"):
             out.write(ROOT / name, name)
         for name in (*COMMON, ".mcp.json", ".claude-plugin/plugin.json", "mcp.json"):
             out.write(PLUGIN / name, "hermes-plugin/" + name)

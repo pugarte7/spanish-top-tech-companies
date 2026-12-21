@@ -1230,6 +1230,9 @@ def mcp_instructions(data: dict) -> str:
     """What /mcp tells every agent that connects. It ships in data.json, so api/mcp.js
     holds no text of its own and the thresholds come from the same build."""
     return (
+        "Find tech jobs open to Spain and compare pay in Spain. Use find_jobs for vacancies, "
+        "match_jobs for skill matches and salary_stats for pay estimates. Skip unrelated coding tasks "
+        "and jobs or salaries confined to other countries. "
         "Salaries of people working in Spain, from Levels.fyi submissions, in euros per year. "
         "Base is gross salary; total adds bonus and stock. Euro figures are rounded to the "
         f"nearest {data['round_eur']}. salary_stats, across companies, gives a figure only from "
