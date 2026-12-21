@@ -277,9 +277,11 @@ report("only find_jobs references the listed MCP App", greeted.capabilities.reso
   resourceTools.length === 1 && resourceTools[0].name === "find_jobs" &&
   resourceTools[0]._meta.ui.resourceUri === resource.uri && resource.uri.startsWith("ui://"));
 const appDocument = (await appReply("resources/read", { uri: resource.uri })).result.contents[0];
+report("the host assigns the sandbox origin on both discovery and read",
+  !Object.hasOwn(resource._meta.ui, "domain") && !Object.hasOwn(appDocument._meta.ui, "domain"));
 report("the self-contained UI uses MCP Apps with no external data dependencies",
   appDocument.mimeType === "text/html;profile=mcp-app" && appDocument.mimeType === resource.mimeType &&
-  appDocument._meta.ui.domain === "https://spanishtoptechcompanies.com" &&
+  appDocument.uri === resource.uri &&
   appDocument._meta.ui.csp.connectDomains.length === 0 && appDocument._meta.ui.csp.resourceDomains.length === 0 &&
   appDocument.text.includes("ui/initialize") && appDocument.text.includes("ui/notifications/tool-result") &&
   !/__FONT__|__MASCOT__|__LICENSE__|__OLFON__/.test(appDocument.text) && !appDocument.text.includes(index.jobs[0].id));
@@ -287,8 +289,15 @@ const appRead = await mcp.fetch(new Request("https://x/mcp", { method: "POST",
   headers: h("2026-07-28", "resources/read", resource.uri), body: body(modern("resources/read", { uri: resource.uri })) }));
 const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
-  appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text);
-report("only the exact UI URI can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
+  appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
+  !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
+const previousUri = "ui://jobs/explorer-v7.html";
+const previousApp = (await appReply("resources/read", { uri: previousUri })).result.contents[0];
+report("cached tool lists get the fixed metadata at the previous URI",
+  previousUri !== resource.uri && previousApp.uri === previousUri && previousApp.text === appDocument.text &&
+  !Object.hasOwn(previousApp._meta.ui, "domain"));
+report("only known UI URIs can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
+  (await appReply("resources/read", { uri: previousUri + "?other" })).error.code === -32002 &&
   (await appReply("resources/read")).error.code === -32602 && !(await appReply("resources/templates/list")).result.resourceTemplates.length);
 const appSearch = (await appReply("tools/call", { _meta: META, name: "find_jobs", arguments: { compact: true, limit: 3 } })).result;
 const appJobs = flatJobs(appSearch.structuredContent);

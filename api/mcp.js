@@ -35,7 +35,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.10.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.10.1" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -2178,8 +2178,9 @@ async function answer(data, id, method, params, version, env) {
   if (method === "resources/templates/list") return ok({ ...modern, resourceTemplates: [], ...cache });
   if (method === "resources/read") {
     if (typeof params.uri !== "string") return error(id, INVALID_PARAMS, "Expected a resource URI");
-    if (params.uri !== jobsResource.uri) return error(id, -32002, "Resource not found");
-    return ok({ ...modern, contents: [readJobsApp()], ...cache });
+    const resource = readJobsApp(params.uri);
+    if (!resource) return error(id, -32002, "Resource not found");
+    return ok({ ...modern, contents: [resource], ...cache });
   }
   if (method === "tools/list")
     return ok({ ...modern, tools: env.catalog ?? tools(data, env), ...cache });
