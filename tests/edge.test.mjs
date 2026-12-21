@@ -164,6 +164,19 @@ test("the viewer's address reaches the function only from the edge's header", as
   } finally { mcp.fetch = original; }
 });
 
+test("a client without a user agent reaches the function without one, not as CloudFront", async () => {
+  let seen;
+  const mcp = (await import("../api/mcp.js")).default;
+  const original = mcp.fetch;
+  mcp.fetch = request => { seen = request.headers.get("user-agent"); return new Response(null, { status: 204 }); };
+  try {
+    await answer(event("POST", "/mcp", { headers: { "user-agent": "Amazon CloudFront" }, body: "{}" }), env);
+    assert.equal(seen, null);
+    await answer(event("POST", "/mcp", { headers: { "user-agent": "claude-code/2.1" }, body: "{}" }), env);
+    assert.equal(seen, "claude-code/2.1");
+  } finally { mcp.fetch = original; }
+});
+
 test("short swipe links remember just the ordered public IDs and warnings for a week", async () => {
   const saved = new Map();
   const cache = {
