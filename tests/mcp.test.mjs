@@ -274,7 +274,7 @@ const appReply = (method, params = {}) => answer(data, { jsonrpc: "2.0", id: 1, 
 const resource = (await appReply("resources/list")).result.resources[0];
 const resourceTools = (await appReply("tools/list")).result.tools.filter(t => t._meta?.ui?.resourceUri);
 report("all and only job search tools open the same cards in MCP Apps and OpenAI clients",
-  greeted.capabilities.resources && resource.uri === "ui://jobs/explorer-v9.html" &&
+  greeted.capabilities.resources && resource.uri === "ui://jobs/explorer-v10.html" &&
   resourceTools.map(t => t.name).sort().join() === "find_jobs,match_jobs,similar_jobs" &&
   resourceTools.every(t => t._meta.ui.resourceUri === resource.uri &&
     t._meta["openai/outputTemplate"] === resource.uri && t.description.includes("interactive job cards")));
@@ -293,8 +293,8 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-const previousUri = "ui://jobs/explorer-v8.html";
-for (const uri of [previousUri, "ui://jobs/explorer-v7.html"]) {
+const previousUri = "ui://jobs/explorer-v9.html";
+for (const uri of [previousUri, "ui://jobs/explorer-v8.html", "ui://jobs/explorer-v7.html"]) {
   const cached = (await appReply("resources/read", { uri })).result.contents[0];
   report("cached tool lists get cards at " + uri, uri !== resource.uri && cached.uri === uri &&
     cached.text === appDocument.text && !Object.hasOwn(cached._meta.ui, "domain"));
@@ -314,17 +314,37 @@ const cardsIndex = { ...index, jobs:index.jobs.slice(0,3).map(j => ({
   ...j, title:"Backend engineer", roles:["software-engineer"], keywords:["python"],
 })) };
 for (const [name,args] of [["match_jobs",{ skills:["python"],compact:true }],["similar_jobs",{ id:cardsIndex.jobs[0].id }]]) {
-  const search = (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
-    params:{ name, arguments:args, _meta:META } }, { jobs:cardsIndex, companies:table })).result;
+  const getCards = async _meta => (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
+    params:{ name, arguments:args, _meta } }, { jobs:cardsIndex, companies:table })).result;
+  const search = await getCards(META);
+  const inline = await getCards({ ...META, "io.modelcontextprotocol/clientCapabilities": {
+    extensions: { "io.modelcontextprotocol/ui": { mimeTypes:[resource.mimeType] } } } });
   const jobs = flatJobs(search.structuredContent);
   const links = search._meta["spanishtoptechcompanies.com/links"];
-  report(name + " delivers compact cards, links and the same text fallback", jobs.length > 0 &&
+  report(name + " offers the same matches in chat or at a single swipe link", jobs.length > 0 &&
+    /inline swipe cards/.test(inline.structuredContent.show_as) && !inline.structuredContent.swipe_url &&
+    JSON.stringify(inline.structuredContent.companies) === JSON.stringify(search.structuredContent.companies) &&
+    search.structuredContent.swipe_url?.startsWith("https://spanishtoptechcompanies.com/swipe/#") &&
     Object.keys(links).length === jobs.length && jobs.every(j => !("url" in j) &&
       links[j.id] === cardsIndex.jobs.find(i => i.id === j.id).url && j.id !== args.id) &&
     search.content[0].text === JSON.stringify(search.structuredContent));
 }
 const appFields = (await appReply("tools/call", { name: "find_jobs", arguments: { fields: ["location"] } })).result;
-report("explicit field selections get no additional links", appFields.structuredContent.matches > 0 && !appFields._meta);
+report("explicit field selections get no additional posting links", appFields.structuredContent.matches > 0 && !appFields._meta);
+const withUI = async mimeTypes => (await appReply("tools/call", { _meta: { ...META,
+  "io.modelcontextprotocol/clientCapabilities": { extensions: { "io.modelcontextprotocol/ui": { mimeTypes } } } },
+  name: "find_jobs", arguments: { compact: true, limit: 3 } })).result.structuredContent;
+const native = await withUI([resource.mimeType]);
+report("clients advertising the app receive just the inline swipe view",
+  /inline swipe cards/.test(native.show_as) && !native.swipe_url &&
+  JSON.stringify(native.companies) === JSON.stringify(appSearch.structuredContent.companies));
+const fallback = [appSearch.structuredContent, appFields.structuredContent, await withUI(["text/plain"])];
+report("other clients have a link to the same swipe batch even with compact or projected output",
+  fallback.every(s => s.swipe_url?.startsWith("https://spanishtoptechcompanies.com/swipe/#") &&
+    /only one Markdown link/.test(s.show_as) && /Never list/.test(s.show_as)) &&
+  appSearch.content[0].text.indexOf("swipe_url") < appSearch.content[0].text.indexOf("companies"));
+const noCards = (await appReply("tools/call", { name: "find_jobs", arguments: { query: "zzznosuchskillzzz" } })).result.structuredContent;
+report("no swipe link for an empty search", noCards?.returned === 0 && !noCards.swipe_url && !noCards.show_as);
 const tagged = async (context) => (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
   params:{ name:"find_jobs", arguments:{ compact:true, limit:3, context } } },
   { jobs:index, companies:table, appToken:"phc_test" })).result;
@@ -1960,7 +1980,7 @@ report("find_jobs answers by company: each once, with its median and its posting
   new Set(soloFound.companies.map((c) => c.slug ?? c.company)).size === soloFound.companies.length &&
   soloFound.companies.reduce((n, c) => n + c.postings.length, 0) === soloFound.returned &&
   soloFound.companies.every((c) => ("salary_context" in c) !== c.postings.some((j) => "salary_context" in j)) &&
-  /one block/.test(soloFound.show_as) && /table of its postings/.test(soloFound.show_as), soloCard);
+  /swipe_url/.test(soloFound.show_as) && !!soloFound.swipe_url, soloCard);
 const solo = await company(withSolo, "solo", {}, soloEnv);
 report("company_salaries answers for an employer known only by its board: no salaries, and where its postings are",
   solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.groups.length === 0 &&

@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies, compare salaries by role or company and prepare applications. Use for ofertas de empleo en España, trabajo en remoto, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
-version: 1.15.0
+version: 1.16.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -82,13 +82,11 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   with `compact: true` or select `fields`. Fetch full details with `get_jobs`. Pass `next_cursor` as `cursor`
   with the same filters to read the next page. If the index changed,
   restart from the first page.
-  Use the interactive cards by default for `find_jobs`, `match_jobs` and
-  `similar_jobs` when the host supports MCP Apps. Let the person switch
-  layouts or make a selection in the view. Keep the chat reply short.
-  When the view is unavailable or the person asks for text, group the
-  `postings` under each employer in `companies`. Include position, place,
-  level, experience, date and salary when available. A selection requests
-  drafts only. Always wait for approval of the complete application.
+  For `find_jobs`, `match_jobs` and `similar_jobs`, follow `show_as`. Let the
+  person choose by swiping in the chat. If the cards are unavailable,
+  return one Markdown link using the exact `swipe_url` and a label in the
+  person's language. Skip duplicate tables and format choices. A selection
+  requests drafts only. Wait for explicit approval before submission.
   Open postings, each with the company's median base for the role and its
   `keywords` (skills, tools, industries and spoken languages read from the
   description). `query` matches any of its words in the title or among those

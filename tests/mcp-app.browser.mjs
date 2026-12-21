@@ -2,6 +2,7 @@
 // A local MCP Apps host. No production calls, company data or external links.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { swipeResponse, swipeUrl } from "../api/_swipe.js";
 import { respond } from "../api/mcp.js";
 
 const uri = (await respond({}, { jsonrpc:"2.0", id:1, method:"resources/list" })).result.resources[0].uri;
@@ -46,69 +47,64 @@ try {
     params:{ structuredContent, _meta:{ "spanishtoptechcompanies.com/links":{ "ashby:test:a":url }, ...meta } } });
   const messages = () => page.evaluate(() => window.messages.filter(m => m.method === "ui/message"));
   const appLinks = () => page.evaluate(() => window.messages.filter(m => m.method === "ui/open-link").map(m=>m.params.url));
-  const choices = app.locator("input[data-index]");
+  const job = app.locator("#job"), rows = app.locator(".review-list article");
+  const mark = async (control = "#choose") => {
+    const index = await job.getAttribute("data-index");
+    await app.locator(control).click();
+    await app.locator(`#job[data-index="${index}"]`).waitFor({ state:"detached" });
+  };
   await show(sample);
   await app.getByText("Ofertas de backend").waitFor();
   assert.match(await app.locator(".summary").textContent(),/5 de 110/);
-  const rows = app.locator("article");
-  assert.equal(await app.locator("#beta, #review").count(),0);
+  assert.equal(await app.locator("#beta, #review, #layout, input[data-index], .row").count(),0);
   assert(await app.locator("#metrics").isHidden());
-  // A desktop host should see the first card without any view-selection click.
-  await app.locator('#job[data-index="0"]').waitFor();
-  assert.equal(await app.locator("#layout").textContent(),"Lista");
-  assert.equal(await choices.count(),0);
-  assert(await app.locator("#view").evaluate(el => el.classList.contains("deck-mode")));
-  // Unsupported selections fall back to a list for that result only.
-  await show({matches:1, companies:[{company:"Test",postings:[{title:"No ID", rank:1}]}]});
-  await app.getByText("No ID").waitFor();
-  assert.equal(await app.locator("#layout, #choose").count(),0);
-  await show(sample);
-  await app.locator('#job[data-index="0"]').waitFor();
-  // Both modes share one selection. Skipping and undoing need no agent.
-  await app.locator("#choose").click();
+  assert.equal(await app.locator("article").count(),1);
+  assert.equal(await job.locator("h2").textContent(),"Engineer");
+  assert.doesNotMatch(await app.locator("main").textContent(),/350/);
+  await job.locator("a").click();
+  await page.waitForFunction(() => window.messages.some(m => m.method === "ui/open-link"));
+  assert.deepEqual(await appLinks(),[url]);
+
+  // Even the wide chat starts with a single swipe card. Exercise a real
+  // mouse drag, both arrow keys, undo and replay without starting a turn.
+  const box = await job.boundingBox();
+  await page.mouse.move(box.x+box.width*.25,box.y+box.height*.55);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width*.8,box.y+box.height*.55,{steps:10});
+  await page.mouse.up();
   await app.locator('#job[data-index="1"]').waitFor();
   assert.equal(await app.locator("#beta").count(),0);
-  await app.locator("#skip").click();
+  assert.equal(await job.locator("img, a").count(),0);
+  assert.match(await job.textContent(),/Modalidad por confirmar.*Sin dato salarial/s);
+  await app.locator("#skip").press("ArrowLeft");
   await app.locator('#job[data-index="2"]').waitFor();
   await app.locator("#undo").click();
   await app.locator('#job[data-index="1"]').waitFor();
+  await app.locator("#undo").click();
+  await app.locator('#job[data-index="0"]').waitFor();
+  assert.equal(await app.locator("#review").count(),0);
+  await app.locator("#choose").press("ArrowRight");
+  await app.locator('#job[data-index="1"]').waitFor();
+  await app.locator("#undo").click();
+  await app.locator('#job[data-index="0"]').waitFor();
   assert.deepEqual(await messages(),[]);
-  // A fast review must include the last pick even during the exit animation.
+  await app.locator(".sort select").selectOption("salary");
+  assert.equal(await job.locator("h2").textContent(),"Developer");
+  await app.locator("#paid").click();
+  assert.doesNotMatch(await app.locator("main").textContent(),/Sin dato salarial/);
+  await mark();
+  await mark();
+  assert.match(await job.textContent(),/Hasta 98\.000/);
+  assert.equal(await job.locator(".range").count(),0);
+  // A review opened during the last card's exit must include that pick.
   await app.locator("#review").evaluate(button => {
     button.ownerDocument.querySelector("#choose").click();
     button.click();
   });
-  assert.equal(await rows.count(),2);
+  assert.equal(await rows.count(),3);
   assert.deepEqual(await messages(),[]);
-  await app.locator("#back").click();
-  await app.locator("#layout").click();
-  assert.equal(await rows.count(),4);
-  assert.equal(await app.locator("#layout").textContent(),"Tarjetas");
-  assert(await choices.first().isChecked());
-  assert(await choices.nth(1).isChecked());
-  await choices.nth(1).uncheck();
-  await choices.first().uncheck();
-  assert.equal(await rows.nth(1).locator("img, a").count(),0);
-  assert.match(await rows.nth(1).textContent(),/Modalidad por confirmar.*Sin dato salarial/s);
-  assert.doesNotMatch(await app.locator("main").textContent(),/350/);
-  assert.match(await rows.nth(3).textContent(),/Hasta 98\.000/);
-  assert.equal(await rows.nth(3).locator(".range").count(),0);
-  await app.locator("a").first().click();
-  await page.waitForFunction(() => window.messages.some(m => m.method === "ui/open-link"));
-  assert.equal(await page.evaluate(() => window.messages.find(m => m.method === "ui/open-link").params.url),url);
-  await app.locator("#next").click();
-  assert.match(await rows.first().textContent(),/Incluye variable/);
-  await app.locator("#prev").click();
-  await app.locator(".sort select").selectOption("salary");
-  assert.equal(await rows.first().locator("h2").textContent(),"Developer");
   await app.locator(".title").first().click();
   assert.match(await app.locator(".more").textContent(), /Madrid \+1, Spain/);
-  await app.locator("#paid").click();
-  assert.doesNotMatch(await app.locator("main").textContent(),/Sin dato salarial/);
-  for (const i of [0,1,2]) await choices.nth(i).check();
-  assert(await choices.nth(3).isEnabled());
-  assert.equal(await app.locator("#beta").count(),0);
-  await app.locator("#review").click();
   await app.getByText("3 ofertas seleccionadas").waitFor();
   assert.equal(await app.locator("#beta").count(),1);
   assert.equal(await app.locator(".offer strong").textContent(),"¿Prefieres apagar el portátil y que nos encarguemos nosotros?");
@@ -121,9 +117,16 @@ try {
   assert.equal(await app.locator(".card").count(),3);
   await app.locator("#compare").click();
   await app.locator("#back").click();
-  await choices.nth(3).check();
+  assert.match(await job.textContent(),/Incluye variable/);
+  assert.equal(await app.locator("#beta").count(),0);
+  await mark("#skip");
+  await app.locator(".end").waitFor();
+  await app.locator("#again").click();
+  assert.equal(await job.locator("h2").textContent(),"Team lead");
+  await mark();
   await app.getByRole("button",{name:"Remoto",exact:true}).click();
-  assert.equal(await rows.count(),2);
+  assert.equal(await job.count(),0);
+  assert.equal(await app.locator(".selection strong").textContent(),"4 ofertas marcadas");
   await page.locator("iframe").evaluate(el => { el.style.width = "320px"; });
   const checkHeader = async () => {
     const header = await app.locator("header").evaluate(async el => {
@@ -142,12 +145,11 @@ try {
   await checkHeader();
   await app.locator("#mode").selectOption("all");
   assert(await app.locator("body").evaluate(b => b.scrollWidth <= 320));
-  // A shortlist can span pages, filter changes and more than three jobs.
+  // A shortlist can span review pages, filter changes and more than three jobs.
   await app.locator("#paid").click();
-  await app.locator("#next").click();
-  assert(await choices.first().isChecked());
-  await app.locator("#prev").click();
-  await app.locator("input[data-index]:not(:checked)").click();
+  assert.equal(await app.locator("#layout, .row, input[data-index]").count(),0);
+  await mark();
+  assert.equal(await job.count(),0);
   await app.locator("#review").click();
   assert.equal(await rows.count(),4);
   await app.locator("#next").click();
@@ -172,8 +174,9 @@ try {
   await app.getByText("Selection sent to chat").waitFor();
   await app.locator("#back").click();
   assert.equal(await app.locator("#review, #beta").count(),0);
-  assert.equal(await app.locator("input:disabled").count(),3);
-  await app.locator("input:enabled").first().check();
+  assert.equal(await job.locator("h2").textContent(),"Developer");
+  assert.equal(await job.locator(".walk").textContent(),"1 of 1");
+  await mark();
   await app.locator("#review").click();
   assert.equal(await app.locator("#beta").count(),0);
   await app.locator("#prepare").click();
@@ -202,18 +205,21 @@ try {
   await app.getByText(/enough data/).waitFor();
   await noJobs({ without_each_filter:[{drop:"company",matches:200},{drop:"min_salary_eur",matches:7}] });
   await app.getByText(/salary minimum would give 7/).waitFor();
-  assert.equal(await choices.count(),0);
+  assert.equal(await job.count(),0);
+  await show({ matches:1, companies:[{ company:"Example", postings:[{ id:"bad id", title:"Invalid" }] }] });
+  await app.getByText(/Unable to show jobs/).waitFor();
+  assert.equal(await app.locator("#job, .row, #prepare, #layout").count(),0);
   await show({ matches:2, companies:[{ company:"Example", postings:[
     { id:"workday:example:1", rank:1, title:"Engineer", board_last_read_at:"2026-12-17T01:54:44Z",
       manual_step:"sign_in", location_match:"remote_europe", salary_match:"estimate" },
     { id:"ashby:example:2", rank:2, title:"Developer", older_than_90_days:true, salary_match:"maximum", salary:yearly(42000,58000) },
   ] }] });
   await app.getByText(/Board last checked on 17 Dec 2026/).waitFor();
-  assert.match(await rows.first().textContent(),/from Spain.*sign in.*company pay.*Pay unavailable/s);
-  assert.match(await rows.nth(1).textContent(),/90 days.*upper end/);
+  assert.match(await job.textContent(),/from Spain.*sign in.*company pay.*Pay unavailable/s);
   assert(await app.locator("body").evaluate(b => b.scrollWidth <= 320));
-  await choices.first().check();
-  await choices.nth(1).check();
+  await mark();
+  assert.match(await job.textContent(),/90 days.*upper end/);
+  await mark();
   await app.locator("#review").click();
   await app.getByText(/Board last checked/).waitFor();
   await app.locator("#compare").click();
@@ -237,8 +243,8 @@ try {
   await show(next,enabled);
   await app.locator("#share").waitFor();
   assert.deepEqual(await events(),[]);
-  await choices.first().check();
-  await choices.nth(1).check();
+  await mark();
+  await mark();
   await app.locator("#review").click();
   await app.getByText("Use Olfon").waitFor();
   assert(await app.locator("body").evaluate(b => b.scrollWidth <= 320));
@@ -250,7 +256,7 @@ try {
   await app.locator(".remove").first().click();
   assert.equal(await app.locator("#beta").count(),0);
   await app.locator("#back").click();
-  await choices.first().check();
+  await mark();
   await app.locator("#review").click();
   await app.locator("#prepare").click();
   await page.waitForFunction(() => window.messages.filter(m => m.method === "ui/message").length===3);
@@ -271,10 +277,10 @@ try {
   assert.doesNotMatch(JSON.stringify(steps),/ashby|engineer|backend|Madrid|Acme|https|alert|<img/i);
   await app.locator("#back").click();
   await app.locator("#share").uncheck();
-  await choices.nth(2).check();
+  await mark();
   await app.locator("#review").click();
   await app.locator("#back").click();
-  await choices.nth(3).check();
+  await mark();
   await app.locator("#review").click();
   assert.equal(await app.locator("#beta").getAttribute("href"),"https://olfon.com/");
   assert.deepEqual(await events(),captured);
@@ -315,14 +321,103 @@ try {
   assert.deepEqual(saved.state,{ selected:[], handedOff:["ashby:test:d","ashby:test:a"] });
   await app.locator("#back").click();
   await app.locator("body").evaluate(()=>{delete window.openai.sendFollowUpMessage;});
-  await app.locator("#layout").click();
-  await app.locator("input:enabled").first().check();
+  await mark();
   await app.locator("#review").click();
   await app.locator("#prepare").click();
   assert.match(await app.locator("textarea").inputValue(),/aprobación explícita/);
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
   console.log("MCP App search, comparison, batch requests, widget state and fallback passed without network requests");
+
+  // A client without a renderer can open exactly this page of results in a
+  // regular browser, including when a board has since removed a job.
+  const web = await browser.newPage({ locale:"es-ES", viewport:{ width:390, height:844 }, reducedMotion:"reduce" });
+  web.setDefaultTimeout(4000);
+  web.on("pageerror", e => errors.push(e.message));
+  const postings = sample.companies.flatMap(c => c.postings.map(p => ({ ...p, company:c.company })));
+  const key = new URL(await swipeUrl([postings[2], postings[1], postings[0]],null)).hash;
+  const site = "https://spanishtoptechcompanies.com";
+  const assets = new Set(["/swipe/index.html","/swipe/olfon.svg","/fonts/InterTight-Variable.woff2","/favicon.svg"]);
+  let lastKey, previewCalls = 0, retry = false;
+  await web.route("**/*",async route => {
+    const req = route.request(), address = new URL(req.url());
+    const path = address.pathname === "/swipe/" ? "/swipe/index.html" : address.pathname;
+    if (address.origin !== site || address.search || req.headers().referer) {
+      errors.push(req.url());
+      return route.abort();
+    }
+    if (assets.has(path)) return route.fulfill({ path:"_site"+path });
+    if (path === "/api/swipe" && req.method() === "POST") {
+      lastKey = "#"+req.postData();
+      if (retry) return route.fulfill({status:503,body:""});
+      const reply = await swipeResponse(new Request(req.url(),{method:"POST",body:req.postData()}),
+        () => ({ jobs:[postings[0],postings[2]], generated_at:sample.generated_at }));
+      return route.fulfill({ status:reply.status, json:await reply.json() });
+    }
+    if (path === "/mcp" && req.method() === "POST") {
+      previewCalls++;
+      assert.equal(req.postDataJSON().params.name,"find_jobs");
+      return route.fulfill({json:{result:{structuredContent:sample}}});
+    }
+    errors.push(req.url());
+    return route.abort();
+  });
+  await web.addInitScript(() => {
+    Object.defineProperty(navigator,"clipboard",{value:{async writeText(text) {
+      if (window.deny) throw Error();
+      window.copied = text;
+    }}});
+  });
+  const batchUrl = site+"/swipe/"+key;
+  await web.goto(batchUrl);
+  await web.getByText("Team lead",{exact:true}).waitFor();
+  assert.equal(lastKey,key);
+  assert.match(await web.locator(".summary").textContent(),/1 oferta ya no/);
+  assert.equal(await web.locator("#layout, .row, #review").count(),0);
+  await web.locator("#choose").click();
+  await web.getByText("Engineer",{exact:true}).waitFor();
+  await web.locator("#choose").click();
+  await web.locator(".end").waitFor();
+  await web.locator("#review").click();
+  await web.locator(".offer img").evaluate(image => image.decode());
+  assert.equal(await web.locator("#beta").getAttribute("href"),"https://olfon.com/");
+  assert.equal(await web.evaluate(()=>window.copied),undefined);
+  await web.locator("#prepare").click();
+  await web.getByText("Mensaje copiado").waitFor();
+  const copied = await web.evaluate(()=>window.copied);
+  assert.deepEqual(JSON.parse(copied.split("\n").at(-1)),[postings[2].id,postings[0].id]);
+  assert.match(copied,/aprobación explícita/);
+  assert.doesNotMatch(copied,/olfon|Acme|https/i);
+  await web.locator("#back").click();
+  await web.locator("#review").click();
+  await web.evaluate(()=>{window.deny=true;});
+  await web.locator("#prepare").click();
+  assert.equal(await web.locator("textarea").inputValue(),copied);
+  await web.locator("#copy").click();
+  await web.getByText("Texto seleccionado para copiar").waitFor();
+  assert(await web.locator("body").evaluate(b => b.scrollWidth <= 390));
+  await web.goto(site+"/swipe/#"+"x".repeat(22));
+  await web.getByText(/enlace ha caducado/).waitFor();
+  assert.equal(await web.locator("#job").count(),0);
+  const gone = await swipeUrl([postings[1]],null);
+  await web.goto(gone);
+  await web.getByText(/ya no figuran/).waitFor();
+  retry = true;
+  await web.goto(batchUrl);
+  await web.locator("#retry").waitFor();
+  retry = false;
+  await web.locator("#retry").click();
+  await web.getByText("Team lead",{exact:true}).waitFor();
+  assert.equal(await web.locator("#review").count(),0);
+  assert.equal(previewCalls,0);
+  await web.setViewportSize({width:1100,height:800});
+  await web.emulateMedia({colorScheme:"dark"});
+  await web.goto(site+"/swipe/");
+  await web.locator("html.dark #job").waitFor();
+  assert.equal(previewCalls,1);
+  assert.equal(await web.locator("article").count(),1);
+  assert.deepEqual(errors,[]);
+  console.log("Web swipe, exact batch, link expiry, clipboard fallback and live preview passed with stubbed requests");
 } finally {
   await browser.close();
 }

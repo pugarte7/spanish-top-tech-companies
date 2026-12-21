@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spanish-top-tech-companies",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Find tech jobs in Spain, remote roles open to Spain and salary benchmarks by company. Busca ofertas de empleo en España, trabajo en remoto y sueldos por puesto. Review applications before sending.",
   "author": {
     "name": "pugarte7",
@@ -16,7 +16,7 @@
       "interface": {
         "displayName": "Spanish Top Tech Companies",
         "shortDescription": "Tech jobs and pay in Spain",
-        "longDescription": "Search the open tech postings at companies in Spain, and remote roles open to Spain or Europe, read every day from the companies' own job boards. Each posting comes with the company's median base salary for the role, from salaries people reported on Levels.fyi for jobs in Spain.\n\nCompare annual pay in euros by role, region, experience and company. A figure across companies comes from 5 or more people, and every figure is rounded to 1,000 EUR.\n\nSearch by role, skills, location, work mode, experience or salary. In clients that support MCP Apps, results open as interactive cards. Switch to a list, compare jobs and select the applications to prepare. Text clients show openings grouped by employer.\n\nReview the application form. Each question shows whether you need to answer it or the assistant can draft a reply from your CV. You see the full application first, and nothing is sent without your yes.\n\nNo account or sign-in required. Keep your CV and answers in the conversation. The server counts calls for anonymous usage statistics.\n\nThis independent project has no affiliation with Levels.fyi or the companies listed. The salary figures are estimates.",
+        "longDescription": "Search the open tech postings at companies in Spain, and remote roles open to Spain or Europe, read every day from the companies' own job boards. Each posting comes with the company's median base salary for the role, from salaries people reported on Levels.fyi for jobs in Spain.\n\nCompare annual pay in euros by role, region, experience and company. A figure across companies comes from 5 or more people, and every figure is rounded to 1,000 EUR.\n\nSearch by role, skills, location, work mode, experience or salary. In clients that support MCP Apps, results open as interactive cards. Select jobs to compare or prepare applications. If the chat cannot display cards, a single link opens the same matches on the web.\n\nReview the application form. Each question shows whether you need to answer it or the assistant can draft a reply from your CV. You see the full application first, and nothing is sent without your yes.\n\nNo account or sign-in required. Keep your CV and answers in the conversation. The server counts calls for anonymous usage statistics.\n\nThis independent project has no affiliation with Levels.fyi or the companies listed. The salary figures are estimates.",
         "developerName": "Pablo Ugarte",
         "category": "Productivity",
         "capabilities": [
@@ -42,7 +42,7 @@
               "description": "Search of open postings",
               "prompt": "Find remote senior backend engineer jobs open to Spain.",
               "tools_triggered": "find_jobs",
-              "expected_behavior": "Calls find_jobs with the query backend, seniority senior, workplace remote and compact true. If there are matches, a client with MCP Apps shows job cards immediately with a list toggle. A text client groups jobs by employer. No application is sent."
+              "expected_behavior": "Calls find_jobs with the query backend, seniority senior, workplace remote and compact true. If there are matches, a client with MCP Apps shows swipe cards immediately. Otherwise the agent provides the exact swipe_url as one link. No application is sent."
             },
             {
               "description": "A posting's application form",
@@ -89,7 +89,7 @@
       },
       "publication": {
         "countries": [],
-        "release_notes": "Job searches, skill matches and similar openings now start in card view in MCP Apps clients. The list and text results remain available."
+        "release_notes": "Job searches, skill matches and similar openings now start in card view in MCP Apps clients. Other clients can link to the same cards on the web."
       }
     }
   }

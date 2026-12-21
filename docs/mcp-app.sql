@@ -1,6 +1,8 @@
 -- STC. Count views reaching each step during the last seven days.
 -- One view can review a single job and later review several.
 -- handoff_accepted means the chat accepted the request for drafts.
+-- handoff_copied means the browser wrote to the clipboard. The user
+-- still needs to paste the request into their chat.
 SELECT properties.step AS step, count(DISTINCT distinct_id) AS views
 FROM events
 WHERE event = 'mcp_app_step'

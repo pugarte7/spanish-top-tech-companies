@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 import { appToken } from "./_track.js";
 
-const uri = "ui://jobs/explorer-v9.html";
-// Open conversations and cached tool lists can still name the last releases.
-const readable = new Set([uri, "ui://jobs/explorer-v8.html", "ui://jobs/explorer-v7.html"]);
+const uri = "ui://jobs/explorer-v10.html";
+// Existing conversations and cached tool lists may still request a previous URI.
+const readable = new Set([uri, "ui://jobs/explorer-v9.html", "ui://jobs/explorer-v8.html", "ui://jobs/explorer-v7.html"]);
 const analyticsOrigin = "https://spanishtoptechcompanies.com";
 const mimeType = "text/html;profile=mcp-app";
 export const jobsUI = { ui: { resourceUri: uri }, "openai/outputTemplate": uri };

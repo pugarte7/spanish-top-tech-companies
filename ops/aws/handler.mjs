@@ -11,7 +11,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import calls from "../../api/calls.js";
-import mcp from "../../api/mcp.js";
+import mcp, { loadJobs } from "../../api/mcp.js";
+import { swipeResponse } from "../../api/_swipe.js";
 import moved from "../../api/moved.js";
 import star from "../../api/star.js";
 import stars from "../../api/stars.js";
@@ -59,6 +60,7 @@ function route(request, url) {
   // A function's address with a slash after it is the same address.
   const api = path.startsWith("/api/") ? path.replace(/\/$/, "") : path;
   if (/^\/(?:api\/)?mcp\/?$/.test(path)) return mcp.fetch(request);
+  if (api === "/api/swipe") return swipeResponse(request, () => loadJobs(url));
   if (api === "/api/calls") return calls.fetch(request);
   if (api === "/api/stars") return stars.fetch(request);
   const via = /^\/star(?:\/([^/]+)\/?)?$/.exec(path);
@@ -76,6 +78,7 @@ function route(request, url) {
 
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const HOST = /^[a-z0-9.-]{1,253}$/i;
+const EDGE_AGENT = "Amazon CloudFront";
 
 // A reply to a POST is never kept by CloudFront, which then leaves it as it
 // came: a tool list is tens of kilobytes, so it is compressed here.
@@ -99,6 +102,9 @@ export async function answer(event, env = process.env) {
   const headers = new Headers();
   for (const [name, value] of Object.entries(sent))
     if (!["x-origin-secret", "x-stc-edge", "x-real-ip", "host"].includes(name)) headers.set(name, value);
+  // CloudFront names itself when the client sent no User-Agent: no agent, as on
+  // any other host, so analytics does not take the edge for the caller.
+  if (headers.get("user-agent") === EDGE_AGENT) headers.delete("user-agent");
   if (ip) headers.set("x-real-ip", ip);
   const url = new URL(`https://${HOST.test(host ?? "") ? host : env.SITE_HOST}${event.rawPath || "/"}`);
   url.search = event.rawQueryString ? `?${event.rawQueryString}` : "";

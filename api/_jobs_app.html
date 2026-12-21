@@ -12,6 +12,8 @@
 * { box-sizing: border-box; }
 body { margin:0; color:var(--ink); background:var(--paper); font:14px/1.35 InterTight,system-ui,sans-serif; }
 main { margin:auto; max-width:860px; padding:20px clamp(14px,3.8vw,32px) 14px; overflow-wrap:anywhere; }
+[data-swipe] main { max-width:700px; padding-block:clamp(16px,5vh,58px) 24px; }
+[data-swipe] #retry { margin:auto; }
 header, .brand, .heading, nav, .info, .row, button, .link, label, .sort, .pager {
   display:flex; align-items:center; gap:8px;
 }
@@ -41,7 +43,6 @@ svg { flex:none; width:17px; height:17px; }
 .guidance { max-width:60ch; color:var(--ink); }
 .selection, .review-nav, .handoff, .offer, .initials { display:flex; align-items:center; gap:12px; }
 .selection { padding:11px 14px; margin-top:14px; border-radius:14px; background:var(--ink); color:var(--paper); }
-.selection.empty-list { margin-top:9px; padding:0; color:var(--grey); background:none; font-size:13px; }
 .selection strong, .offer strong { font-weight:500; }
 .selection small { display:block; font-size:12px; margin-top:2px; opacity:.8; }
 .selection #review { background:var(--paper); color:var(--ink); margin-left:auto; }
@@ -52,28 +53,21 @@ svg { flex:none; width:17px; height:17px; }
 .initials span + span { margin-left:-7px; }
 .review-nav, .handoff { justify-content:space-between; margin:16px 0; }
 .review-nav + .heading { margin-top:0; }
-.review-nav button, .offer button { border:none; padding:0; gap:6px; color:var(--grey); font-size:13px; }
-.offer button { background:transparent; color:var(--ink); }
-.review-nav button:hover, .offer button:hover { color:var(--blue); }
-.review-list .row { padding:11px 0; gap:12px; }
+.review-nav button { border:none; padding:0; gap:6px; color:var(--grey); font-size:13px; }
+.review-nav button:hover { color:var(--blue); }
 .review-list .info { margin-top:4px; }
 .review-list .link { border:none; }
 .review-list { border-bottom:1px solid var(--line); }
 .review-list .track { display:none; }
 .review-list .pay { width:auto; font-size:14px; }
-.handoff p, .offer p, .privacy { margin-top:4px; font-size:13px; }
+.handoff p { margin-top:4px; font-size:13px; }
 .offer { background:var(--soft); padding:16px; border-radius:14px; }
-.offer > svg, .feature > svg { align-self:flex-start; width:21px; height:21px; }
 .offer div { flex:1; }
-.feature { display:flex; gap:12px; margin:20px 0; }
-.feature p { margin-top:4px; }
-.beta-actions { display:flex; gap:10px; flex-wrap:wrap; margin:24px 0 16px; }
-.privacy { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding-top:14px; }
 #metrics { color:var(--grey); font-size:12px; margin-top:14px; }
 #metrics label { cursor:pointer; padding:6px 0; width:fit-content; }
 #metrics input { width:15px; height:15px; }
 .sent { display:flex; align-items:center; gap:7px; color:var(--ink); font-weight:500; margin:12px 0 4px; }
-.sent svg, .info .prepared { color:var(--blue); }
+.sent svg { color:var(--blue); }
 textarea { width:100%; min-height:115px; resize:vertical; color:var(--ink); background:var(--paper);
   font:inherit; border:1px solid var(--line); padding:10px; border-radius:10px; margin:8px 0; }
 .remove { padding:0; border:none; min-width:36px; min-height:36px; margin:-5px; color:var(--grey); }
@@ -88,9 +82,8 @@ select { padding-left:34px; appearance:none; field-sizing:content; }
 #mode { display:none; }
 #paid { border-style:dashed; }
 #paid[aria-pressed=true] { border-style:solid; }
-.row { gap:14px; padding:15px 0; border-top:1px solid var(--line); }
+.row { gap:12px; padding:11px 0; border-top:1px solid var(--line); }
 input[type=checkbox] { margin:0; width:18px; height:18px; flex:none; accent-color:var(--blue); }
-.choice { padding:10px 4px; margin:-10px -4px; }
 .description { flex:1; min-width:0; }
 h2, .title { font-size:16px; line-height:1.22; letter-spacing:-.012em; font-weight:500; }
 .title { display:inline-flex; gap:4px; min-height:0; padding:0; border:none; white-space:normal; text-align:left; border-radius:3px; }
@@ -150,20 +143,15 @@ dd { margin:0; color:var(--ink); }
   #review, #prepare, #beta { padding:0 12px; font-size:13px; }
   .selection { padding:10px; gap:6px; font-size:13px; }
   .selection small, .initials { display:none; }
-  .handoff, .beta-actions { flex-direction:column; align-items:stretch; }
+  .handoff { flex-direction:column; align-items:stretch; }
   .offer { display:grid; grid-template-columns:20px auto; gap:2px 10px; padding:13px 12px 7px; }
-  .offer button { grid-column:2; justify-self:start; }
-  .review-list .row { gap:6px 12px; grid-template-columns:24px minmax(0,1fr) 34px; }
-  .review-list .row .pay { flex-wrap:wrap; }
   .actions { margin:12px 0; }
   .actions button { font-size:13px; padding:0 10px; }
-  .actions #prepare { flex:1; padding:0 12px; }
   .remove { grid-column:1; grid-row:1 / 3; }
-  .row { display:grid; gap:9px 10px; grid-template-columns:18px 1fr 34px; padding:13px 0; }
+  .row { display:grid; gap:6px 12px; grid-template-columns:24px minmax(0,1fr) 34px; }
   .description { grid-column:2; }
-  .choice, .row .link { grid-row:1 / 3; }
-  .row .link { grid-column:3; }
-  .row .pay { grid-column:2; display:flex; gap:10px; width:100%; align-items:center; text-align:left; font-size:14px; }
+  .row .link { grid-row:1 / 3; grid-column:3; }
+  .row .pay { grid-column:2; display:flex; flex-wrap:wrap; gap:10px; width:100%; align-items:center; text-align:left; font-size:14px; }
   .row .pay > .muted { flex:none; }
   .row .pay:has(.muted) { flex-wrap:wrap; gap:3px 8px; }
   .track { flex:0 1 98px; margin-block:0; }
@@ -175,24 +163,20 @@ dd { margin:0; color:var(--ink); }
 }
 @media (max-width:410px) {
   header time { font-size:12px; }
-  .row .track { display:none; }
   .heading { gap:10px; }
   .summary { font-size:12px; }
 }
 @media (pointer:coarse) {
   button, .link, .pager button, #review, #prepare, #beta { min-height:44px; }
-  .choice, .remove, .row .link, .pager button { min-width:44px; justify-content:center; }
-  .choice { margin-inline:-10px; }
+  .remove, .row .link, .pager button { min-width:44px; justify-content:center; }
   .remove { margin-inline:-10px; }
   .row .link { justify-self:end; }
 }
 
-/* STC. Browse a result as a list or a deck, sharing the same selection. */
+/* The same swipe controls work in a narrow chat and on a wide screen. */
 :root { --tint:#eeeeff; --accent:#1111ca; --stop:#ab2e16; --warm:#f9f6f0; --coffee:#3d2b21; }
 :root.dark { --tint:#242447; --accent:#b4b4ff; --stop:#ff9684; --warm:#27231e; --coffee:#f9f6f0; }
 header { padding-bottom:12px; border-bottom:1px solid var(--line); }
-#layout { min-height:38px; gap:7px; padding:0 12px; font-size:14px; }
-.overview { display:flex; align-items:center; gap:8px; }
 .deck-mode .heading { margin:18px 0 12px; }
 .deck-mode h1 { font-size:clamp(23px,4.6vw,32px); }
 .deck-mode .summary { font-size:13px; }
@@ -246,10 +230,8 @@ header { padding-bottom:12px; border-bottom:1px solid var(--line); }
 .handoff { padding:5px 0; }
 .handoff h2 { font-weight:600; }
 @media(max-width:620px) {
-  .overview { margin-left:auto; }
   .deck-mode .heading { flex-wrap:nowrap; }
   .deck-mode .summary { font-size:12px; }
-  #layout { padding:0 10px; font-size:13px; }
   .choices { gap:8px; }
   .choices button { font-size:15px; padding:0 6px; gap:5px; }
   #job { min-height:300px; padding:18px; }
@@ -287,14 +269,11 @@ header { padding-bottom:12px; border-bottom:1px solid var(--line); }
 <script>
 "use strict";
 const view = document.querySelector("#view");
+const standalone = document.documentElement.hasAttribute("data-swipe");
 const notice = document.querySelector("#notice");
 const paths = {
   close: "m6 6 12 12M6 18 18 6", check: "m4 12 5 5L20 6", arrow: "M3 12h18m-8-8 8 8-8 8",
   laptop: "M4 16V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v11M4 16h16l2 4H2z",
-  file: "M6 3h8l5 5v13H5V3h1m8 0v5h5M9 12h6m-6 4h6",
-  cloud: "M7 18a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8H7Z",
-  tasks: "m3 6 2 2 4-4M12 6h9M3 16l2 2 4-4m3 2h9",
-  shield: "m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zm-4 9 3 3 5-5",
   down: "m6 9 6 6 6-6", prev: "m14 6-6 6 6 6", next: "m10 6 6 6-6 6",
   open: "M5 19 19 5M6 5h13v13", sort: "M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4",
   compare: "M9 5H3v14h6zm12 0h-6v14h6z", back: "M21 12H3m8-8-8 8 8 8",
@@ -483,7 +462,7 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
 
   return {
     get flying() { return (mode === "out" || mode === "fading") && !committed; },
-    // Reviewing or changing the view can outpace the exit animation.
+    // Reviewing or changing filters can outpace the exit animation.
     finish() { if (this.flying) { stop(); gone(); } },
     /** a button or a key: it leaves as a flick would */
     throw(dir, { instant = false } = {}) {
@@ -517,18 +496,13 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
 
 let currentGroup = [];
 
-// Start every new widget on cards. An explicit choice belongs to this
-// widget and survives filter, theme and tool-result updates.
-let preferCards = true, motion, gesture;
+let motion, gesture;
 const passed = new Set(), moves = [];
 Object.assign(paths,{
-  list:"M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3",
-  deck:"M7 2h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM7 22h10",
   undo:"M9 5l-5 5 5 5m-5-5h10a6 6 0 0 1 0 12h-2",
   pin:"M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   level:"M4 20v-4h3v4zM11 20V10h3v10zM18 20V4h3v16z",
 });
-const switchLayout = deck => `<button id="layout">${deck?icon("list")+t("Lista","List"):icon("deck")+t("Tarjetas","Cards")}</button>`;
 function drawJob(j,at,count) {
   const place = locationText(j), kind = workplace(j);
   const level = j.seniority === "mid" ? t("Intermedio","Mid-level") : j.seniority && j.seniority[0].toUpperCase()+j.seniority.slice(1);
@@ -551,8 +525,9 @@ function drawJob(j,at,count) {
   </div></div>`;
 }
 function showDeck(filtered,top) {
-  const remaining = filtered.filter(j=>validId(j.id) && !handedOff.has(j.id) && !passed.has(j.id) && !selected.has(j.id));
-  const j = remaining[0], count = filtered.filter(j=>validId(j.id) && !handedOff.has(j.id)).length;
+  const available = filtered.filter(j=>!handedOff.has(j.id));
+  const remaining = available.filter(j=>!passed.has(j.id) && !selected.has(j.id));
+  const j = remaining[0], count = available.length;
   const undo = t("Deshacer","Undo");
   const undoButton = `<button id="undo" aria-label="${undo}" title="${undo}" ${moves.length?"":"disabled"}>${icon("undo")}</button>`;
   const c = j ? drawJob(j,count-remaining.length+1,count) + `<div class="choices">
@@ -560,9 +535,9 @@ function showDeck(filtered,top) {
     ${undoButton}
     <button id="choose" class="primary">${icon("check")}${t("Me interesa","Interested")}</button>
   </div>` : `<div class="end"><h2>${t("Has terminado esta tanda","You’ve reached the end")}</h2>
-    <p>${selected.size?t("Revisa tu selección o vuelve a la lista para cambiarla.","Review your picks or change them in the list."):t("Prueba otros filtros o pide más ofertas en el chat.","Try other filters or ask for more jobs in chat.")}</p>
+    <p>${selected.size?t("Revisa las ofertas que has marcado.","Review your selected jobs."):t("Prueba otros filtros o pide más ofertas en el chat.","Try other filters or ask for more jobs in chat.")}</p>
     <div class="actions">${moves.length?undoButton:""}${filtered.some(x=>passed.has(x.id))?`<button id="again">${t("Volver a ver las descartadas","Show skipped jobs")}</button>`:""}
-    <button id="listAll">${t("Ver lista","View list")}</button></div></div>`;
+    </div></div>`;
   view.innerHTML = top + c + (selected.size ? selectionBar() : j ?
     `<p class="how">${t("Izquierda para pasar, derecha para marcar. Tú decides qué enviar.","Swipe left to pass or right to select. You decide what to submit.")}</p>` : "");
   if (!j) return;
@@ -576,7 +551,7 @@ function showDeck(filtered,top) {
     else passed.add(j.id);
     const hadFocus = view.contains(document.activeElement);
     render();
-    if (hadFocus) (view.querySelector(dir>0?"#choose":"#skip") || view.querySelector("#review, #again, #listAll"))?.focus({preventScroll:true});
+    if (hadFocus) (view.querySelector(dir>0?"#choose":"#skip") || view.querySelector("#review, #again, #undo"))?.focus({preventScroll:true});
   }});
 }
 function rewind() {
@@ -610,13 +585,13 @@ function betaOffer(n) {
 }
 
 const pageSize = 4;
-// Both lists belong to this result. Only the explicit prepare action asks the
+// Both sets belong to this result. Only the explicit prepare action asks the
 // host to start a turn. Acknowledgement means delivery to chat, never a submission.
 const selected = new Set(), handedOff = new Set();
 let reviewing = false, reviewPage = 0, hasResult = false, batchStatus = "", pendingBatch;
 const validId = id => typeof id === "string" && /^[a-z]+:[A-Za-z0-9._~:%+@?=&/-]{1,200}$/.test(id);
 const picks = () => [...selected].map(id => jobs.find(j => j.id === id)).filter(Boolean);
-let context = {}, output, jobs = [], mode = "all", order = "rank", page = 0, expanded = null, comparing = false;
+let context = {}, output, jobs = [], mode = "all", order = "rank", expanded = null, comparing = false;
 let es = true, paidOnly = false;
 const t = (spanish, english) => es ? spanish : english;
 // No SDK, cookies or persistent identifiers. Count each milestone at most
@@ -736,20 +711,15 @@ function link(j, full = false) {
     aria-label="${open} · ${esc(j.title)} · ${esc(j.company)}" title="${open}">${full ? open : ""}${icon("open")}</a>`;
 }
 function row(j) {
-  const checked = selected.has(j.id), open = expanded === j, place = locationText(j);
-  const done = handedOff.has(j.id);
-  const verb = reviewing ? t("Quitar","Remove") : done ? t("En el chat","In chat") : t("Seleccionar","Select");
-  const toggle = verb + " · " + esc(j.title) + " · " + esc(j.company);
-  const control = reviewing
-    ? `<button class="remove" data-remove="${j.index}" aria-label="${toggle}" ${pendingBatch?"disabled":""}>${icon("close")}</button>`
-    : `<label class="choice" title="${toggle}"><input type="checkbox" data-index="${j.index}" aria-label="${toggle}"
-        ${checked?"checked":""} ${done || !validId(j.id) ? "disabled":""}></label>`;
+  const open = expanded === j, place = locationText(j);
+  const toggle = t("Quitar","Remove") + " · " + esc(j.title) + " · " + esc(j.company);
+  const control = `<button class="remove" data-remove="${j.index}" aria-label="${toggle}" ${pendingBatch?"disabled":""}>${icon("close")}</button>`;
   return `<article>
     <div class="row">
       ${control}
       <div class="description">
         <h2><button class="title" data-detail="${j.index}" aria-expanded="${open}">${esc(j.title)}${icon("down")}</button></h2>
-        <div class="info"><strong>${esc(j.company)}</strong>${done?`<span class="prepared">${t("En el chat","In chat")}</span>`:""}<span>${label(workplace(j))}</span>${place ? `<span>${esc(place)}</span>` : ""}</div>
+        <div class="info"><strong>${esc(j.company)}</strong><span>${label(workplace(j))}</span>${place ? `<span>${esc(place)}</span>` : ""}</div>
         ${checks(j)}
       </div>
       ${pay(j.salary)}${link(j)}
@@ -773,7 +743,8 @@ function present(result) {
   moves.length = 0;
   jobs = (output?.companies ?? []).flatMap(c => c.postings.map(j => ({
     ...j, company:c.company, url:safeLink(j.url ?? links?.[j.id]),
-  }))).sort((a,b) => a.rank - b.rank);
+  }))).filter(j => validId(j.id)).sort((a,b) => a.rank - b.rank);
+  if (output?.companies.length && !jobs.length) output = null;
   jobs.forEach((j,index) => { j.index = index; });
   // A late reply for an old search must never acknowledge a new selection.
   if (previous.length !== jobs.length || previous.some((j,i) => j.id !== jobs[i].id)) {
@@ -783,11 +754,11 @@ function present(result) {
     batchStatus = "";
     reviewing = false;
   }
-  paidOnly = false; mode = "all"; order = "rank"; page = 0; expanded = null; comparing = false;
-  const ids = new Set(jobs.map(j => j.id).filter(validId));
+  paidOnly = false; mode = "all"; order = "rank"; expanded = null; comparing = false;
+  const ids = new Set(jobs.map(j => j.id));
   reviewPage = 0;
   if (!hasResult && ids.size) {
-    const saved = window.openai?.widgetState?.jobExplorer;
+    const saved = !standalone && window.openai?.widgetState?.jobExplorer;
     for (const id of Array.isArray(saved?.handedOff) ? saved.handedOff : []) if (ids.has(id)) handedOff.add(id);
     for (const id of Array.isArray(saved?.selected) ? saved.selected : []) if (ids.has(id)) selected.add(id);
     hasResult = true;
@@ -804,6 +775,7 @@ function requestText(ids) {
   ) + "\n" + JSON.stringify(ids);
 }
 function saveSelection() {
+  if (standalone) return;
   // Optional per-widget storage. Never put a person's profile or answers here.
   try {
     window.openai?.setWidgetState?.({ jobExplorer:{ selected:[...selected], handedOff:[...handedOff] } })?.catch?.(()=>{});
@@ -834,7 +806,10 @@ function prepareBatch() {
   render();
   try {
     const message = hostCapabilities.message;
-    if (ready && message && (message.text || !Object.keys(message).length)) {
+    if (standalone) {
+      navigator.clipboard.writeText(text).then(
+        () => finishBatch(id,"copied"), () => finishBatch(id,"manual"));
+    } else if (ready && message && (message.text || !Object.keys(message).length)) {
       send({ id, method:"ui/message", params:{ role:"user", content:[{type:"text",text}] } });
     } else if (window.openai?.sendFollowUpMessage) {
       Promise.resolve(window.openai.sendFollowUpMessage({ prompt:text })).then(
@@ -851,8 +826,6 @@ function pager(start, count) {
 }
 function selectionBar() {
   const list = picks(), n = list.length;
-  if (!n) return `<p class="selection empty-list">${t("Marca las ofertas que te interesen para preparar tus candidaturas.",
-    "Select jobs to prepare your applications.")}</p>`;
   const companies = [...new Set(list.map(j => j.company).filter(Boolean))];
   const initials = companies.slice(0,3).map(name => `<span>${esc(Array.from(name)[0])}</span>`).join("");
   const names = companies.slice(0,2).map(esc).join(" · ") + (companies.length > 2 ? t(" y más"," and more") : "");
@@ -876,6 +849,10 @@ function reviewPanel() {
   const start = reviewPage * pageSize;
   const heading = `<div class="heading"><h1>${title}</h1>${n > pageSize ? pager(start,n) : ""}</div>`;
   const rows = `<div class="review-list">${list.slice(start,start+pageSize).map(row).join("")}</div>`;
+  if (batchStatus === "copied") return nav + heading + rows +
+    `<p class="sent">${icon("check")}${t("Mensaje copiado","Message copied")}</p>
+    <p>${t("Pégalo en el chat donde buscaste las ofertas para preparar los borradores. Todavía no se ha enviado ninguna candidatura.",
+      "Paste it in the chat where you found these jobs to prepare drafts. No application has been submitted.")}</p>`;
   if (batchStatus) {
     const manual = batchStatus === "unknown"
       ? t("No hemos recibido confirmación. Comprueba el chat antes de pegar este mensaje.","No confirmation received. Check the chat before pasting this message.")
@@ -884,17 +861,22 @@ function reviewPanel() {
       <textarea readonly aria-label="${t("Mensaje para el chat","Message for chat")}">${esc(requestText([...selected]))}</textarea>
       <button id="copy" class="primary">${t("Copiar mensaje","Copy message")}</button></div>`;
   }
-  const action = n===1 ? t("Preparar candidatura","Prepare application")
+  const action = standalone ? t("Copiar para el chat","Copy for chat") : n===1 ? t("Preparar candidatura","Prepare application")
     : t(`Preparar ${n} candidaturas`,`Prepare ${n} applications`);
-  const summary = n===1 ? t("Revisa el borrador en el chat y decide si lo envías.","Review the draft in chat and decide whether to submit it.")
+  const summary = standalone ? t("Pega la selección en tu chat para revisar los borradores antes de enviarlos.",
+    "Paste your selection in chat to review the drafts before submitting.")
+    : n===1 ? t("Revisa el borrador en el chat y decide si lo envías.","Review the draft in chat and decide whether to submit it.")
     : t("Revisa los borradores en el chat y elige cuáles enviar.","Review the drafts in chat and choose which ones to submit.");
+  const waiting = standalone ? t("Copiando…","Copying…") : t("Pasando al chat…","Sending to chat…");
   const controls = `<div class="handoff">
     <div><h2>${t("Con mi agente · Gratis en STC","With my agent · Free on STC")}</h2><p>${summary}</p></div>
     <button id="prepare" class="primary" ${pendingBatch?"disabled":""}>
-      ${pendingBatch?t("Pasando al chat…","Sending to chat…"):action+icon("arrow")}</button></div>`;
+      ${pendingBatch ? waiting : action + icon("arrow")}</button></div>`;
   return nav + heading + rows + controls + betaOffer(n);
 }
 function emptyMessage() {
+  if (output?.unavailable) return t("Estas ofertas ya no figuran en el índice. Pide otra tanda en el chat.",
+    "These jobs are no longer in the index. Ask for a new batch in chat.");
   if (!output) return t("No se pudo mostrar la búsqueda. Revisa los filtros en el chat.",
     "Unable to show jobs. Check your filters in the chat.");
   const info = output.no_match || {};
@@ -924,9 +906,7 @@ function emptyMessage() {
 }
 function render() {
   motion?.abort(); motion = null; gesture = null;
-  const canChoose = jobs.some(j => validId(j.id));
-  const deck = preferCards && canChoose;
-  view.classList.toggle("deck-mode",deck && !reviewing && !comparing);
+  view.classList.toggle("deck-mode",!reviewing && !comparing);
   es = !(context.locale || navigator.language).toLowerCase().startsWith("en");
   document.documentElement.lang = t("es","en");
   document.documentElement.classList.toggle("dark", (context.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
@@ -957,7 +937,10 @@ function render() {
   if (!comparing && filters.salary_mode === "minimum" && filters.min_salary_eur > 0 &&
       jobs.every(j => euros(j.salary) && j.salary.min >= filters.min_salary_eur))
     hint = t("Mínimo de ","Minimum of ") + number(filters.min_salary_eur) + t(" € al año"," € per year");
-  const summary = [!comparing && count, salaries.length && hint].filter(Boolean).join(" · ");
+  const missing = !comparing && output.unavailable > 0 && (output.unavailable === 1
+    ? t("1 oferta ya no está disponible","1 job is no longer available")
+    : number(output.unavailable) + t(" ofertas ya no están disponibles"," jobs are no longer available"));
+  const summary = [!comparing && count, missing, salaries.length && hint].filter(Boolean).join(" · ");
   const heading = controls => `<div class="heading"><div><h1>${title}</h1><p class="summary">${summary}</p></div>${controls}</div>`;
   if (comparing) {
     view.innerHTML = heading(`<button id="compare">${icon("back")}${t("Volver","Back")}</button>`) +
@@ -973,7 +956,6 @@ function render() {
   const posted = j => Date.parse(j.posted_at) || 0;
   if (order === "salary") filtered.sort((a,b) => minimum(b) - minimum(a));
   if (order === "date") filtered.sort((a,b) => posted(b) - posted(a));
-  const start = page * pageSize, visible = filtered.slice(start,start+pageSize);
   const modes = ["all","remote","hybrid","onsite","unknown"].filter(key => key === "all" || subset.some(j => group(j) === key));
   const paid = salaries.length > 0 && salaries.length < jobs.length
     ? `<button id="paid" aria-pressed="${paidOnly}">${t("Con salario","With pay")}</button>` : "";
@@ -987,10 +969,7 @@ function render() {
     `<option value="${k}" ${order===k ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
   const filtersBar = `<nav>${buttons}${mobile}${paid}${sort}</nav>`;
   currentGroup = filtered.map(j=>j.id);
-  if (deck) { showDeck(filtered,heading(switchLayout(true)) + filtersBar); return; }
-  const pages = filtered.length > pageSize ? pager(start,filtered.length) : "";
-  view.innerHTML = heading(`<div class="overview">${pages}${canChoose ? switchLayout(false) : ""}</div>`) +
-    filtersBar + visible.map(row).join("") + selectionBar();
+  showDeck(filtered,heading("") + filtersBar);
 }
 function refresh(selector) {
   render();
@@ -1003,17 +982,8 @@ view.addEventListener("change", event => {
   if (target.matches("select")) {
     if (target.id === "mode") mode = target.value;
     else order = target.value;
-    page = 0; expanded = null;
+    expanded = null;
     refresh(target.id === "mode" ? "#mode" : ".sort select");
-  } else if (target.matches("input[data-index]")) {
-    const job = jobs[target.dataset.index];
-    passed.delete(job.id);
-    if (target.checked && validId(job.id) && !handedOff.has(job.id)) {
-      selected.add(job.id);
-      measure("selected");
-    } else selected.delete(job.id);
-    saveSelection();
-    refresh(`[data-index="${job.index}"]`);
   }
 });
 view.addEventListener("click", async event => {
@@ -1024,7 +994,7 @@ view.addEventListener("click", async event => {
       event.preventDefault();
       pendingLink = ++requestId;
       send({ id:pendingLink, method:"ui/open-link", params:{ url:link.href } });
-    } else if (window.openai?.openExternal) {
+    } else if (!standalone && window.openai?.openExternal) {
       event.preventDefault();
       try { await window.openai.openExternal({ href:link.href }); }
       catch { notice.textContent = t("El chat no ha podido abrir el enlace.","The chat could not open this link."); }
@@ -1040,12 +1010,6 @@ view.addEventListener("click", async event => {
     return;
   }
   gesture?.finish();
-  if (button.id === "layout" || button.id === "listAll") {
-    preferCards = button.id === "layout" && !preferCards;
-    moves.length = 0; expanded = null;
-    refresh("#layout");
-    return;
-  }
   if (button.id === "undo") { rewind(); return; }
   if (button.id === "again") {
     for (const id of currentGroup) passed.delete(id);
@@ -1072,7 +1036,7 @@ view.addEventListener("click", async event => {
     reviewPage = 0;
     expanded = null;
     batchStatus = "";
-    refresh(reviewing?"#back":selected.size?"#review":".title");
+    refresh(reviewing?"#back":selected.size?"#review":"#skip");
   } else if (remove != null && !pendingBatch) {
     moves.length = 0;
     selected.delete(jobs[remove].id);
@@ -1081,12 +1045,12 @@ view.addEventListener("click", async event => {
     expanded = null;
     batchStatus = "";
     saveSelection();
-    refresh(reviewing?".remove":".title");
+    refresh(reviewing?".remove":"#skip");
   } else if (button.id === "paid") {
-    paidOnly = !paidOnly; mode = "all"; page = 0; expanded = null;
+    paidOnly = !paidOnly; mode = "all"; expanded = null;
     refresh("#paid");
   } else if (next) {
-    mode = next; page = 0; expanded = null;
+    mode = next; expanded = null;
     refresh(`[data-mode="${mode}"]`);
   } else if (detail != null) {
     expanded = expanded === jobs[detail] ? null : jobs[detail];
@@ -1096,8 +1060,7 @@ view.addEventListener("click", async event => {
     refresh("#compare");
   } else if (button.id === "prev" || button.id === "next") {
     const change = button.id === "prev" ? -1 : 1;
-    if (reviewing) reviewPage += change;
-    else page += change;
+    reviewPage += change;
     expanded = null;
     refresh(".title");
   }
@@ -1159,11 +1122,11 @@ function useOpenAI() {
   lastOutput = window.openai.toolOutput;
   present({ structuredContent:lastOutput, _meta:window.openai.toolResponseMetadata });
 }
-if (window.parent !== window) {
+if (!standalone && window.parent !== window) {
   window.addEventListener("message", receive);
   window.addEventListener("openai:set_globals", useOpenAI);
   send({ id:1, method:"ui/initialize", params:{
-    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.5.0" },
+    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.5.1" },
   } });
   useOpenAI();
 }
