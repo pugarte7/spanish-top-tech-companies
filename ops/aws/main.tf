@@ -10,6 +10,7 @@
 #   viewer-request.js  the redirects and rewrites, run at the edge
 #   ingest-request.js  /ingest, the page's way to PostHog
 #   deploy.tf          the role GitHub Actions takes to publish (deploy.yml, scripts/deploy_aws.sh)
+#   dns.tf             the DNS zone, where the domain's nameservers are Route 53's
 #   outputs.tf         what the next steps need
 #
 # The state is in the account's own private bucket, under this project's key:
@@ -27,6 +28,11 @@
 #   4. live = true and apply: the distribution takes the site's names.
 #   5. The DNS: the bare name as an ALIAS and www as a CNAME to edge_domain.
 #      Back to where it was: remove those two records.
+#   6. To keep the DNS here as well: zone = true, txt with what the old zone
+#      had, apply, compare the two zones' answers, then give the registrar
+#      output nameservers. The old zone keeps its records for some days:
+#      resolvers hold the old nameservers up to two. With the zone here,
+#      steps 2 and 5 are its own records.
 
 terraform {
   required_version = ">= 1.11" # write-only arguments: no secret value enters the state

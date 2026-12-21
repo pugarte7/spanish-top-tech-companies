@@ -8,6 +8,11 @@ output "edge_domain" {
   value       = aws_cloudfront_distribution.edge.domain_name
 }
 
+output "nameservers" {
+  description = "With zone = true, the nameservers the domain's registrar is given."
+  value       = one(aws_route53_zone.site[*].name_servers)
+}
+
 output "edge_id" {
   description = "The distribution's id: repository secret AWS_DISTRIBUTION."
   value       = aws_cloudfront_distribution.edge.id

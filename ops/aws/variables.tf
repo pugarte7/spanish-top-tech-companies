@@ -16,6 +16,18 @@ variable "live" {
   default     = false
 }
 
+variable "zone" {
+  description = "true: the site's DNS zone is here too, in Route 53 (0,50 $ a month), with every record the site needs. The registrar is then given output nameservers. false: the DNS is kept elsewhere."
+  type        = bool
+  default     = false
+}
+
+variable "txt" {
+  description = "With zone = true, the bare name's TXT records, such as the one a search console checks ownership by."
+  type        = list(string)
+  default     = []
+}
+
 variable "waf" {
   description = "true: AWS WAF before the distribution with a rate limit on the MCP (about 7 $ a month: 5 the firewall, 1 the rule, 0,60 a million requests). Off: a request to the function costs under a dollar a million, so the limit costs more than what it stops. For when one address hammers the MCP."
   type        = bool
