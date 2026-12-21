@@ -176,7 +176,7 @@ pauses the refresh until its "Refresh paused" issue is closed.
 - The site is a funnel into the MCP and shows no salaries: a home page per
   language, `scripts/landing.py` with `web/landing.css`, `web/landing.js` and
   the mascot's renderer `web/mascot.js`. Its headline carries no figure, which
-  would go stale. `vercel.json` sends the old salary URLs to it. `data/`,
+  would go stale. `ops/aws/viewer-request.js` sends the old salary URLs to it. `data/`,
   `/api/v1/` and the llms files are still published: the MCP reads them.
 - A company with `company_pages.MIN_POSTINGS` (5) or more postings has a page
   per language (`scripts/company_pages.py`, written by `site.py --companies`
@@ -189,9 +189,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   mascot, motion and how the copy is written.
 - The agent calls on the home page come from `/api/calls`, PostHog's count of
   `$mcp_tool_call` without `internal` ones, about a minute late, so there is
-  no counter of our own to run. It needs `POSTHOG_PERSONAL_API_KEY` on the
-  deployment. During a PostHog outage a cold deployment can use the optional
-  `MCP_CALLS_SNAPSHOT` JSON with `calls` from the exact query in `api/calls.js`
+  no counter of our own to run. It needs the parameter
+  `/stc/posthog-personal-api-key` (`ops/aws/function.tf`). During a PostHog
+  outage a cold instance can use the optional `calls_snapshot` of `ops/aws`,
+  a JSON with `calls` from the exact query in `api/calls.js`
   and `at` in Unix milliseconds. The server refreshes in the background,
   prefers newer readings and discards anything over seven days old.
 - The tab icon, the link previews and the card of Hermes' catalog
