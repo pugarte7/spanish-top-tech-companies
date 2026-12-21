@@ -76,6 +76,7 @@ function route(request, url) {
 
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const HOST = /^[a-z0-9.-]{1,253}$/i;
+const EDGE_AGENT = "Amazon CloudFront";
 
 // A reply to a POST is never kept by CloudFront, which then leaves it as it
 // came: a tool list is tens of kilobytes, so it is compressed here.
@@ -99,6 +100,9 @@ export async function answer(event, env = process.env) {
   const headers = new Headers();
   for (const [name, value] of Object.entries(sent))
     if (!["x-origin-secret", "x-stc-edge", "x-real-ip", "host"].includes(name)) headers.set(name, value);
+  // CloudFront names itself when the client sent no User-Agent: no agent, as on
+  // any other host, so analytics does not take the edge for the caller.
+  if (headers.get("user-agent") === EDGE_AGENT) headers.delete("user-agent");
   if (ip) headers.set("x-real-ip", ip);
   const url = new URL(`https://${HOST.test(host ?? "") ? host : env.SITE_HOST}${event.rawPath || "/"}`);
   url.search = event.rawQueryString ? `?${event.rawQueryString}` : "";
