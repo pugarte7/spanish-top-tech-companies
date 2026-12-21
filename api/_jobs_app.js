@@ -1,0 +1,26 @@
+// Static, self-contained MCP App. Bump the URI when changing the document
+// so hosts that cache a resource by URI pick up the new version.
+import { readFileSync } from "node:fs";
+import { appToken } from "./_track.js";
+
+const uri = "ui://jobs/explorer-v7.html";
+const domain = "https://spanishtoptechcompanies.com";
+const mimeType = "text/html;profile=mcp-app";
+export const jobsUI = { ui: { resourceUri: uri }, "openai/outputTemplate": uri };
+export const jobsResource = {
+  uri, name: "job-explorer", title: "Spanish Top Tech Companies", mimeType,
+  _meta: { ui: { domain, prefersBorder: true, csp: {
+    connectDomains: appToken ? [domain] : [], resourceDomains: [],
+  } } },
+};
+
+let html;
+export function readJobsApp() {
+  // No job data, session identifiers or remote dependencies in this cache.
+  html ??= readFileSync(new URL("./_jobs_app.html", import.meta.url), "utf8")
+    .replace("__FONT__", readFileSync(new URL("../web/fonts/InterTight-Variable.woff2", import.meta.url), "base64"))
+    .replace("__LICENSE__", () => readFileSync(new URL("../web/fonts/OFL-InterTight.txt", import.meta.url), "utf8"))
+    .replace("__MASCOT__", readFileSync(new URL("../web/favicon.svg", import.meta.url), "base64"))
+    .replace("__OLFON__", readFileSync(new URL("./_olfon.svg", import.meta.url), "base64"));
+  return { uri, mimeType, text: html, _meta: jobsResource._meta };
+}
