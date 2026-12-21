@@ -291,11 +291,12 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-const previousUri = "ui://jobs/explorer-v7.html";
+const previousUri = "ui://jobs/explorer-v8.html";
+const olderApp = (await appReply("resources/read", { uri: "ui://jobs/explorer-v7.html" })).result.contents[0];
 const previousApp = (await appReply("resources/read", { uri: previousUri })).result.contents[0];
 report("cached tool lists get the fixed metadata at the previous URI",
   previousUri !== resource.uri && previousApp.uri === previousUri && previousApp.text === appDocument.text &&
-  !Object.hasOwn(previousApp._meta.ui, "domain"));
+  !Object.hasOwn(previousApp._meta.ui, "domain") && olderApp.text === appDocument.text);
 report("only known UI URIs can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
   (await appReply("resources/read", { uri: previousUri + "?other" })).error.code === -32002 &&
   (await appReply("resources/read")).error.code === -32602 && !(await appReply("resources/templates/list")).result.resourceTemplates.length);
@@ -308,7 +309,21 @@ report("only the current page's compact links go into view metadata, preserving 
   appJobs.length === 3 && Object.keys(links).length === 3 &&
   appJobs.every(j => !("url" in j) && links[j.id] === index.jobs.find(i => i.id === j.id).url));
 const appFields = (await appReply("tools/call", { name: "find_jobs", arguments: { fields: ["location"] } })).result;
-report("explicit field selections get no additional links", appFields.structuredContent.matches > 0 && !appFields._meta);
+report("explicit field selections get no additional posting links", appFields.structuredContent.matches > 0 && !appFields._meta);
+const withUI = async mimeTypes => (await appReply("tools/call", { _meta: { ...META,
+  "io.modelcontextprotocol/clientCapabilities": { extensions: { "io.modelcontextprotocol/ui": { mimeTypes } } } },
+  name: "find_jobs", arguments: { compact: true, limit: 3 } })).result.structuredContent;
+const native = await withUI([resource.mimeType]);
+report("clients advertising the app receive just the inline swipe view",
+  /inline swipe cards/.test(native.show_as) && !native.swipe_url &&
+  JSON.stringify(native.companies) === JSON.stringify(appSearch.structuredContent.companies));
+const fallback = [appSearch.structuredContent, appFields.structuredContent, await withUI(["text/plain"])];
+report("other clients have a link to the same swipe batch even with compact or projected output",
+  fallback.every(s => s.swipe_url?.startsWith("https://spanishtoptechcompanies.com/swipe/#") &&
+    /only one Markdown link/.test(s.show_as) && /Never list/.test(s.show_as)) &&
+  appSearch.content[0].text.indexOf("swipe_url") < appSearch.content[0].text.indexOf("companies"));
+const noCards = (await appReply("tools/call", { name: "find_jobs", arguments: { query: "zzznosuchskillzzz" } })).result.structuredContent;
+report("no swipe link for an empty search", noCards?.returned === 0 && !noCards.swipe_url && !noCards.show_as);
 const tagged = async (context) => (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
   params:{ name:"find_jobs", arguments:{ compact:true, limit:3, context } } },
   { jobs:index, companies:table, appToken:"phc_test" })).result;
@@ -1920,7 +1935,7 @@ report("find_jobs answers by company: each once, with its median and its posting
   new Set(soloFound.companies.map((c) => c.slug ?? c.company)).size === soloFound.companies.length &&
   soloFound.companies.reduce((n, c) => n + c.postings.length, 0) === soloFound.returned &&
   soloFound.companies.every((c) => ("salary_context" in c) !== c.postings.some((j) => "salary_context" in j)) &&
-  /one block/.test(soloFound.show_as) && /table of its postings/.test(soloFound.show_as), soloCard);
+  /swipe_url/.test(soloFound.show_as) && !!soloFound.swipe_url, soloCard);
 const solo = await company(withSolo, "solo", {}, soloEnv);
 report("company_salaries answers for an employer known only by its board: no salaries, and where its postings are",
   solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.groups.length === 0 &&
