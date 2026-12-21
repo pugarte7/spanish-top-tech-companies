@@ -6,7 +6,7 @@ import { activity, methodOf, requestSample, step } from "../api/_activity.js";
 
 const minute = 60_000;
 const start = Date.UTC(2026, 11, 14);
-const env = { VERCEL_ENV: "production", MCP_ACTIVITY_MODE: "enforce", MCP_ACTIVITY_SECRET: "test-secret",
+const env = { STC_ENV: "production", MCP_ACTIVITY_MODE: "enforce", MCP_ACTIVITY_SECRET: "test-secret",
   MCP_ENFORCE_AFTER: new Date(start + 48 * 60 * minute).toISOString() };
 const headers = { "x-real-ip": "192.0.2.1", "user-agent": "Cursor/1.0" };
 const request = (extra = {}) => new Request("https://example.org/mcp", { headers: { ...headers, ...extra } });
@@ -86,7 +86,7 @@ test("the switch never enforces a simulated pause retroactively, cache failures 
   assert.equal((await check(2955, { ...env, MCP_ENFORCE_AFTER: "" })).action, "observe");
   assert.equal((await activity(request(), "ping", env, { get() { throw Error(); } })).action, "unavailable");
   assert.equal((await activity(request(), "ping", env, { get: () => new Promise(() => {}) })).action, "unavailable");
-  assert.equal((await activity(request(), "ping", { VERCEL_ENV: "preview" })).action, "skip");
+  assert.equal((await activity(request(), "ping", { STC_ENV: "preview" })).action, "skip");
 });
 
 test("the sample separates tools, handshakes and maintenance and carries no caller-supplied values", () => {
@@ -126,7 +126,7 @@ test("cold discovery, lists and pings require no dataset requests and keep each 
 });
 
 test("HTTP 429 includes the remaining pause and only affects repeated maintenance", async t => {
-  const symbol = Symbol.for("@vercel/request-context");
+  const symbol = Symbol.for("stc.host");
   const old = globalThis[symbol];
   const saved = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
   t.after(() => {
@@ -141,7 +141,7 @@ test("HTTP 429 includes the remaining pause and only affects repeated maintenanc
   Object.assign(process.env, env, { MCP_ENFORCE_AFTER: new Date(now - 1).toISOString() });
   let state = { since: now - 60 * minute, last: now - minute, level: 0, enforced: true };
   const cache = { get: () => state, set: (k,v) => { state = v; }, delete: () => { state = undefined; } };
-  globalThis[symbol] = { get: () => ({ cache }) };
+  globalThis[symbol] = { cache };
   t.mock.method(globalThis, "fetch", async () => new Response(readFileSync("_site/api/v1/data.json")));
   const send = (method, params) => mcp.fetch(new Request("https://example.org/mcp", {
     method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", id: 11, method, params }) }));
@@ -154,4 +154,27 @@ test("HTTP 429 includes the remaining pause and only affects repeated maintenanc
   assert.equal(tool.status, 200);
   assert((await tool.json()).result.structuredContent);
   assert.equal((await send("tools/list")).status, 200);
+});
+
+test("events are sent only in production, and a rejected batch is told from an accepted one", async t => {
+  const env = process.env.STC_ENV;
+  const previous = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = previous;
+    if (env === undefined) delete process.env.STC_ENV;
+    else process.env.STC_ENV = env;
+  });
+  t.mock.method(console, "error", () => {});
+  let sends = 0;
+  globalThis.fetch = async () => ({ ok: ++sends === 1, status: 503 });
+  process.env.STC_ENV = "preview";
+  const preview = await import("../api/_track.js?preview");
+  assert.equal(await preview.capture([{}]), false);
+  assert.equal(sends, 0);
+  process.env.STC_ENV = "production";
+  const prod = await import("../api/_track.js?prod");
+  assert.equal(await prod.capture([{}]), true);
+  assert.equal(await prod.capture([{}]), false);
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  assert.equal(await prod.capture([{}]), false);
 });

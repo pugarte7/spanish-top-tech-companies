@@ -8,7 +8,6 @@ __pycache__/
 *.tmp
 _site/
 .cache/
-.vercel/
 node_modules
 .env
 # One row per person: private, kept outside the repository (lib.DATA).

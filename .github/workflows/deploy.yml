@@ -1,20 +1,20 @@
 name: deploy
 
 # Builds _site/ from the committed aggregates in data/ and publishes it, with
-# the MCP server at /mcp (api/mcp.js), to Vercel. Built here and uploaded
-# prebuilt: vercel.json turns off Vercel's own Git deployments so a push is
-# deployed once. companies.csv is private and reaches GitHub only encrypted,
-# in a private repo; refresh.yml fetches from Levels.fyi and commits data/.
+# the MCP server at /mcp (api/mcp.js), to AWS (ops/aws): the files to a bucket
+# behind CloudFront, the function's code to Lambda (scripts/deploy_aws.sh).
+# companies.csv is private and reaches GitHub only encrypted, in a private
+# repo; refresh.yml fetches from Levels.fyi and commits data/.
 #
-# Needs repository secrets VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_PROJECT_ID
-# (the last two from .vercel/project.json after `vercel link`), optionally
+# Needs repository secrets AWS_DEPLOY_ROLE, AWS_SITE_BUCKET and
+# AWS_DISTRIBUTION (ops/aws's outputs deploy_role, site_bucket and edge_id;
+# the role is taken with GitHub's own token, there is no key), optionally
 # BROWSERBASE_API_KEY (career sites that challenge the runner), and
-# optionally the variable SITE_URL (e.g. https://tech-pay-spain.vercel.app)
-# for absolute links in llms.txt. Without the token it builds and tests but
-# does not deploy.
+# optionally the variable SITE_URL for absolute links in llms.txt. Without
+# the role it builds and tests but does not deploy.
 #
-# The build also writes /api/v1/jobs.json (vercel.json's buildCommand runs
-# scripts/jobs.mjs after site.py) and then the company pages, which count
+# The build also writes /api/v1/jobs.json (scripts/jobs.mjs, after site.py)
+# and then the company pages, which count
 # that index's postings (site.py --companies: a failure there is a warning,
 # never a day without the index); the only thing committed is the pay those
 # postings state, to the `offers` branch. The daily schedule
@@ -49,15 +49,16 @@ concurrency:
 
 permissions:
   contents: write   # the `offers` branch; nothing else is pushed
+  id-token: write   # the token AWS trades for the deploy role
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
       SITE_URL: ${{ vars.SITE_URL }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      AWS_DEPLOY_ROLE: ${{ secrets.AWS_DEPLOY_ROLE }}
+      AWS_SITE_BUCKET: ${{ secrets.AWS_SITE_BUCKET }}
+      AWS_DISTRIBUTION: ${{ secrets.AWS_DISTRIBUTION }}
       JOBS_REUSE_HOURS: ${{ (github.event_name == 'push' || inputs.reuse_jobs) && '36' || '0' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,17 +90,21 @@ jobs:
       # the crawl reads data/browser-hosts.json through a Browserbase cloud
       # browser and tries there any other host still refusing; without it
       # they fail and keep their last postings for up to a week, as before.
-      - name: Build for Vercel
-        if: env.VERCEL_TOKEN != ''
+      # STC_ENV puts PostHog in the pages: the build above, for the tests, has none.
+      - name: Build for production
+        if: env.AWS_DEPLOY_ROLE != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BROWSERBASE_API_KEY: ${{ secrets.BROWSERBASE_API_KEY }}
           OPENAI_APPS_CHALLENGE: ${{ vars.OPENAI_APPS_CHALLENGE }}
+          STC_ENV: production
         run: |
-          npm install --global vercel@latest
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           set -o pipefail
-          vercel build --prod --token="$VERCEL_TOKEN" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          {
+            python3 scripts/site.py
+            node scripts/jobs.mjs
+            python3 scripts/site.py --companies || echo '::warning::The company pages were not built'
+          } 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Summary
         if: ${{ hashFiles('_site/api/v1/jobs.json') != '' }}
@@ -107,26 +112,24 @@ jobs:
 
       # Without the index the job tools fail: production keeps what it has.
       - name: Job index built
-        if: env.VERCEL_TOKEN != ''
+        if: env.AWS_DEPLOY_ROLE != ''
         run: test -s _site/api/v1/jobs.json || { echo "::error::no jobs.json was built; not deploying"; exit 1; }
 
       - name: Check search results against the built job index
-        if: env.VERCEL_TOKEN != ''
+        if: env.AWS_DEPLOY_ROLE != ''
         run: node tests/search-quality.test.mjs --built
 
-      # A deploy takes 10-20 seconds. On 2026-11-10 Vercel's side hung for an
-      # hour on "Downloading deployment files" and then failed; a rerun went
-      # through at once. So each try gets five minutes, and there are three.
-      - name: Deploy to Vercel
-        if: env.VERCEL_TOKEN != ''
+      - name: Take the deploy role
+        if: env.AWS_DEPLOY_ROLE != ''
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE }}
+          aws-region: eu-south-2
+
+      - name: Deploy to AWS
+        if: env.AWS_DEPLOY_ROLE != ''
         timeout-minutes: 20
-        run: |
-          for try in 1 2 3; do
-            timeout 300 vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN" && exit 0
-            echo "::warning::Vercel deploy try $try failed or hung, retrying"
-            sleep 30
-          done
-          exit 1
+        run: bash scripts/deploy_aws.sh
 
       # The pay employers state in their postings, kept day by day:
       # scripts/offers.py merges today's jobs.json into offers.csv on the
@@ -157,5 +160,5 @@ jobs:
           git push -q origin HEAD:offers
 
       - name: Not deployed
-        if: env.VERCEL_TOKEN == ''
-        run: echo "::warning::VERCEL_TOKEN is not set; built and tested, not deployed."
+        if: env.AWS_DEPLOY_ROLE == ''
+        run: echo "::warning::AWS_DEPLOY_ROLE is not set; built and tested, not deployed."

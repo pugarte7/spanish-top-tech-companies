@@ -1,4 +1,4 @@
-// /star and /star/<via> (rewrites in vercel.json): the link the MCP's star ask
+// /star and /star/<via> (ops/aws/handler.mjs): the link the MCP's star ask
 // carried until 2026-11-27, when the ask was taken out for the directories of
 // Claude and ChatGPT; it stays for the links agents already wrote down. A click
 // is counted before GitHub takes over. A star came from one in ten visitors of the repo page, but GitHub's

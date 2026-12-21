@@ -6,7 +6,7 @@
 const LANG = document.body.dataset.lang;
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, LANG === "es" ? "." : ",");
-// PostHog exists only on Vercel's deployments; anywhere else nothing is sent.
+// PostHog exists only in a production build; anywhere else nothing is sent.
 const send = (event, props) => window.posthog?.capture(event, props);
 const dark = () => document.documentElement.dataset.theme === "dark";
 
@@ -83,9 +83,9 @@ function show(key, n) {
 
 const read = async (url) => (await fetch(url)).json();
 
-// /api/calls is PostHog's count of tool calls. Asked once a minute: every answer is an Edge Request on Vercel's bill, cached or
-// not, and asking every second spent the Hobby plan's million in a month. With
-// no count (no key on the deployment, PostHog down) the figure stays as it is,
+// /api/calls is PostHog's count of tool calls. Asked once a minute: every answer is a request on the host's bill, cached or
+// not, and asking every second came to a million in a month. With
+// no count (no key for the function, PostHog down) the figure stays as it is,
 // or its column is taken away.
 let asking = false;
 async function calls() {

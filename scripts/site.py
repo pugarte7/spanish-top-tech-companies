@@ -65,9 +65,10 @@ CONTACT = "ugartep117@gmail.com"
 BRANCH = "main"
 SITE = os.environ.get("SITE_URL", "").rstrip("/")
 # PostHog, for what readers use: its project token is
-# public, every page carries it. Same Vercel-only rule, so local builds and the
-# site tests send nothing. It goes through /ingest on our own domain
-# (vercel.json), which ad blockers leave alone, to the EU region. Cookieless:
+# public, every page carries it. Only in a production build (STC_ENV, which
+# deploy.yml sets), so local builds and the site tests send nothing. It goes
+# through /ingest on our own domain (ops/aws/edge.tf), which ad blockers leave
+# alone, to the EU region. Cookieless:
 # nothing is stored in the browser, which is what lets the legal page say no
 # cookies; the project must have cookieless tracking on, or PostHog drops
 # every event. Everything else that works without browser storage is on here,
@@ -89,18 +90,12 @@ POSTHOG_OPTIONS = {
     "logs": {
         "captureConsoleLogs": True,
         "serviceName": "spanish-top-tech-companies-web",
-        "environment": os.environ.get("VERCEL_ENV", "production"),
+        "environment": "production",
     },
 }
 POSTHOG_SCRIPT = (f"<script>{POSTHOG_LOADER}\n"
                   f"posthog.init({json.dumps(POSTHOG_TOKEN)}, {json.dumps(POSTHOG_OPTIONS)});</script>\n"
-                  if POSTHOG_TOKEN else "")
-# Web Analytics and Speed Insights: Vercel serves /_vercel/ only on its own
-# deployments (`vercel build` sets VERCEL=1). Anywhere else the scripts 404,
-# which the site tests count as console errors.
-VERCEL_SCRIPTS = ('<script defer src="/_vercel/insights/script.js"></script>\n'
-                  '<script defer src="/_vercel/speed-insights/script.js"></script>\n'
-                  + POSTHOG_SCRIPT if os.environ.get("VERCEL") else "")
+                  if POSTHOG_TOKEN and os.environ.get("STC_ENV") == "production" else "")
 # Written out, not from SITE_URL: readers paste these into their agent, so they
 # are the public address whatever host built the page.
 PUBLIC = "https://spanishtoptechcompanies.com"
@@ -781,7 +776,7 @@ def home_page(lang: str, data: dict) -> str:
         f'<script type="application/ld+json">{as_ld(landing.site_ld(lang, f"{PUBLIC}/{lang}/"))}</script>',
         f'<script type="application/ld+json">{json_ld(lang, data)}</script>',
         f'<script type="application/ld+json">{as_ld(landing.faq_ld(lang))}</script>',
-        ICON_LINKS, VERCEL_SCRIPTS.rstrip("\n")])
+        ICON_LINKS, POSTHOG_SCRIPT.rstrip("\n")])
     return landing.page(lang, head=head, stars=repo_stars(), version=assets_version())
 
 
@@ -798,7 +793,7 @@ def write_company_pages() -> int:
         paths = {lang: company_pages.path(lang, company["slug"]) for lang in ("es", "en")}
         for lang, path in paths.items():
             head = "\n".join([share_meta(lang, company_pages.title(lang, company), path),
-                              head_links(lang, path, paths), ICON_LINKS, VERCEL_SCRIPTS.rstrip("\n")])
+                              head_links(lang, path, paths), ICON_LINKS, POSTHOG_SCRIPT.rstrip("\n")])
             file = OUT / path.strip("/") / "index.html"
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(company_pages.page(lang, company, head=head, version=assets_version(), **names),
@@ -854,9 +849,9 @@ LEGAL = {
              "offers or advice."),
             ("Removal", "If a figure could point at you, or you want anything about you or "
              "your company removed or corrected, write to {contact} and it is taken down."),
-            ("Website usage", "You can use the site without an account. Vercel hosts it and processes "
-             "request logs including IP address, time and page. Vercel Web Analytics and Speed Insights "
-             "measure visits and speed. We use PostHog in the EU to measure visits, traffic sources, "
+            ("Website usage", "You can use the site without an account. Amazon Web Services hosts it and "
+             "processes the IP address, time and page of each request to answer it. We keep no log of "
+             "requests. We use PostHog in the EU to measure visits, traffic sources, "
              "clicks, scrolling, copy attempts, load times and errors. The page uses cookieless analytics "
              "and disables session replay. PostHog uses the IP address, browser and domain to group "
              "visits with a code that changes daily. Your browser saves your theme locally."),
@@ -870,7 +865,7 @@ LEGAL = {
              "If you opt in to adding a post’s source to the link, the same label accompanies calls made "
              "with that link. Remove the part starting with ? to stop sharing it. We do not pass your web "
              "session ID to the agent. The /star link counts clicks to GitHub by source and country. "
-             "The firewall limits repeated requests. The optional application limit is off by default. "
+             "The optional application limit is off by default. "
              "When enabled, it uses a code derived from the IP address and client software for up to six "
              "hours and ten minutes after the last update. The MCP server does not send the IP address or this "
              "code to PostHog."),
@@ -880,7 +875,7 @@ LEGAL = {
              "any consent requests before approving submission in your agent’s browser. The employer’s "
              "privacy policy applies to information you send it."),
             ("How long it is kept", "This project uses a 12-month retention period for PostHog events. "
-             "Vercel retains logs and visit counts according to the hosting plan. For questions or to ask "
+             "We keep the server's error log for 30 days. It does not hold your IP address. For questions or to ask "
              "us to review or remove data, write to {contact}."),
             ("Terms of use", "The site, its JSON and the MCP server are free and need no "
              "account, for people and for the agents they run. They come as they are. A figure "
@@ -922,9 +917,9 @@ LEGAL = {
              "las cifras no son ofertas ni asesoramiento."),
             ("Retirada de datos", "Si una cifra pudiera identificarte, o quieres que se quite o "
              "corrija algo sobre ti o tu empresa, escribe a {contact} y se retira."),
-            ("Uso de la web", "Puedes usar la web sin cuenta. Vercel la aloja y procesa registros de "
-             "peticiones con la dirección IP, la hora y la página. Vercel Web Analytics y Speed Insights "
-             "miden visitas y velocidad. Usamos PostHog en la UE para medir visitas, procedencia, clics, "
+            ("Uso de la web", "Puedes usar la web sin cuenta. Amazon Web Services la aloja y procesa la "
+             "dirección IP, la hora y la página de cada petición para responderla. No guardamos registro "
+             "de peticiones. Usamos PostHog en la UE para medir visitas, procedencia, clics, "
              "desplazamientos, intentos de copia, tiempos de carga y errores. La analítica de la página "
              "funciona sin cookies y la grabación de sesiones está desactivada. PostHog usa la dirección IP, "
              "el navegador y el dominio para agrupar visitas con un código que cambia cada día. Tu navegador "
@@ -940,7 +935,7 @@ LEGAL = {
              "Si decides añadir al enlace la publicación de origen, las llamadas hechas con él llevarán una "
              "etiqueta común a esa publicación. Para quitarla, borra la parte que empieza por «?». No pasamos "
              "al agente el identificador de tu sesión web. El enlace /star cuenta los clics hacia GitHub "
-             "por origen y país. El cortafuegos limita las solicitudes repetidas. El límite adicional del "
+             "por origen y país. El límite opcional del "
              "servidor está desactivado por defecto. Si se activa, usa un código derivado de la IP y del "
              "programa cliente durante un máximo de seis horas y diez minutos desde la última actualización. "
              "El servidor MCP no envía a PostHog ni la IP ni ese código."),
@@ -950,7 +945,7 @@ LEGAL = {
              "los consentimientos antes de aprobar el envío desde el navegador del agente. La empresa aplica "
              "su política de privacidad a los datos que le envías."),
             ("Cuánto tiempo se guarda", "El plazo de conservación de los eventos de PostHog en este proyecto "
-             "es de 12 meses. Vercel conserva los registros y recuentos de visitas según el plan de alojamiento. "
+             "es de 12 meses. Guardamos el registro de errores del servidor 30 días. No contiene tu dirección IP. "
              "Si tienes dudas o quieres pedir la revisión o retirada de datos, escribe a {contact}."),
             ("Condiciones de uso", "La web, su JSON y el servidor MCP son gratis y no piden "
              "cuenta, para personas y para los agentes que usan. Se ofrecen tal como están. Una "
@@ -1000,7 +995,7 @@ def legal_page(lang: str) -> str:
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="stylesheet" href="/landing.css?v={asset_version("landing.css")}">
-{VERCEL_SCRIPTS}</head>
+{POSTHOG_SCRIPT}</head>
 <body data-lang="{lang}">
 <main class="legal">
   <p><a href="/{lang}/">← {html.escape(t['back'])}</a> · <a href="/{other}/legal/" hreflang="{other}">{other.upper()}</a></p>
@@ -1050,7 +1045,7 @@ def main(argv: list[str]) -> int:
              "company-cells.json": dump(cells)}
     # The site is one page per language that leads to the MCP (landing.py), the
     # legal page and, after the crawl, the company pages (write_company_pages);
-    # vercel.json sends the old salary and search URLs to the home page. The
+    # ops/aws/viewer-request.js sends the old salary and search URLs to the home page. The
     # aggregates below are published for the MCP and for agents.
     for lang in ("en", "es"):
         (OUT / lang).mkdir()
