@@ -333,7 +333,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * data-say="right|left" show which way it is going. `enabled()` says whether it can be taken now.
  * `onMove(x, p)` gets its offset and how far to the line (0 to 1), every frame, for the cards behind.
  * `onLeave(dir)` when it is decided (-1 left, 1 right); `onGone()` when it is out of sight.
- * `dragging` is a class put on it while dragged. Returns { throw(dir), enter(dir), reset(), flying }.
+ * `dragging` is a class put on it while dragged. Returns { throw(dir), finish(), enter(dir), reset(), flying }.
  */
 function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeave = () => {}, onGone = () => {}, dragging = "" } = {}) {
   const says = [...el.querySelectorAll("[data-say]")];
@@ -479,10 +479,12 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
   };
   el.addEventListener("pointerup", end, { signal });
   el.addEventListener("pointercancel", end, { signal });
-  signal?.addEventListener("abort", () => cancelAnimationFrame(raf));
+  signal?.addEventListener("abort", stop);
 
   return {
     get flying() { return (mode === "out" || mode === "fading") && !committed; },
+    // Reviewing or changing the view can outpace the exit animation.
+    finish() { if (this.flying) { stop(); gone(); } },
     /** a button or a key: it leaves as a flick would */
     throw(dir, { instant = false } = {}) {
       if (mode === "drag" || mode === "gone" || committed) return false;
@@ -515,7 +517,9 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
 
 let currentGroup = [];
 
-let deck = matchMedia("(max-width:620px), (pointer:coarse)").matches, motion, gesture;
+// Start every new widget on cards. An explicit choice belongs to this
+// widget and survives filter, theme and tool-result updates.
+let preferCards = true, motion, gesture;
 const passed = new Set(), moves = [];
 Object.assign(paths,{
   list:"M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3",
@@ -524,7 +528,7 @@ Object.assign(paths,{
   pin:"M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   level:"M4 20v-4h3v4zM11 20V10h3v10zM18 20V4h3v16z",
 });
-const switchLayout = () => `<button id="layout">${deck?icon("list")+t("Lista","List"):icon("deck")+t("Tarjetas","Cards")}</button>`;
+const switchLayout = deck => `<button id="layout">${deck?icon("list")+t("Lista","List"):icon("deck")+t("Tarjetas","Cards")}</button>`;
 function drawJob(j,at,count) {
   const place = locationText(j), kind = workplace(j);
   const level = j.seniority === "mid" ? t("Intermedio","Mid-level") : j.seniority && j.seniority[0].toUpperCase()+j.seniority.slice(1);
@@ -920,6 +924,8 @@ function emptyMessage() {
 }
 function render() {
   motion?.abort(); motion = null; gesture = null;
+  const canChoose = jobs.some(j => validId(j.id));
+  const deck = preferCards && canChoose;
   view.classList.toggle("deck-mode",deck && !reviewing && !comparing);
   es = !(context.locale || navigator.language).toLowerCase().startsWith("en");
   document.documentElement.lang = t("es","en");
@@ -930,7 +936,6 @@ function render() {
     "Share anonymous usage statistics with STC");
   notice.textContent = "";
   if (output === undefined) return;
-  if (jobs.length && !jobs.some(j=>validId(j.id))) deck = false;
   if (reviewing && !comparing) {
     view.innerHTML = reviewPanel();
     return;
@@ -982,9 +987,9 @@ function render() {
     `<option value="${k}" ${order===k ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
   const filtersBar = `<nav>${buttons}${mobile}${paid}${sort}</nav>`;
   currentGroup = filtered.map(j=>j.id);
-  if (deck) { showDeck(filtered,heading(switchLayout()) + filtersBar); return; }
+  if (deck) { showDeck(filtered,heading(switchLayout(true)) + filtersBar); return; }
   const pages = filtered.length > pageSize ? pager(start,filtered.length) : "";
-  view.innerHTML = heading(`<div class="overview">${pages}${switchLayout()}</div>`) +
+  view.innerHTML = heading(`<div class="overview">${pages}${canChoose ? switchLayout(false) : ""}</div>`) +
     filtersBar + visible.map(row).join("") + selectionBar();
 }
 function refresh(selector) {
@@ -993,6 +998,7 @@ function refresh(selector) {
 }
 view.addEventListener("change", event => {
   const target = event.target;
+  gesture?.finish();
   moves.length = 0;
   if (target.matches("select")) {
     if (target.id === "mode") mode = target.value;
@@ -1029,14 +1035,15 @@ view.addEventListener("click", async event => {
   if (!button || button.disabled) return;
   const { mode:next, detail, remove } = button.dataset;
 
-  if (button.id === "layout" || button.id === "listAll") {
-    deck = !deck;
-    moves.length = 0; expanded = null;
-    refresh("#layout");
-    return;
-  }
   if (button.id === "choose" || button.id === "skip") {
     moveCard(button.id === "choose" ? 1 : -1);
+    return;
+  }
+  gesture?.finish();
+  if (button.id === "layout" || button.id === "listAll") {
+    preferCards = button.id === "layout" && !preferCards;
+    moves.length = 0; expanded = null;
+    refresh("#layout");
     return;
   }
   if (button.id === "undo") { rewind(); return; }
@@ -1156,7 +1163,7 @@ if (window.parent !== window) {
   window.addEventListener("message", receive);
   window.addEventListener("openai:set_globals", useOpenAI);
   send({ id:1, method:"ui/initialize", params:{
-    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.4.0" },
+    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.5.0" },
   } });
   useOpenAI();
 }

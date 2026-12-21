@@ -53,10 +53,18 @@ try {
   const rows = app.locator("article");
   assert.equal(await app.locator("#beta, #review").count(),0);
   assert(await app.locator("#metrics").isHidden());
-  assert.equal(await rows.count(),4);
-  // Both modes share one selection. Skipping and undoing need no agent.
-  await app.locator("#layout").click();
+  // A desktop host should see the first card without any view-selection click.
   await app.locator('#job[data-index="0"]').waitFor();
+  assert.equal(await app.locator("#layout").textContent(),"Lista");
+  assert.equal(await choices.count(),0);
+  assert(await app.locator("#view").evaluate(el => el.classList.contains("deck-mode")));
+  // Unsupported selections fall back to a list for that result only.
+  await show({matches:1, companies:[{company:"Test",postings:[{title:"No ID", rank:1}]}]});
+  await app.getByText("No ID").waitFor();
+  assert.equal(await app.locator("#layout, #choose").count(),0);
+  await show(sample);
+  await app.locator('#job[data-index="0"]').waitFor();
+  // Both modes share one selection. Skipping and undoing need no agent.
   await app.locator("#choose").click();
   await app.locator('#job[data-index="1"]').waitFor();
   assert.equal(await app.locator("#beta").count(),0);
@@ -65,8 +73,20 @@ try {
   await app.locator("#undo").click();
   await app.locator('#job[data-index="1"]').waitFor();
   assert.deepEqual(await messages(),[]);
+  // A fast review must include the last pick even during the exit animation.
+  await app.locator("#review").evaluate(button => {
+    button.ownerDocument.querySelector("#choose").click();
+    button.click();
+  });
+  assert.equal(await rows.count(),2);
+  assert.deepEqual(await messages(),[]);
+  await app.locator("#back").click();
   await app.locator("#layout").click();
+  assert.equal(await rows.count(),4);
+  assert.equal(await app.locator("#layout").textContent(),"Tarjetas");
   assert(await choices.first().isChecked());
+  assert(await choices.nth(1).isChecked());
+  await choices.nth(1).uncheck();
   await choices.first().uncheck();
   assert.equal(await rows.nth(1).locator("img, a").count(),0);
   assert.match(await rows.nth(1).textContent(),/Modalidad por confirmar.*Sin dato salarial/s);

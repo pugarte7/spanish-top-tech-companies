@@ -1,0 +1,11 @@
+{
+  "name": "spanish-top-tech-companies",
+  "version": "1.11.0",
+  "description": "Search tech jobs in Spain and remote roles open to Spain. Review job cards, compare published pay with reported salaries and prepare applications from your CV. You approve each application before sending. No API key required.",
+  "mcpServers": {
+    "tech-pay-spain": {
+      "type": "http",
+      "url": "https://spanishtoptechcompanies.com/mcp"
+    }
+  }
+}

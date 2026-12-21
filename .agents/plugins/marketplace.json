@@ -1,0 +1,20 @@
+{
+  "name": "spanish-top-tech-companies",
+  "interface": {
+    "displayName": "Spanish Top Tech Companies"
+  },
+  "plugins": [
+    {
+      "name": "spanish-top-tech-companies",
+      "source": {
+        "source": "local",
+        "path": "./hermes-plugin"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

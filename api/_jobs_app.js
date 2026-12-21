@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 import { appToken } from "./_track.js";
 
-const uri = "ui://jobs/explorer-v8.html";
-// Existing conversations and cached tool lists may still request v7.
-const previousUri = "ui://jobs/explorer-v7.html";
+const uri = "ui://jobs/explorer-v9.html";
+// Open conversations and cached tool lists can still name the last releases.
+const readable = new Set([uri, "ui://jobs/explorer-v8.html", "ui://jobs/explorer-v7.html"]);
 const analyticsOrigin = "https://spanishtoptechcompanies.com";
 const mimeType = "text/html;profile=mcp-app";
 export const jobsUI = { ui: { resourceUri: uri }, "openai/outputTemplate": uri };
@@ -20,7 +20,7 @@ export const jobsResource = {
 
 let html;
 export function readJobsApp(requestedUri = uri) {
-  if (requestedUri !== uri && requestedUri !== previousUri) return null;
+  if (!readable.has(requestedUri)) return null;
   // No job data, session identifiers or remote dependencies in this cache.
   html ??= readFileSync(new URL("./_jobs_app.html", import.meta.url), "utf8")
     .replace("__FONT__", readFileSync(new URL("../web/fonts/InterTight-Variable.woff2", import.meta.url), "base64"))

@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.14.1
+version: 1.15.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -23,7 +23,8 @@ comes from. Euro figures are rounded to the nearest 1,000.
 
 The `tech-pay-spain` MCP server is always on at
 `https://spanishtoptechcompanies.com/mcp` (Streamable HTTP, no sign-in, open
-CORS). Connect to it once:
+CORS). If this plugin or extension provides the server, use that connection.
+Otherwise, choose the command for your client.
 
 - Hermes: add it to `~/.hermes/config.yaml` and start a new session; its
   tools show up as `mcp_tech_pay_spain_<tool>`.
@@ -34,7 +35,9 @@ CORS). Connect to it once:
       url: https://spanishtoptechcompanies.com/mcp
   ```
 
-- Claude Code: `claude mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`
+- Codex CLI uses `codex mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
+- Gemini CLI uses `gemini mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
+- Claude Code uses `claude mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
 - Any other client: the same URL as a remote (Streamable HTTP) server.
 
 Then use its tools:
@@ -79,10 +82,13 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   with `compact: true` or select `fields`. Fetch full details with `get_jobs`. Pass `next_cursor` as `cursor`
   with the same filters to read the next page. If the index changed,
   restart from the first page.
-  The answer is `companies`: each employer once, with its `postings` under
-  it. Show one block per company: the name in bold and its median base on
-  one line, then a table of its postings (position, place, level and
-  experience, posted, and salary when stated).
+  Use the interactive cards by default for `find_jobs`, `match_jobs` and
+  `similar_jobs` when the host supports MCP Apps. Let the person switch
+  layouts or make a selection in the view. Keep the chat reply short.
+  When the view is unavailable or the person asks for text, group the
+  `postings` under each employer in `companies`. Include position, place,
+  level, experience, date and salary when available. A selection requests
+  drafts only. Always wait for approval of the complete application.
   Open postings, each with the company's median base for the role and its
   `keywords` (skills, tools, industries and spoken languages read from the
   description). `query` matches any of its words in the title or among those

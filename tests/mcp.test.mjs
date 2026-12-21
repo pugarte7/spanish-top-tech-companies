@@ -273,9 +273,11 @@ report("server.json, the MCP Registry's listing, names this server's version and
 const appReply = (method, params = {}) => answer(data, { jsonrpc: "2.0", id: 1, method, params }, { jobs: index, companies: table });
 const resource = (await appReply("resources/list")).result.resources[0];
 const resourceTools = (await appReply("tools/list")).result.tools.filter(t => t._meta?.ui?.resourceUri);
-report("only find_jobs references the listed MCP App", greeted.capabilities.resources &&
-  resourceTools.length === 1 && resourceTools[0].name === "find_jobs" &&
-  resourceTools[0]._meta.ui.resourceUri === resource.uri && resource.uri.startsWith("ui://"));
+report("all and only job search tools open the same cards in MCP Apps and OpenAI clients",
+  greeted.capabilities.resources && resource.uri === "ui://jobs/explorer-v9.html" &&
+  resourceTools.map(t => t.name).sort().join() === "find_jobs,match_jobs,similar_jobs" &&
+  resourceTools.every(t => t._meta.ui.resourceUri === resource.uri &&
+    t._meta["openai/outputTemplate"] === resource.uri && t.description.includes("interactive job cards")));
 const appDocument = (await appReply("resources/read", { uri: resource.uri })).result.contents[0];
 report("the host assigns the sandbox origin on both discovery and read",
   !Object.hasOwn(resource._meta.ui, "domain") && !Object.hasOwn(appDocument._meta.ui, "domain"));
@@ -291,11 +293,12 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-const previousUri = "ui://jobs/explorer-v7.html";
-const previousApp = (await appReply("resources/read", { uri: previousUri })).result.contents[0];
-report("cached tool lists get the fixed metadata at the previous URI",
-  previousUri !== resource.uri && previousApp.uri === previousUri && previousApp.text === appDocument.text &&
-  !Object.hasOwn(previousApp._meta.ui, "domain"));
+const previousUri = "ui://jobs/explorer-v8.html";
+for (const uri of [previousUri, "ui://jobs/explorer-v7.html"]) {
+  const cached = (await appReply("resources/read", { uri })).result.contents[0];
+  report("cached tool lists get cards at " + uri, uri !== resource.uri && cached.uri === uri &&
+    cached.text === appDocument.text && !Object.hasOwn(cached._meta.ui, "domain"));
+}
 report("only known UI URIs can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
   (await appReply("resources/read", { uri: previousUri + "?other" })).error.code === -32002 &&
   (await appReply("resources/read")).error.code === -32602 && !(await appReply("resources/templates/list")).result.resourceTemplates.length);
@@ -307,6 +310,19 @@ report("only the current page's compact links go into view metadata, preserving 
   appSearch.content[0].text === JSON.stringify(appSearch.structuredContent) &&
   appJobs.length === 3 && Object.keys(links).length === 3 &&
   appJobs.every(j => !("url" in j) && links[j.id] === index.jobs.find(i => i.id === j.id).url));
+const cardsIndex = { ...index, jobs:index.jobs.slice(0,3).map(j => ({
+  ...j, title:"Backend engineer", roles:["software-engineer"], keywords:["python"],
+})) };
+for (const [name,args] of [["match_jobs",{ skills:["python"],compact:true }],["similar_jobs",{ id:cardsIndex.jobs[0].id }]]) {
+  const search = (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
+    params:{ name, arguments:args, _meta:META } }, { jobs:cardsIndex, companies:table })).result;
+  const jobs = flatJobs(search.structuredContent);
+  const links = search._meta["spanishtoptechcompanies.com/links"];
+  report(name + " delivers compact cards, links and the same text fallback", jobs.length > 0 &&
+    Object.keys(links).length === jobs.length && jobs.every(j => !("url" in j) &&
+      links[j.id] === cardsIndex.jobs.find(i => i.id === j.id).url && j.id !== args.id) &&
+    search.content[0].text === JSON.stringify(search.structuredContent));
+}
 const appFields = (await appReply("tools/call", { name: "find_jobs", arguments: { fields: ["location"] } })).result;
 report("explicit field selections get no additional links", appFields.structuredContent.matches > 0 && !appFields._meta);
 const tagged = async (context) => (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
@@ -343,6 +359,23 @@ const plugin = JSON.parse(readFileSync("hermes-plugin/plugin.json", "utf8"));
 const claudePlugin = JSON.parse(readFileSync("hermes-plugin/.claude-plugin/plugin.json", "utf8"));
 const claudeServer = JSON.parse(readFileSync("hermes-plugin/.mcp.json", "utf8")).mcpServers["tech-pay-spain"];
 const openai = plugin.extensions["com.openai"];
+const codexMarket = JSON.parse(readFileSync(".agents/plugins/marketplace.json", "utf8"));
+const claudeMarket = JSON.parse(readFileSync(".claude-plugin/marketplace.json", "utf8"));
+const gemini = JSON.parse(readFileSync("gemini-extension.json", "utf8"));
+const geminiServer = gemini.mcpServers["tech-pay-spain"];
+report("Codex and Claude install the same plugin from this repository",
+       codexMarket.name === plugin.name && claudeMarket.name === plugin.name &&
+       codexMarket.plugins.some(p => p.name === plugin.name && p.source.source === "local" &&
+         p.source.path === "./hermes-plugin" && p.policy.installation === "AVAILABLE") &&
+       claudeMarket.plugins.some(p => p.name === plugin.name && p.source === "./hermes-plugin" &&
+         p.description === plugin.description));
+report("Gemini CLI ships the current skill and uses the same remote HTTP server without auto-approval",
+       gemini.name === plugin.name && gemini.version === plugin.version && gemini.description === plugin.description &&
+       geminiServer.type === "http" && geminiServer.url === listing.remotes[0].url && !geminiServer.trust);
+report("the local Codex plugin uses Streamable HTTP without portal-only auth fields",
+       hermesServers["tech-pay-spain"].type === "streamable-http" &&
+       !hermesServers["tech-pay-spain"].extensions &&
+       openai.publication.release_notes.length > 0);
 report("Claude's manifest is the plugin's own, and its server is /mcp over http",
        claudePlugin.name === plugin.name && claudePlugin.version === plugin.version &&
        claudePlugin.description === plugin.description &&

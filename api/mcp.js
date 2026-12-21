@@ -35,7 +35,10 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.10.1" };
+// These three tools return the same ranked company/posting shape. Keep
+// view discovery and the links for compact results in sync.
+const JOB_SEARCHES = new Set(["find_jobs", "match_jobs", "similar_jobs"]);
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.11.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -125,7 +128,7 @@ const TOOLS = {
     run: (data) => filters(data),
   },
   find_jobs: {
-    define: (data) => ({ title: "Open job postings", _meta: jobsUI,
+    define: (data) => ({ title: "Open job postings",
       description: "Open postings at the companies on this site, and at employers with no salaries here " +
                    "that post work open to Spain and have a technical role among it, state its pay or have a " +
                    "salary in Spain on Levels.fyi, " +
@@ -291,7 +294,11 @@ const withContext = (schema) => ({ ...schema, properties: { ...schema.properties
 const offered = (tool, env) => !tool.available || tool.available(env);
 export const tools = (data, env = {}) => Object.entries(TOOLS).filter(([, tool]) => offered(tool, env)).map(([name, tool]) => {
   const defined = tool.define(data);
-  return { name, ...defined, inputSchema: withContext(defined.inputSchema),
+  const view = JOB_SEARCHES.has(name) ? {
+    _meta: jobsUI,
+    description: "Opens interactive job cards automatically in MCP Apps clients. " + defined.description,
+  } : {};
+  return { name, ...defined, ...view, inputSchema: withContext(defined.inputSchema),
            annotations: tool.annotations ?? READ_ONLY };
 });
 
@@ -499,7 +506,8 @@ const rowOf = (table, r) => Object.fromEntries(table.fields.map((f, k) => [f, r[
 
 // How an agent is asked to show find_jobs' results: in the answer's own
 // shape, one block per company.
-const SHOW_AS = "Show each entry of companies as one block: the company's name in bold and its median base " +
+const SHOW_AS = "Use the interactive cards when available. Skip duplicate tables unless requested. " +
+  "In text-only clients, show each entry of companies as one block: the company's name in bold and its median base " +
   "(salary_context: the figure and how many people it comes from; when it is not for the posting's role, " +
   "say for which roles), joined by a middle dot, then a table of its postings: position, place (location " +
   "and workplace), level and experience (seniority and years_asked), posted (posted_at or first_seen); add " +
@@ -2012,8 +2020,8 @@ export function applicationGuide(args = {}, env = {}) {
         "Check the Applications table first. Flag closed, previously sent or uncertain applications without resubmitting " +
         "or replacing them. A selection asks for drafts, never permission to submit.",
       "For a new search call find_jobs with their preferences, and pass every job id in the Applications table in exclude.",
-      "Show the shortlist as find_jobs' show_as says: one block per company (its name and median), then a " +
-        "table of its postings. Let the person choose. " +
+      "Use the interactive job cards by default. In text-only clients show one block per company " +
+        "with its median and a table of its postings. Let the person choose. " +
         "Record the ones they turn down too, so they are excluded next time.",
       "Call job_questions once for each chosen posting. Show conditions and flag any posting you cannot verify.",
       "Gather the who=person questions of all chosen postings that the state document does not " +
@@ -2229,11 +2237,11 @@ async function callTool(data, id, params, extra, env) {
   const started = Date.now();
   try {
     const schema = tool.define(data).inputSchema;
-    const toolEnv = name === "find_jobs" ? { ...env, onCompactPage(jobs) {
+    const toolEnv = JOB_SEARCHES.has(name) ? { ...env, onCompactPage(jobs) {
       extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])) };
     } } : env;
     const out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), toolEnv);
-    if (name === "find_jobs" && env.appToken && out.returned && !(typeof context === "string" && MAINTAINER.test(context))) {
+    if (JOB_SEARCHES.has(name) && env.appToken && out.returned && !(typeof context === "string" && MAINTAINER.test(context))) {
       extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }
     result = { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out };
@@ -2431,7 +2439,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null, vi
       let measured = {};
       try { measured = out && TOOLS[params.name].measure ? TOOLS[params.name].measure(out) : {}; }
       catch (e) { console.error(e); }
-      const search = ["find_jobs", "match_jobs", "similar_jobs"].includes(params.name);
+      const search = JOB_SEARCHES.has(params.name);
       if (search) {
         measured.search_scope = !blank(sent.company) || !blank(sent.company_name) ? "company" : "general";
         measured.search_page = sent.cursor === undefined ? "initial" : "next";
