@@ -16,17 +16,21 @@ import moved from "../../api/moved.js";
 import star from "../../api/star.js";
 import stars from "../../api/stars.js";
 
-// The secret settings, read once per instance from Systems Manager (their
-// values are put in by the owner, never by Terraform: function.tf). One still
-// "unset" or out of reach leaves its feature off, as on a local run.
+// The secret settings, read from Systems Manager when an instance starts and
+// every five minutes after a reply, so a value the owner puts in or changes
+// needs no deploy (never Terraform: function.tf). One still "unset" leaves its
+// feature off, as on a local run; out of reach, what was read is kept.
 const SECRETS = { "posthog-personal-api-key": "POSTHOG_PERSONAL_API_KEY", "mcp-activity-secret": "MCP_ACTIVITY_SECRET" };
 async function secrets(prefix) {
   try {
     const { SSMClient, GetParametersCommand } = await import("@aws-sdk/client-ssm");
     const { Parameters = [] } = await new SSMClient({}).send(new GetParametersCommand({
       Names: Object.keys(SECRETS).map(name => `${prefix}/${name}`), WithDecryption: true }));
-    for (const { Name, Value } of Parameters)
-      if (Value && Value !== "unset") process.env[SECRETS[Name.slice(prefix.length + 1)]] = Value;
+    for (const { Name, Value } of Parameters) {
+      const setting = SECRETS[Name.slice(prefix.length + 1)];
+      if (Value && Value !== "unset") process.env[setting] = Value;
+      else delete process.env[setting];
+    }
   } catch (e) {
     console.error("secrets:", e?.name ?? e);
   }
@@ -37,7 +41,14 @@ if (process.env.STC_PARAMETERS) await secrets(process.env.STC_PARAMETERS);
 // one request at a time, so one list is enough.
 const pending = [];
 globalThis[Symbol.for("stc.host")] = { waitUntil: promise => { pending.push(Promise.resolve(promise).catch(() => {})); } };
-const settle = () => Promise.allSettled(pending.splice(0));
+let read = Date.now();
+const settle = () => {
+  if (process.env.STC_PARAMETERS && Date.now() - read >= 300_000) {
+    read = Date.now();
+    pending.push(secrets(process.env.STC_PARAMETERS));
+  }
+  return Promise.allSettled(pending.splice(0));
+};
 
 const text = (status, body) => new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
