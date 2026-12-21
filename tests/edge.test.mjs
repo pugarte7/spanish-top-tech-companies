@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { brotliDecompressSync } from "node:zlib";
+import { brotliDecompressSync, deflateRawSync } from "node:zlib";
+import { swipeResponse, swipeUrl } from "../api/_swipe.js";
 
 const HOST = "spanishtoptechcompanies.com";
 const code = readFileSync(new URL("../ops/aws/viewer-request.js", import.meta.url), "utf8").replaceAll("${site_host}", HOST);
@@ -39,7 +40,7 @@ test("a folder is its index.html and a file is itself", () => {
     ["/es/empresas/", "/es/empresas/index.html"], ["/fr/", "/fr/index.html"], ["/fr", "/fr"], ["/es/foo.bar", "/es/foo.bar"],
     ["/api/v1/boards.json", "/api/v1/boards-list.json"], ["/api/v1/data.json", "/api/v1/data.json"],
     ["/robots.txt", "/robots.txt"], ["/.well-known/security.txt", "/.well-known/security.txt"],
-    ["/mcp-demo.es.mp4", "/mcp-demo.es.mp4"],
+    ["/mcp-demo.es.mp4", "/mcp-demo.es.mp4"], ["/swipe/", "/swipe/index.html"],
   ]) assert.deepEqual(to(ask(address)), [file], address);
 });
 
@@ -54,7 +55,7 @@ test("a file of /api/v1/ is the copy the reader takes, and only there", () => {
 });
 
 test("the function's addresses pass untouched, with the name and the viewer's address", () => {
-  for (const address of ["/mcp", "/mcp/", "/api/mcp", "/api/calls", "/api/stars", "/star", "/star/mcp-search", "/api/moved"]) {
+  for (const address of ["/mcp", "/mcp/", "/api/mcp", "/api/swipe", "/api/calls", "/api/stars", "/star", "/star/mcp-search", "/api/moved"]) {
     const out = ask(address);
     assert.equal(out.uri, address);
     assert.equal(out.headers["x-stc-edge"].value, `${HOST} 192.0.2.7`);
@@ -161,4 +162,69 @@ test("the viewer's address reaches the function only from the edge's header", as
     await answer(event("POST", "/mcp", { headers: { "x-real-ip": "203.0.113.9", "x-stc-edge": HOST }, body: "{}" }), env);
     assert.equal(seen, undefined);
   } finally { mcp.fetch = original; }
+});
+
+test("short swipe links remember just the ordered public IDs and warnings for a week", async () => {
+  const saved = new Map();
+  const cache = {
+    async set(key, refs, { ttl }) {
+      assert.equal(ttl, 7 * 86400);
+      saved.set(key, refs);
+    },
+    async get(key) { return saved.get(key); },
+  };
+  const a = { id:"workday:site:a", company:"A", title:"First", ats:"workday", url:"https://example.org/a" };
+  const b = { id:"ashby:site:b", company:"B", title:"Second" };
+  const c = { id:"ashby:site:c", company:"A", title:"Third" };
+  const jobs = [{ ...c, salary_match:"maximum", location_match:"remote_global" }, b,
+    { ...a, salary_basis:"estimate", location_match:"remote_europe" }];
+  const link = new URL(await swipeUrl(jobs, cache));
+  assert.equal(link.origin + link.pathname, `https://${HOST}/swipe/`);
+  assert.equal(link.search,"");
+  const key = link.hash.slice(1);
+  assert.match(key,/^[\w-]{22}$/);
+  assert.equal(await swipeUrl(jobs,cache),link.href);
+  assert.deepEqual(saved.get(key),[[c.id,1,2],[b.id,0,0],[a.id,2,1]]);
+  const request = () => new Request(`https://${HOST}/api/swipe`, { method:"POST", body:key });
+  const load = () => ({ generated_at:"2026-10-12", jobs:[a,c,{ ...b, id:"ashby:site:other" }] });
+  const resolved = await swipeResponse(request(),load,cache);
+  assert.equal(resolved.headers.get("cache-control"),"no-store");
+  const { structuredContent:sc } = await resolved.json();
+  assert.equal(sc.unavailable,1);
+  const cards = sc.companies.flatMap(c=>c.postings);
+  assert.deepEqual(cards.map(j=>j.id),[c.id,a.id]);
+  assert.deepEqual(cards.map(j=>j.location_match),["remote_global","remote_europe"]);
+  assert.deepEqual(cards.map(j=>j.salary_match),["maximum","estimate"]);
+  assert.equal(cards[1].manual_step,"sign_in");
+  assert.equal(cards[1].url,a.url);
+  assert.equal((await swipeResponse(request(),()=>{throw Error();},cache)).status,503);
+  assert.equal((await swipeResponse(request(),load,{get(){throw Error();}})).status,503);
+  saved.clear();
+  assert.equal((await swipeResponse(request(),load,cache)).status,410);
+});
+
+test("the swipe endpoint accepts a portable batch and rejects invalid input before reading the index", async t => {
+  const job = { id:"ashby:example:1", company:"Example", title:"Developer", url:"https://example.org/1" };
+  const asked = [];
+  t.mock.method(globalThis,"fetch", async url => {
+    asked.push(String(url));
+    return Response.json({ generated_at:"2026-10-12", jobs:[job] });
+  });
+  const post = body => answer(event("POST","/api/swipe",{body}),env);
+  assert.equal((await answer(event("GET","/api/swipe"),env)).statusCode,405);
+  const encode = rows => "v1." + deflateRawSync(JSON.stringify(rows)).toString("base64url");
+  const row = [job.id,0,0];
+  for (const invalid of ["","v1.bad","https://example.org",encode([]),encode([row,row]),encode([["unsafe id",0,0]]),
+    encode([[job.id,4,0]]),encode([[job.id,0,0,"link"]]),encode("x".repeat(13000)),
+    encode(Array.from({length:51},(_,i)=>["ashby:test:"+i,0,0]))])
+    assert.equal((await post(invalid)).statusCode,400);
+  assert.deepEqual(asked,[]);
+  const url = await swipeUrl([job],{ async set(){ throw Error(); } });
+  assert.equal(url,await swipeUrl([job],null));
+  const key = new URL(url).hash.slice(1);
+  assert.match(key,/^v1\./);
+  const res = await post(key);
+  assert.equal(res.statusCode,200);
+  assert.equal(JSON.parse(res.body).structuredContent.companies[0].postings[0].id,job.id);
+  assert.deepEqual(asked,[`https://${HOST}/api/v1/jobs.json`]);
 });
