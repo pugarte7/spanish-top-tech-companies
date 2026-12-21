@@ -195,6 +195,9 @@ landed.
   (`scripts/deploy_aws.sh`): `_site/` to a bucket behind CloudFront, `api/`
   to one Lambda function in Spain (`eu-south-2`). `ops/aws/` declares all of
   it in Terraform and names nothing of the account.
+- The DNS zone is in Route 53, declared in `ops/aws/dns.tf`: a record made
+  by hand is not in the code and the next apply does not know it. It has no
+  wildcard, so a new subdomain needs its record there.
 - A deploy goes in this order: the files, the edge's invalidation, then the
   function. Its instances keep the `data.json` they first read, so new code
   must find the new file.
