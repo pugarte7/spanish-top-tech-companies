@@ -240,6 +240,23 @@ landed.
   for pagination and `has_query` for text-filter presence. Compare the
   same period, clients, and cursor rules across versions.
 
+### Job search in chat
+
+- The interactive view of `find_jobs` supports a deck and a list. A swipe
+  right adds a job to the current selection. Passing or undoing stays in
+  this view. Only Prepare asks the agent for drafts and a subsequent user
+  approval is required for submission. Text clients keep the same results.
+- On review of at least two jobs the view links to the Olfon waiting list.
+  The link shares neither the selected jobs nor the applicant's CV.
+- Bump the URI in `api/_jobs_app.js` when changing the view. Include its
+  font, license and images in the Lambda package. Test the app in a real
+  host after running `node tests/mcp-app.browser.mjs` with Chromium.
+- The optional `mcp_app_step` event counts a milestone once per view.
+  The anonymous view ID stays in STC. With statistics on, the beta URL
+  carries the fixed source `stc_mcp_app`. See [mcp-app.sql](mcp-app.sql)
+  for separate aggregate queries. A chat receipt only confirms a request
+  for drafts. The recipient company may never receive an application.
+
 ### MCP activity and costs
 
 - Nothing limits an address at the edge. A request to the function costs

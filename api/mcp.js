@@ -17,12 +17,13 @@
 
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
+import { jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
   searchArguments, strings } from "./_search.js";
 import { accountStep, byPostingId, successor, uniqueIndex } from "./_postings.js";
-import { after, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
+import { after, appToken, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
   officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, workplaceEvidence, words } from "./_classify.js";
@@ -34,7 +35,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.9.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.10.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -124,7 +125,7 @@ const TOOLS = {
     run: (data) => filters(data),
   },
   find_jobs: {
-    define: (data) => ({ title: "Open job postings",
+    define: (data) => ({ title: "Open job postings", _meta: jobsUI,
       description: "Open postings at the companies on this site, and at employers with no salaries here " +
                    "that post work open to Spain and have a technical role among it, state its pay or have a " +
                    "salary in Spain on Levels.fyi, " +
@@ -1627,6 +1628,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     if ((minSalary !== null && salaryMode === "compatible") || advanced.sort === "salary" ||
         (advanced.fields.includes("salary_context") && shown.some(j => j.salary_context?.people === 1)))
       response.salary_note = `Estimates require at least two reports for this role and company in Spain. Quote the sample size (people). few marks fewer than ${data.min_group} people. Never recommend a job based on a single report. Verify pay with the employer.`;
+    // Compact replies omit URLs from the model context. Only the view gets
+    // the links, keyed by id because grouping changes the order of the page.
+    if (!advanced.fields.length && jobs.length) env.onCompactPage?.(jobs);
     const shorten = j => project(j, advanced.fields);
     response.companies = byCompany(jobs.map(shorten));
     if (response.no_match?.suggestions) response.no_match.suggestions = response.no_match.suggestions.map(shorten);
@@ -2002,16 +2006,19 @@ export function applicationGuide(args = {}, env = {}) {
       "has approved it.",
     steps: [
       "Read the person's state document, or start one from state_document.template with their CV and " +
-        "what they say. Ask in one message for what is missing: CV, roles, regions or remote, " +
-        "workplace, the salary they ask for, work authorization.",
-      "Call find_jobs with their preferences, and pass every job id in the Applications table in exclude.",
+        "what they say. For a new search ask together for missing preferences: roles, regions or remote, " +
+        "workplace, the salary they ask for and work authorization.",
+      "If the person already picked posting IDs, keep only those IDs and skip the search and shortlist steps. " +
+        "Check the Applications table first. Flag closed, previously sent or uncertain applications without resubmitting " +
+        "or replacing them. A selection asks for drafts, never permission to submit.",
+      "For a new search call find_jobs with their preferences, and pass every job id in the Applications table in exclude.",
       "Show the shortlist as find_jobs' show_as says: one block per company (its name and median), then a " +
         "table of its postings. Let the person choose. " +
         "Record the ones they turn down too, so they are excluded next time.",
-      "Call job_questions for each chosen posting. Draft the who=agent answers, and a cover letter " +
-        "where the form takes one, from the CV and the state document.",
+      "Call job_questions once for each chosen posting. Show conditions and flag any posting you cannot verify.",
       "Gather the who=person questions of all chosen postings that the state document does not " +
-        "already answer, ask them in one message, and record the answers.",
+        "already answer. Ask them in one message, including a request for the CV if missing, and record the answers.",
+      "Draft the who=agent answers, and a cover letter where the form takes one, from the CV and the state document.",
       "Show each complete application: cover letter, every answer, the CV file to attach and the " +
         "consents given. Send only after an explicit yes; several applications shown in full may be " +
         "approved together.",
@@ -2153,27 +2160,29 @@ export async function handle(data, msg, env = {}) {
 
 async function answer(data, id, method, params, version, env) {
   const ok = (result) => ({ jsonrpc: "2.0", id, result });
-  if (method === "initialize" || version === null) {
-    if (method === "initialize") {
-      const asked = params.protocolVersion;
-      return ok({ protocolVersion: LEGACY.includes(asked) ? asked : LEGACY[0],
-                  capabilities: { tools: { listChanged: false } },
-                  serverInfo: SERVER, instructions: data.instructions });
-    }
-    if (method === "ping") return ok({});
-    if (method === "tools/list") return ok({ tools: env.catalog ?? tools(data, env) });
-    if (method === "tools/call") return callTool(data, id, params, {}, env);
-    return error(id, METHOD_NOT_FOUND, `method not found: ${method}`);
+  if (method === "initialize") {
+    const asked = params.protocolVersion;
+    return ok({ protocolVersion: LEGACY.includes(asked) ? asked : LEGACY[0],
+                capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
+                serverInfo: SERVER, instructions: data.instructions });
   }
-  if (version !== MODERN)
+  if (version !== null && version !== MODERN)
     return error(id, UNSUPPORTED_VERSION, "Unsupported protocol version",
                  { supported: SUPPORTED, requested: version });
-  const modern = { resultType: "complete", _meta: { [META + "serverInfo"]: SERVER } };
-  if (method === "server/discover")
-    return ok({ ...modern, supportedVersions: SUPPORTED, capabilities: { tools: {} },
-                instructions: data.instructions, ttlMs: TTL_MS, cacheScope: "public" });
+  const modern = version === MODERN ? { resultType: "complete", _meta: { [META + "serverInfo"]: SERVER } } : {};
+  const cache = version === MODERN ? { ttlMs: TTL_MS, cacheScope: "public" } : {};
+  if (method === "server/discover" && version === MODERN)
+    return ok({ ...modern, supportedVersions: SUPPORTED, capabilities: { tools: {}, resources: {} },
+                instructions: data.instructions, ...cache });
+  if (method === "resources/list") return ok({ ...modern, resources: [jobsResource], ...cache });
+  if (method === "resources/templates/list") return ok({ ...modern, resourceTemplates: [], ...cache });
+  if (method === "resources/read") {
+    if (typeof params.uri !== "string") return error(id, INVALID_PARAMS, "Expected a resource URI");
+    if (params.uri !== jobsResource.uri) return error(id, -32002, "Resource not found");
+    return ok({ ...modern, contents: [readJobsApp()], ...cache });
+  }
   if (method === "tools/list")
-    return ok({ ...modern, tools: env.catalog ?? tools(data, env), ttlMs: TTL_MS, cacheScope: "public" });
+    return ok({ ...modern, tools: env.catalog ?? tools(data, env), ...cache });
   if (method === "tools/call") return callTool(data, id, params, modern, env);
   // This revision removed ping, and Hermes Agent still sends one every 180 seconds to keep a
   // server alive. Told it is no method, it lists the tools instead, 16 KB each time: 36,136
@@ -2219,7 +2228,13 @@ async function callTool(data, id, params, extra, env) {
   const started = Date.now();
   try {
     const schema = tool.define(data).inputSchema;
-    const out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), env);
+    const toolEnv = name === "find_jobs" ? { ...env, onCompactPage(jobs) {
+      extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])) };
+    } } : env;
+    const out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), toolEnv);
+    if (name === "find_jobs" && env.appToken && out.returned && !(typeof context === "string" && MAINTAINER.test(context))) {
+      extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
+    }
     result = { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out };
   } catch (e) {
     if (!(e instanceof QueryError)) throw e;
@@ -2470,7 +2485,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null, vi
 // Include just the public instructions and thresholds at build time.
 let metadata, catalog;
 async function requestData(url, method) {
-  if (method === "ping" || method === "notifications/initialized") return {};
+  if (method === "ping" || method === "notifications/initialized" || method.startsWith("resources/")) return {};
   if (method === "tools/call" || method === "other") return load(url);
   if (!metadata) {
     try {
@@ -2553,7 +2568,8 @@ export default {
       const decision = await activity(request, method);
       const blocked = decision.action === "block";
       const data = blocked ? null : await requestData(url, method);
-      const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url) };
+      const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url),
+        appToken: internalRequest(headers) ? null : appToken };
       if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
         env.catalog = catalog ??= tools(data, env);
       const [status, body] = blocked

@@ -237,7 +237,10 @@ const cases = [
    body(modern("tools/call", { name: "salary_stats", arguments: {} })), 400],
   ["modern tool, base64 Mcp-Name", "POST", h("2026-07-28", "tools/call", `=?base64?${btoa("salary_stats")}?=`),
    body(modern("tools/call", { name: "salary_stats", arguments: {} })), 200],
-  ["modern unknown method is 404", "POST", h("2026-07-28", "resources/list"), body(modern("resources/list")), 404],
+  ["modern lists app resources", "POST", h("2026-07-28", "resources/list"), body(modern("resources/list")), 200],
+  ["modern resource, wrong Mcp-Name", "POST", h("2026-07-28", "resources/read", "wrong"),
+   body(modern("resources/read", { uri: "ui://jobs/wrong" })), 400],
+  ["modern unknown method is 404", "POST", h("2026-07-28", "prompts/list"), body(modern("prompts/list")), 404],
   ["modern ping is 200", "POST", h("2026-07-28", "ping"), body(modern("ping")), 200],
   ["modern unknown version", "POST", h("2099-01-01", "tools/list"),
    body({ method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2099-01-01" } } }), 400],
@@ -265,6 +268,48 @@ const greeted = (await respond(data, { jsonrpc: "2.0", id: 1, method: "initializ
 report("server.json, the MCP Registry's listing, names this server's version and its /mcp address",
        listing.version === greeted.serverInfo.version && listing.description.length <= 100 &&
        listing.remotes[0].url === "https://spanishtoptechcompanies.com/mcp", [listing.version, greeted.serverInfo.version]);
+// The MCP App is served on the same connection. No job data in the
+// cacheable HTML, and compact postings stay compact in model context.
+const appReply = (method, params = {}) => answer(data, { jsonrpc: "2.0", id: 1, method, params }, { jobs: index, companies: table });
+const resource = (await appReply("resources/list")).result.resources[0];
+const resourceTools = (await appReply("tools/list")).result.tools.filter(t => t._meta?.ui?.resourceUri);
+report("only find_jobs references the listed MCP App", greeted.capabilities.resources &&
+  resourceTools.length === 1 && resourceTools[0].name === "find_jobs" &&
+  resourceTools[0]._meta.ui.resourceUri === resource.uri && resource.uri.startsWith("ui://"));
+const appDocument = (await appReply("resources/read", { uri: resource.uri })).result.contents[0];
+report("the self-contained UI uses MCP Apps with no external data dependencies",
+  appDocument.mimeType === "text/html;profile=mcp-app" && appDocument.mimeType === resource.mimeType &&
+  appDocument._meta.ui.domain === "https://spanishtoptechcompanies.com" &&
+  appDocument._meta.ui.csp.connectDomains.length === 0 && appDocument._meta.ui.csp.resourceDomains.length === 0 &&
+  appDocument.text.includes("ui/initialize") && appDocument.text.includes("ui/notifications/tool-result") &&
+  !/__FONT__|__MASCOT__|__LICENSE__|__OLFON__/.test(appDocument.text) && !appDocument.text.includes(index.jobs[0].id));
+const appRead = await mcp.fetch(new Request("https://x/mcp", { method: "POST",
+  headers: h("2026-07-28", "resources/read", resource.uri), body: body(modern("resources/read", { uri: resource.uri })) }));
+const appReadResult = (await appRead.json()).result;
+report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
+  appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text);
+report("only the exact UI URI can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
+  (await appReply("resources/read")).error.code === -32602 && !(await appReply("resources/templates/list")).result.resourceTemplates.length);
+const appSearch = (await appReply("tools/call", { _meta: META, name: "find_jobs", arguments: { compact: true, limit: 3 } })).result;
+const appJobs = flatJobs(appSearch.structuredContent);
+const links = appSearch._meta["spanishtoptechcompanies.com/links"];
+report("only the current page's compact links go into view metadata, preserving text and modern server info",
+  appSearch._meta["io.modelcontextprotocol/serverInfo"].version === listing.version &&
+  appSearch.content[0].text === JSON.stringify(appSearch.structuredContent) &&
+  appJobs.length === 3 && Object.keys(links).length === 3 &&
+  appJobs.every(j => !("url" in j) && links[j.id] === index.jobs.find(i => i.id === j.id).url));
+const appFields = (await appReply("tools/call", { name: "find_jobs", arguments: { fields: ["location"] } })).result;
+report("explicit field selections get no additional links", appFields.structuredContent.matches > 0 && !appFields._meta);
+const tagged = async (context) => (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
+  params:{ name:"find_jobs", arguments:{ compact:true, limit:3, context } } },
+  { jobs:index, companies:table, appToken:"phc_test" })).result;
+const statsKey = "spanishtoptechcompanies.com/analytics";
+const measured = await tagged("search");
+report("only the production view gets the public analytics token, with no change to links or model text",
+  measured._meta[statsKey] === "phc_test" && measured.content[0].text === appSearch.content[0].text &&
+  measured._meta["spanishtoptechcompanies.com/links"][appJobs[0].id] === links[appJobs[0].id] &&
+  !appSearch._meta[statsKey] && !(await tagged("maintainer"))._meta[statsKey] &&
+  !/olfon|phc_test/i.test(JSON.stringify([measured.content,measured.structuredContent,resourceTools])));
 // Hermes' plugin catalog installs hermes-plugin/ at a pinned commit; its skill is a copy that must not drift.
 const hermesServers = JSON.parse(readFileSync("hermes-plugin/mcp.json", "utf8")).mcpServers;
 const skill = readFileSync("skills/tech-pay-spain/SKILL.md", "utf8");
@@ -1755,6 +1800,8 @@ report("bad IDs and echoed validation messages stay out of analytics", badId.pro
   !("$mcp_error_message" in badId.properties) && !JSON.stringify(badId).includes("call me"));
 const steps = (await run("application_guide", {})).structuredContent.steps.join(" ");
 report("application_guide says to report each outcome", /report_application/.test(steps));
+report("picked IDs skip re-search without authorizing the batch", /keep only those IDs/.test(steps) &&
+  /never permission to submit/.test(steps) && /approved together/.test(steps));
 const guideText = JSON.stringify((await run("application_guide", {})).structuredContent);
 report("application_guide asks for no star, in its steps or in the state document",
   !promotes.test(guideText) && !/## Support/.test(guideText));

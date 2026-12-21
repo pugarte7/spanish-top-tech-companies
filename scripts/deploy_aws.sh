@@ -64,7 +64,9 @@ aws cloudfront wait invalidation-completed --distribution-id "$AWS_DISTRIBUTION"
 # imports it from. package.json says they are modules.
 zip="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/stc-function.zip"
 rm -f "$zip"
-zip -qr "$zip" api ops/aws/handler.mjs package.json -x "api/_contacts.json"
+# resources/read assembles the MCP App from these assets inside Lambda.
+zip -qr "$zip" api ops/aws/handler.mjs package.json web/favicon.svg \
+  web/fonts/InterTight-Variable.woff2 web/fonts/OFL-InterTight.txt -x "api/_contacts.json"
 aws lambda update-function-code --function-name "$function" --zip-file "fileb://$zip" \
   --query CodeSha256 --output text > /dev/null
 aws lambda wait function-updated-v2 --function-name "$function"

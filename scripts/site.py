@@ -869,6 +869,12 @@ LEGAL = {
              "When enabled, it uses a code derived from the IP address and client software for up to six "
              "hours and ten minutes after the last update. The MCP server does not send the IP address or this "
              "code to PostHog."),
+            ("Interactive job search", "When your chat displays the search, you can turn off usage "
+             "statistics in that view. With statistics on, PostHog counts selection, review, "
+             "requests to prepare drafts, the chat's response status and clicks to learn about Olfon. "
+             "A random code groups these steps for one view. These events include the number of "
+             "jobs selected, never their details, your CV or your messages. Opening the Olfon beta "
+             "shares only a campaign label with Olfon if statistics are on. Your selection stays in the chat."),
             ("Applying with your agent", "The server searches the index and reads public application forms. "
              "Keep your CV, answers and application documents with your agent. Its own privacy settings "
              "apply. Sign in to the employer’s portal yourself if needed. Review the full application and "
@@ -939,6 +945,13 @@ LEGAL = {
              "servidor está desactivado por defecto. Si se activa, usa un código derivado de la IP y del "
              "programa cliente durante un máximo de seis horas y diez minutos desde la última actualización. "
              "El servidor MCP no envía a PostHog ni la IP ni ese código."),
+            ("Buscador interactivo", "Puedes desactivar las estadísticas de uso en el buscador de tu "
+             "chat. Si están activadas, PostHog cuenta la selección, la revisión, las peticiones de "
+             "borradores, si el chat las recibe y los clics para conocer Olfon. Un código aleatorio "
+             "agrupa los pasos de una misma vista. Estos eventos incluyen el número de ofertas "
+             "marcadas, nunca sus datos, tu CV ni tus mensajes. Al abrir la beta de Olfon, el enlace "
+             "solo incluye una etiqueta de campaña si las estadísticas están activadas. La selección "
+             "se queda en el chat."),
             ("Aplicar con tu agente", "El servidor busca en el índice y lee formularios públicos. Conserva "
              "el CV, las respuestas y las candidaturas con tu agente. Se aplican sus ajustes de privacidad. "
              "Si el portal de la empresa exige iniciar sesión, hazlo tú. Revisa la candidatura completa y "

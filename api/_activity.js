@@ -6,7 +6,8 @@ import { getCache, ipAddress } from "./_runtime.js";
 const MINUTE = 60_000;
 const GAP = 6 * MINUTE;
 const PAUSES = [15, 60, 360];
-const maintenance = new Set(["initialize", "notifications/initialized", "ping", "tools/list", "server/discover"]);
+const maintenance = new Set(["initialize", "notifications/initialized", "ping", "tools/list", "server/discover",
+  "resources/list", "resources/templates/list", "resources/read"]);
 const cache = getCache({ namespace: "mcp-activity-v1" });
 
 export function methodOf(message) {

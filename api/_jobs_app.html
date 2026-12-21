@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spanish Top Tech Companies</title>
+<style>
+/* __LICENSE__ */
+@font-face { font-family: InterTight; font-weight: 100 900; src: url(data:font/woff2;base64,__FONT__) format("woff2"); }
+:root { color-scheme: light; --paper:#fff; --ink:#0a0a0a; --grey:#636363; --line:#e6e6e6; --blue:#0000f2; --soft:#f6f6f6; }
+:root.dark { color-scheme: dark; --paper:#0a0a0a; --ink:#f4f4f4; --grey:#aaa; --line:#333; --blue:#9999ff; --soft:#191919; }
+* { box-sizing: border-box; }
+body { margin:0; color:var(--ink); background:var(--paper); font:14px/1.35 InterTight,system-ui,sans-serif; }
+main { margin:auto; max-width:860px; padding:20px clamp(14px,3.8vw,32px) 14px; overflow-wrap:anywhere; }
+header, .brand, .heading, nav, .info, .row, button, .link, label, .sort, .pager {
+  display:flex; align-items:center; gap:8px;
+}
+header, .heading { justify-content:space-between; }
+header { flex-wrap:wrap; }
+header time { margin-left:auto; }
+header, .info, .summary, .muted, dl, p { color:var(--grey); }
+.brand { color:var(--ink); font-weight:600; letter-spacing:-.02em; }
+.brand img { flex:none; }
+:root.dark .brand img { filter:invert(1); }
+.heading { margin:20px 0 16px; flex-wrap:wrap; }
+h1, h2, p { margin:0; }
+h1 { font-size:clamp(24px,4.6vw,34px); font-weight:500; line-height:1.08; letter-spacing:-.03em; text-wrap:balance; }
+.summary { margin-top:6px; }
+button, select, input, a { cursor:pointer; font:inherit; color:inherit; }
+button, select, .link { padding:0 12px; min-height:34px; border:1px solid var(--line); background:var(--paper);
+  border-radius:20px; font-weight:500; text-decoration:none; white-space:nowrap; justify-content:center; }
+button:hover:not(:disabled), .link:hover, select:hover { border-color:currentColor; }
+button:disabled, input:disabled { cursor:default; color:var(--grey); }
+:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+svg { flex:none; width:17px; height:17px; }
+#review, #prepare, #beta { min-height:42px; padding:0 16px; font-weight:600; border-radius:10px; }
+.primary:enabled { color:var(--paper); background:var(--blue); border-color:var(--blue); }
+.primary:enabled:hover { background:var(--ink); border-color:var(--ink); color:var(--paper); }
+.actions { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:15px 0; }
+.actions button { min-height:40px; }
+.guidance { max-width:60ch; color:var(--ink); }
+.selection, .review-nav, .handoff, .offer, .initials { display:flex; align-items:center; gap:12px; }
+.selection { padding:11px 14px; margin-top:14px; border-radius:14px; background:var(--ink); color:var(--paper); }
+.selection.empty-list { margin-top:9px; padding:0; color:var(--grey); background:none; font-size:13px; }
+.selection strong, .offer strong { font-weight:500; }
+.selection small { display:block; font-size:12px; margin-top:2px; opacity:.8; }
+.selection #review { background:var(--paper); color:var(--ink); margin-left:auto; }
+.selection #review:hover { background:var(--soft); }
+.initials { gap:0; flex:none; }
+.initials span { display:grid; place-items:center; width:32px; height:32px; font-weight:600; border:2px solid var(--ink);
+  color:var(--ink); background:var(--paper); border-radius:50%; }
+.initials span + span { margin-left:-7px; }
+.review-nav, .handoff { justify-content:space-between; margin:16px 0; }
+.review-nav + .heading { margin-top:0; }
+.review-nav button, .offer button { border:none; padding:0; gap:6px; color:var(--grey); font-size:13px; }
+.offer button { background:transparent; color:var(--ink); }
+.review-nav button:hover, .offer button:hover { color:var(--blue); }
+.review-list .row { padding:11px 0; gap:12px; }
+.review-list .info { margin-top:4px; }
+.review-list .link { border:none; }
+.review-list { border-bottom:1px solid var(--line); }
+.review-list .track { display:none; }
+.review-list .pay { width:auto; font-size:14px; }
+.handoff p, .offer p, .privacy { margin-top:4px; font-size:13px; }
+.offer { background:var(--soft); padding:16px; border-radius:14px; }
+.offer > svg, .feature > svg { align-self:flex-start; width:21px; height:21px; }
+.offer div { flex:1; }
+.feature { display:flex; gap:12px; margin:20px 0; }
+.feature p { margin-top:4px; }
+.beta-actions { display:flex; gap:10px; flex-wrap:wrap; margin:24px 0 16px; }
+.privacy { display:flex; align-items:center; gap:8px; border-top:1px solid var(--line); padding-top:14px; }
+#metrics { color:var(--grey); font-size:12px; margin-top:14px; }
+#metrics label { cursor:pointer; padding:6px 0; width:fit-content; }
+#metrics input { width:15px; height:15px; }
+.sent { display:flex; align-items:center; gap:7px; color:var(--ink); font-weight:500; margin:12px 0 4px; }
+.sent svg, .info .prepared { color:var(--blue); }
+textarea { width:100%; min-height:115px; resize:vertical; color:var(--ink); background:var(--paper);
+  font:inherit; border:1px solid var(--line); padding:10px; border-radius:10px; margin:8px 0; }
+.remove { padding:0; border:none; min-width:36px; min-height:36px; margin:-5px; color:var(--grey); }
+.remove:hover { color:var(--ink); }
+#notice:not(:empty) { margin-top:10px; }
+nav { flex-wrap:wrap; padding:2px 0 14px; }
+nav button { gap:6px; }
+nav button[aria-pressed=true] { color:var(--paper); background:var(--ink); border-color:var(--ink); }
+.sort { position:relative; margin-left:auto; }
+.sort svg { position:absolute; left:12px; pointer-events:none; }
+select { padding-left:34px; appearance:none; field-sizing:content; }
+#mode { display:none; }
+#paid { border-style:dashed; }
+#paid[aria-pressed=true] { border-style:solid; }
+.row { gap:14px; padding:15px 0; border-top:1px solid var(--line); }
+input[type=checkbox] { margin:0; width:18px; height:18px; flex:none; accent-color:var(--blue); }
+.choice { padding:10px 4px; margin:-10px -4px; }
+.description { flex:1; min-width:0; }
+h2, .title { font-size:16px; line-height:1.22; letter-spacing:-.012em; font-weight:500; }
+.title { display:inline-flex; gap:4px; min-height:0; padding:0; border:none; white-space:normal; text-align:left; border-radius:3px; }
+.title svg { width:14px; color:var(--grey); }
+.title[aria-expanded=true] svg { transform:rotate(180deg); }
+.title:hover, .title[aria-expanded=true], .link:hover { color:var(--blue); }
+.info { gap:4px 8px; flex-wrap:wrap; font-size:13px; margin-top:5px; }
+.info strong { font-weight:500; color:var(--ink); }
+.info span::before { content:'·'; margin-right:8px; }
+.checks { color:var(--ink); font-size:13px; margin-top:5px; }
+.card .checks { font-size:13px; }
+.pay { flex:none; width:156px; text-align:right; font-size:15px; font-weight:500; font-variant-numeric:tabular-nums; }
+.pay .muted { font-weight:400; font-size:13px; }
+.track { position:relative; height:4px; margin:9px 3px 3px; background:var(--line); border-radius:4px; }
+.range { position:absolute; height:100%; background:var(--blue); }
+.range::before, .range::after { content:''; position:absolute; width:7px; height:7px; background:var(--blue); top:-1.5px; border-radius:50%; }
+.range::before { left:-3.5px; }
+.range::after { right:-3.5px; }
+.link { font-weight:600; padding:0 4px; min-width:34px; }
+.more { margin:0 0 16px 32px; }
+dl { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:0; font-size:13px; }
+.more dl div { display:contents; }
+dd { margin:0; color:var(--ink); }
+.pager { flex:none; margin-left:auto; font-size:13px; font-variant-numeric:tabular-nums; color:var(--grey); }
+.pager button { padding:0; width:34px; color:var(--ink); }
+.pager button:disabled { opacity:.45; }
+.empty { padding:32px 0; text-align:center; }
+.columns { display:grid; grid-template-columns:repeat(var(--count),minmax(0,1fr)); gap:12px; }
+.card { display:flex; flex-direction:column; gap:16px; padding:16px; border:1px solid var(--line); border-radius:16px; }
+.card .pay { width:100%; text-align:left; }
+.card dl { display:block; }
+.card dd { margin:2px 0 10px; font-size:14px; }
+.card .link { margin-top:auto; }
+.card .company { color:var(--grey); margin-bottom:5px; }
+[hidden] { display:none !important; }
+@media (min-width:621px) {
+  @supports (grid-template-rows:subgrid) {
+    .card { display:grid; grid-row:span 7; grid-template-rows:subgrid; }
+    .card dl { display:grid; grid-row:span 4; grid-template-rows:subgrid; grid-template-columns:1fr; }
+    .card dd { margin-bottom:4px; }
+  }
+}
+@media (max-width:620px) {
+  main { padding-block:14px 10px; }
+  .heading { margin:16px 0 14px; }
+  .brand { gap:5px; }
+  header, nav, .summary, #compare { font-size:13px; }
+  nav { gap:6px; }
+  nav [data-mode] { display:none; }
+  select#mode { display:block; padding:0 24px 0 10px; appearance:auto; }
+  .sort { max-width:49%; }
+  .sort select { min-width:0; max-width:100%; padding-left:30px; text-overflow:ellipsis; }
+  .sort svg { left:9px; }
+  nav:has(#paid) .sort select { width:36px; padding:0; color:transparent; }
+  option { color:var(--ink); background:var(--paper); }
+  #compare, nav button { padding:0 10px; font-size:13px; }
+  #review, #prepare, #beta { padding:0 12px; font-size:13px; }
+  .selection { padding:10px; gap:6px; font-size:13px; }
+  .selection small, .initials { display:none; }
+  .handoff, .beta-actions { flex-direction:column; align-items:stretch; }
+  .offer { display:grid; grid-template-columns:20px auto; gap:2px 10px; padding:13px 12px 7px; }
+  .offer button { grid-column:2; justify-self:start; }
+  .review-list .row { gap:6px 12px; grid-template-columns:24px minmax(0,1fr) 34px; }
+  .review-list .row .pay { flex-wrap:wrap; }
+  .actions { margin:12px 0; }
+  .actions button { font-size:13px; padding:0 10px; }
+  .actions #prepare { flex:1; padding:0 12px; }
+  .remove { grid-column:1; grid-row:1 / 3; }
+  .row { display:grid; gap:9px 10px; grid-template-columns:18px 1fr 34px; padding:13px 0; }
+  .description { grid-column:2; }
+  .choice, .row .link { grid-row:1 / 3; }
+  .row .link { grid-column:3; }
+  .row .pay { grid-column:2; display:flex; gap:10px; width:100%; align-items:center; text-align:left; font-size:14px; }
+  .row .pay > .muted { flex:none; }
+  .row .pay:has(.muted) { flex-wrap:wrap; gap:3px 8px; }
+  .track { flex:0 1 98px; margin-block:0; }
+  .more { margin-left:28px; }
+  .columns { grid-template-columns:1fr; }
+  .card dl { display:grid; }
+  .card dd { margin:0; }
+  .card dl div { display:contents; }
+}
+@media (max-width:410px) {
+  header time { font-size:12px; }
+  .row .track { display:none; }
+  .heading { gap:10px; }
+  .summary { font-size:12px; }
+}
+@media (pointer:coarse) {
+  button, .link, .pager button, #review, #prepare, #beta { min-height:44px; }
+  .choice, .remove, .row .link, .pager button { min-width:44px; justify-content:center; }
+  .choice { margin-inline:-10px; }
+  .remove { margin-inline:-10px; }
+  .row .link { justify-self:end; }
+}
+
+/* STC. Browse a result as a list or a deck, sharing the same selection. */
+:root { --tint:#eeeeff; --accent:#1111ca; --stop:#ab2e16; --warm:#f9f6f0; --coffee:#3d2b21; }
+:root.dark { --tint:#242447; --accent:#b4b4ff; --stop:#ff9684; --warm:#27231e; --coffee:#f9f6f0; }
+header { padding-bottom:12px; border-bottom:1px solid var(--line); }
+#layout { min-height:38px; gap:7px; padding:0 12px; font-size:14px; }
+.overview { display:flex; align-items:center; gap:8px; }
+.deck-mode .heading { margin:18px 0 12px; }
+.deck-mode h1 { font-size:clamp(23px,4.6vw,32px); }
+.deck-mode .summary { font-size:13px; }
+.deck-mode nav { padding-bottom:8px; }
+.feed-main { overflow:hidden; padding:10px 6px 21px; margin:0 -6px; touch-action:pan-y pinch-zoom; }
+.pack { position:relative; isolation:isolate; }
+.pack::before, .pack::after { content:""; position:absolute; inset:50% 12px -7px; background:var(--soft);
+  border:1px solid var(--line); border-radius:20px; z-index:-1; }
+.pack::after { inset:50% 25px -13px; z-index:-2; }
+#job { display:flex; flex-direction:column; position:relative; gap:14px; padding:clamp(19px,4vw,27px);
+  border:1px solid var(--line); background:var(--paper); border-radius:20px; cursor:grab; min-height:276px;
+  touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; box-shadow:0 3px 6px #00000008; }
+#job.drag { cursor:grabbing; }
+#job a { -webkit-user-drag:none; }
+.employer,.job-foot,.choices,.meta,.walk,.company-info { display:flex; align-items:center; gap:8px; }
+.employer { justify-content:space-between; }
+.company-info { font-size:17px; font-weight:550; letter-spacing:-.02em; }
+.emblem { flex:none; width:34px; height:34px; display:grid; place-items:center; font-size:18px; font-weight:650;
+  border-radius:11px; color:var(--accent); background:var(--tint); }
+.walk { color:var(--grey); font-size:13px; flex:none; font-variant-numeric:tabular-nums; }
+.walk b { color:var(--ink); font-weight:600; }
+#job h2 { font-size:clamp(23px,4vw,30px); line-height:1.10; font-weight:540; letter-spacing:-.035em; text-wrap:pretty; max-width:32ch; }
+.meta { flex-wrap:wrap; gap:5px 13px; font-size:14px; color:var(--grey); }
+.meta span { display:inline-flex; gap:4px; align-items:center; }
+.meta svg { width:16px; height:16px; }
+.job-foot { justify-content:space-between; flex-wrap:wrap; padding-top:14px; margin-top:auto; border-top:1px solid var(--line); }
+.job-foot .pay { width:auto; text-align:left; font-size:clamp(19px,3vw,23px); line-height:1.15; font-weight:550; letter-spacing:-.02em; }
+.job-foot .track { display:none; }
+.job-foot .link { padding:0; border:0; font-size:14px; font-weight:500; color:var(--blue); gap:3px; }
+.job-foot small { display:block; font-size:12px; margin-top:4px; color:var(--grey); }
+[data-say] { position:absolute; top:15px; background:var(--paper); color:var(--accent); border:2px solid currentColor;
+  font-size:22px; font-weight:650; letter-spacing:-.02em; padding:6px 12px; border-radius:10px; pointer-events:none; opacity:0; }
+[data-say=left] { right:15px; color:var(--stop); }
+[data-say=right] { left:15px; }
+.choices { display:grid; grid-template-columns:1fr 46px 1fr; gap:12px; margin-top:4px; }
+.choices button { min-height:46px; gap:9px; font-size:16px; font-weight:540; border-radius:14px; }
+#undo { padding:0; border-radius:50%; }
+#undo:disabled { opacity:.45; }
+#undo svg { width:21px; height:21px; }
+#skip svg { color:var(--stop); }
+.how { text-align:center; font-size:13px; margin:12px 0 0; }
+.end { min-height:250px; display:grid; align-content:center; text-align:center; justify-items:center; gap:12px; }
+.end h2 { font-size:24px; }
+.offer { color:var(--coffee); background:var(--warm); align-items:center; padding:16px; }
+.offer img { width:60px; height:60px; align-self:center; flex:none; }
+:root.dark .offer img { background:#f9f6f0; border-radius:50%; padding:5px; }
+.offer p { color:inherit; line-height:1.4; font-size:14px; text-wrap:pretty; margin-top:6px; }
+.offer strong { display:block; font-size:17px; line-height:1.19; font-weight:600; letter-spacing:-.02em; text-wrap:balance; }
+.offer #beta { color:inherit; background:none; border:0; font-size:14px; align-self:center; padding:0; gap:3px; text-decoration:underline; text-underline-offset:4px; }
+.offer #beta:hover { color:var(--blue); }
+.handoff { padding:5px 0; }
+.handoff h2 { font-weight:600; }
+@media(max-width:620px) {
+  .overview { margin-left:auto; }
+  .deck-mode .heading { flex-wrap:nowrap; }
+  .deck-mode .summary { font-size:12px; }
+  #layout { padding:0 10px; font-size:13px; }
+  .choices { gap:8px; }
+  .choices button { font-size:15px; padding:0 6px; gap:5px; }
+  #job { min-height:300px; padding:18px; }
+  .offer { grid-template-columns:48px minmax(0,1fr); gap:0 12px; padding:16px 14px 6px; }
+  .offer img { width:48px; height:48px; align-self:start; }
+  .offer strong { font-size:16px; }
+  .offer #beta { grid-column:2; justify-self:start; }
+  .job-foot .link { min-height:34px; }
+}
+@media(max-width:375px) {
+  .choices button { font-size:14px; }
+  .job-foot .pay { font-size:17px; }
+  .job-foot .link { font-size:13px; }
+  .meta { font-size:13px; }
+  .heading { gap:6px; }
+  .choices { gap:6px; }
+  .walk { gap:4px; }
+  #job { padding:15px; }
+}
+
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="data:image/svg+xml;base64,__MASCOT__" width="30" height="30" alt="">Spanish Top Tech Companies</div>
+    <time></time>
+  </header>
+  <div id="view" aria-live="polite"><p class="empty">…</p></div>
+  <p id="notice" role="status"></p>
+  <div id="metrics" hidden>
+    <label><input id="share" type="checkbox" checked><span></span></label>
+  </div>
+</main>
+<script>
+"use strict";
+const view = document.querySelector("#view");
+const notice = document.querySelector("#notice");
+const paths = {
+  close: "m6 6 12 12M6 18 18 6", check: "m4 12 5 5L20 6", arrow: "M3 12h18m-8-8 8 8-8 8",
+  laptop: "M4 16V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v11M4 16h16l2 4H2z",
+  file: "M6 3h8l5 5v13H5V3h1m8 0v5h5M9 12h6m-6 4h6",
+  cloud: "M7 18a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8H7Z",
+  tasks: "m3 6 2 2 4-4M12 6h9M3 16l2 2 4-4m3 2h9",
+  shield: "m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5zm-4 9 3 3 5-5",
+  down: "m6 9 6 6 6-6", prev: "m14 6-6 6 6 6", next: "m10 6 6 6-6 6",
+  open: "M5 19 19 5M6 5h13v13", sort: "M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4",
+  compare: "M9 5H3v14h6zm12 0h-6v14h6z", back: "M21 12H3m8-8-8 8 8 8",
+};
+function icon(name) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+}
+// All posting text and attributes come from external job boards.
+function esc(s) {
+  return String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+function safeLink(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password) return url.href;
+  } catch {}
+  return null;
+}
+// While the finger is down the card is the finger: 1:1, no easing, a small tilt. Let go past the
+// line (30% of its width, between 96 and 160 px) or flicked faster than 500 px/s, it leaves at the
+// speed it had (at least 4.5 widths a second, about 300 ms); otherwise a spring brings it back.
+// It can be caught again in flight. With reduced motion: no tilt, and it fades where it is.
+const SLOP = 8; // px before the gesture says which way it goes; vertical leaves it to the page
+const FLICK = 500; // px/s
+const TILT = 10; // degrees at a whole card width, never past 12
+const BACK = { duration: 0.35, bounce: 0.15 }; // after a drag: a little bounce, a force was applied
+const CALM = { duration: 0.25, bounce: 0 }; // the same with reduced motion
+const ENTER = { duration: 0.4, bounce: 0 }; // «Deshacer» brings it back: nobody threw it
+const FADE = 160; // ms, reduced motion
+const FLY = 0.28; // s: the slowest a card leaves (a button press); a flick leaves at its own speed
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * Makes `el` slide sideways under a finger or a mouse. Words or marks inside it with
+ * data-say="right|left" show which way it is going. `enabled()` says whether it can be taken now.
+ * `onMove(x, p)` gets its offset and how far to the line (0 to 1), every frame, for the cards behind.
+ * `onLeave(dir)` when it is decided (-1 left, 1 right); `onGone()` when it is out of sight.
+ * `dragging` is a class put on it while dragged. Returns { throw(dir), enter(dir), reset(), flying }.
+ */
+function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeave = () => {}, onGone = () => {}, dragging = "" } = {}) {
+  const says = [...el.querySelectorAll("[data-say]")];
+  let x = 0, v = 0, target = 0, spring = BACK, mode = "rest", raf = 0, last = 0, fade = null, out = 0, committed = false, exit = 0;
+  let id = null, sx = 0, sy = 0, x0 = 0, lock = null, samples = [];
+  const width = () => el.offsetWidth || 1;
+  const line = () => Math.min(160, Math.max(96, width() * 0.3));
+  // how far it travels to be out of sight: past the edge of the page that clips it, and a little more
+  // for its tilted corners
+  const away = (dir) => {
+    const r = el.getBoundingClientRect();
+    const clip = (el.closest(".feed-main") ?? document.documentElement).getBoundingClientRect();
+    const left = r.left - x, right = r.right - x;
+    return (dir > 0 ? clip.right - left : right - clip.left) + 48;
+  };
+
+  function paint() {
+    const r = reduced() ? 0 : Math.max(-12, Math.min(12, (x / width()) * TILT));
+    el.style.transform = x ? `translate3d(${x.toFixed(1)}px, 0, 0) rotate(${r.toFixed(2)}deg)` : "";
+    const p = x / line();
+    // the word shows the moment letting go would decide it, and goes when it would not
+    for (const s of says) {
+      const on = mode !== "enter" && (s.dataset.say === "right" ? p : -p) >= 1;
+      s.style.opacity = on ? "1" : "";
+      s.style.transform = on ? "none" : "";
+    }
+    onMove(x, Math.min(1, Math.abs(p)));
+  }
+  function stop() {
+    cancelAnimationFrame(raf);
+    if (fade) { fade.cancel(); fade = null; }
+    mode = "rest";
+  }
+  function run(next) {
+    cancelAnimationFrame(raf);
+    mode = next;
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+  function frame(t) {
+    const dt = Math.min(0.032, Math.max(0, (t - last) / 1000));
+    last = t;
+    if (mode === "out") {
+      x += v * dt;
+      paint();
+      if (Math.abs(x) > exit) return gone();
+    } else if (mode === "spring" || mode === "enter") {
+      // a damped spring, semi-implicit Euler in 4 ms steps; bounce 0 is critically damped
+      const k = (2 * Math.PI / spring.duration) ** 2;
+      const c = (4 * Math.PI * (1 - spring.bounce)) / spring.duration;
+      for (let s = dt; s > 0; s -= 0.004) {
+        const h = Math.min(0.004, s);
+        v += (-k * (x - target) - c * v) * h;
+        x += v * h;
+      }
+      if (Math.abs(x - target) < 0.5 && Math.abs(v) < 20) {
+        x = target; v = 0; mode = "rest"; paint();
+        return;
+      }
+      paint();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function leave(dir, speed) {
+    out = dir;
+    committed = false;
+    if (reduced()) {
+      mode = "fading";
+      fade = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, easing: "ease-out", fill: "forwards" });
+      fade.onfinish = () => { el.style.opacity = "0"; fade.cancel(); fade = null; gone(); };
+      return;
+    }
+    exit = away(dir);
+    v = dir * Math.max(Math.abs(speed), exit / FLY); // never slower than FLY seconds to leave
+    run("out");
+  }
+  function gone() {
+    cancelAnimationFrame(raf);
+    mode = "gone";
+    if (!committed) { committed = true; onLeave(out); }
+    onGone();
+  }
+  function back(speed) {
+    target = 0;
+    v = reduced() ? 0 : speed;
+    spring = reduced() ? CALM : BACK;
+    run("spring");
+  }
+
+  el.addEventListener("pointerdown", (e) => {
+    if (id !== null || mode === "gone" || committed || !enabled()) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target.closest("input, textarea, select, label, summary")) return;
+    const moving = mode !== "rest";
+    stop();
+    if (el.style.opacity) el.style.opacity = "";
+    id = e.pointerId; sx = e.clientX; sy = e.clientY; x0 = x; samples = [[e.timeStamp, x]]; lock = null;
+    if (moving) grab(); // caught in flight: it is a drag from the first pixel
+  }, { signal });
+
+  function grab() {
+    lock = "x";
+    mode = "drag";
+    try { el.setPointerCapture(id); } catch { /* the pointer is already gone */ }
+    if (dragging) el.classList.add(dragging);
+    document.getSelection()?.removeAllRanges();
+  }
+
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== id) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!lock) {
+      if (Math.hypot(dx, dy) < SLOP) return;
+      if (Math.abs(dx) <= Math.abs(dy)) { id = null; return; } // the page scrolls; the card stays
+      grab();
+    }
+    x = x0 + dx;
+    samples.push([e.timeStamp, x]);
+    while (samples.length > 2 && e.timeStamp - samples[0][0] > 100) samples.shift();
+    paint();
+  }, { signal });
+
+  const end = (e) => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (lock !== "x") return; // a tap: links and buttons inside work as usual
+    lock = null;
+    if (dragging) el.classList.remove(dragging);
+    // the click that ends a drag opens nothing
+    if (Math.abs(x - x0) > 4) {
+      const swallow = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+      el.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => el.removeEventListener("click", swallow, { capture: true }), 0);
+    }
+    if (e.type === "pointercancel") return back(0);
+    const [t0, xa] = samples[0];
+    const [t1, xb] = samples[samples.length - 1];
+    const speed = t1 - t0 > 0 && e.timeStamp - t1 < 60 ? ((xb - xa) / (t1 - t0)) * 1000 : 0; // px/s
+    const flick = Math.abs(speed) > FLICK && Math.abs(x) > 16 && Math.sign(speed) === Math.sign(x);
+    const far = Math.abs(x) >= line() && !(Math.abs(speed) > FLICK && Math.sign(speed) !== Math.sign(x));
+    if (flick || far) leave(Math.sign(x), speed);
+    else back(speed);
+  };
+  el.addEventListener("pointerup", end, { signal });
+  el.addEventListener("pointercancel", end, { signal });
+  signal?.addEventListener("abort", () => cancelAnimationFrame(raf));
+
+  return {
+    get flying() { return (mode === "out" || mode === "fading") && !committed; },
+    /** a button or a key: it leaves as a flick would */
+    throw(dir, { instant = false } = {}) {
+      if (mode === "drag" || mode === "gone" || committed) return false;
+      stop();
+      if (instant) { out = dir; el.style.opacity = "0"; gone(); return true; } // a key: decided at once, no flight
+      leave(dir, 0);
+      return true;
+    },
+    /** back in from the side it left by (undo) */
+    enter(dir) {
+      stop();
+      committed = false;
+      el.style.opacity = "";
+      if (reduced()) {
+        x = 0; v = 0; paint();
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE, easing: "ease-out" });
+        return;
+      }
+      x = dir * away(dir);
+      target = 0;
+      v = -dir * width() * 4; // it arrives fast and settles: an ease-out, without overshoot
+      spring = ENTER;
+      mode = "enter";
+      paint();
+      run("enter");
+    },
+    reset() { stop(); committed = false; x = 0; v = 0; el.style.opacity = ""; paint(); },
+  };
+}
+
+let currentGroup = [];
+
+let deck = matchMedia("(max-width:620px), (pointer:coarse)").matches, motion, gesture;
+const passed = new Set(), moves = [];
+Object.assign(paths,{
+  list:"M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3",
+  deck:"M7 2h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM7 22h10",
+  undo:"M9 5l-5 5 5 5m-5-5h10a6 6 0 0 1 0 12h-2",
+  pin:"M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  level:"M4 20v-4h3v4zM11 20V10h3v10zM18 20V4h3v16z",
+});
+const switchLayout = () => `<button id="layout">${deck?icon("list")+t("Lista","List"):icon("deck")+t("Tarjetas","Cards")}</button>`;
+function drawJob(j,at,count) {
+  const place = locationText(j), kind = workplace(j);
+  const level = j.seniority === "mid" ? t("Intermedio","Mid-level") : j.seniority && j.seniority[0].toUpperCase()+j.seniority.slice(1);
+  const meta = [[place,"pin"],[kind !== "unknown" && label(kind),"laptop"],[level,"level"]]
+    .filter(([s])=>s).map(([s,key])=>`<span>${icon(key)}${esc(s)}</span>`).join("");
+  const unit = published(j.salary) && j.salary.period === "year"
+    ? `<small>${t("Salario anual publicado","Listed annual salary")}</small>` : "";
+  return `<div class="feed-main"><div class="pack">
+    <article id="job" data-index="${j.index}">
+      <div class="employer">
+        <div class="company-info"><span class="emblem" aria-hidden="true">${esc(Array.from(j.company||"•")[0])}</span>${esc(j.company)}</div>
+        <div class="walk"><b>${at}</b> ${t("de","of")} ${count}</div>
+      </div>
+      <h2>${esc(j.title)}</h2>
+      <div class="meta">${meta}</div>${checks(j)}
+      <div class="job-foot"><div>${pay(j.salary)}${unit}</div>${link(j,true)}</div>
+      <span aria-hidden="true" data-say="right">${t("Me interesa","Interested")}</span>
+      <span aria-hidden="true" data-say="left">${t("Pasar","Pass")}</span>
+    </article>
+  </div></div>`;
+}
+function showDeck(filtered,top) {
+  const remaining = filtered.filter(j=>validId(j.id) && !handedOff.has(j.id) && !passed.has(j.id) && !selected.has(j.id));
+  const j = remaining[0], count = filtered.filter(j=>validId(j.id) && !handedOff.has(j.id)).length;
+  const undo = t("Deshacer","Undo");
+  const undoButton = `<button id="undo" aria-label="${undo}" title="${undo}" ${moves.length?"":"disabled"}>${icon("undo")}</button>`;
+  const c = j ? drawJob(j,count-remaining.length+1,count) + `<div class="choices">
+    <button id="skip">${icon("close")}${t("Pasar","Pass")}</button>
+    ${undoButton}
+    <button id="choose" class="primary">${icon("check")}${t("Me interesa","Interested")}</button>
+  </div>` : `<div class="end"><h2>${t("Has terminado esta tanda","You’ve reached the end")}</h2>
+    <p>${selected.size?t("Revisa tu selección o vuelve a la lista para cambiarla.","Review your picks or change them in the list."):t("Prueba otros filtros o pide más ofertas en el chat.","Try other filters or ask for more jobs in chat.")}</p>
+    <div class="actions">${moves.length?undoButton:""}${filtered.some(x=>passed.has(x.id))?`<button id="again">${t("Volver a ver las descartadas","Show skipped jobs")}</button>`:""}
+    <button id="listAll">${t("Ver lista","View list")}</button></div></div>`;
+  view.innerHTML = top + c + (selected.size ? selectionBar() : j ?
+    `<p class="how">${t("Izquierda para pasar, derecha para marcar. Tú decides qué enviar.","Swipe left to pass or right to select. You decide what to submit.")}</p>` : "");
+  if (!j) return;
+  const el = view.querySelector("#job");
+  el.querySelector("a")?.setAttribute("draggable","false");
+  motion = new AbortController();
+  gesture = swipeable(el, {signal:motion.signal,dragging:"drag",onLeave(dir){
+    if (!el.isConnected || handedOff.has(j.id)) return;
+    moves.push({id:j.id,dir});
+    if (dir>0) { selected.add(j.id); measure("selected"); saveSelection(); }
+    else passed.add(j.id);
+    const hadFocus = view.contains(document.activeElement);
+    render();
+    if (hadFocus) (view.querySelector(dir>0?"#choose":"#skip") || view.querySelector("#review, #again, #listAll"))?.focus({preventScroll:true});
+  }});
+}
+function rewind() {
+  const record = moves.pop();
+  if (!record) return;
+  if (record.dir>0) { selected.delete(record.id); saveSelection(); }
+  else passed.delete(record.id);
+  refresh("#undo:enabled, #skip");
+  gesture?.enter(record.dir);
+}
+function moveCard(dir) {
+  if (!gesture || gesture.flying) return;
+  gesture.throw(dir);
+}
+document.addEventListener("keydown",event=>{
+  if (!gesture || event.defaultPrevented || event.repeat || event.altKey || event.metaKey || event.ctrlKey ||
+    event.target.closest("input,select,textarea,a,[contenteditable]")) return;
+  if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+    event.preventDefault();
+    moveCard(event.key === "ArrowRight"?1:-1);
+  }
+});
+function betaOffer(n) {
+  if (n<2 || pendingBatch) return "";
+  return `<aside class="offer"><img alt="" src="data:image/svg+xml;base64,__OLFON__">
+    <div><strong>${t("¿Prefieres apagar el portátil y que nos encarguemos nosotros?","Want to turn off your laptop and leave it to us?")}</strong>
+    <p>${t("Tú apruebas las candidaturas desde el móvil. Olfon las envía por ti.",
+      "You approve applications on your phone. Olfon sends them for you.")}</p></div>
+    <a class="link" id="beta" href="https://olfon.com/${measuring()?"?utm_source=stc_mcp_app":""}" target="_blank" rel="noopener noreferrer">${t("Usar Olfon","Use Olfon")}${icon("open")}</a>
+  </aside>`;
+}
+
+const pageSize = 4;
+// Both lists belong to this result. Only the explicit prepare action asks the
+// host to start a turn. Acknowledgement means delivery to chat, never a submission.
+const selected = new Set(), handedOff = new Set();
+let reviewing = false, reviewPage = 0, hasResult = false, batchStatus = "", pendingBatch;
+const validId = id => typeof id === "string" && /^[a-z]+:[A-Za-z0-9._~:%+@?=&/-]{1,200}$/.test(id);
+const picks = () => [...selected].map(id => jobs.find(j => j.id === id)).filter(Boolean);
+let context = {}, output, jobs = [], mode = "all", order = "rank", page = 0, expanded = null, comparing = false;
+let es = true, paidOnly = false;
+const t = (spanish, english) => es ? spanish : english;
+// No SDK, cookies or persistent identifiers. Count each milestone at most
+// once per view, even if the host replays a result or the user goes back.
+const metrics = document.querySelector("#metrics"), share = document.querySelector("#share");
+const counted = new Set();
+let token, viewId;
+function measuring() {
+  return Boolean(token && share.checked && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl);
+}
+function measure(step, count = selected.size) {
+  if (!measuring() || counted.has(step)) return;
+  counted.add(step);
+  try {
+    viewId ??= "view_" + crypto.getRandomValues(new Uint32Array(4)).join("-");
+    const properties = { step, selection_count:count, $geoip_disable:true, $process_person_profile:false };
+    fetch("https://spanishtoptechcompanies.com/ingest/batch/", {
+      method:"POST", credentials:"omit", referrerPolicy:"no-referrer", redirect:"error", keepalive:true,
+      headers:{ "Content-Type":"application/json" },
+      body:JSON.stringify({ api_key:token, batch:[{ event:"mcp_app_step", distinct_id:viewId, properties }] }),
+    }).catch(()=>{});
+  } catch {} // Analytics must not block a host action.
+}
+share.addEventListener("change", () => {
+  if (!share.checked) viewId = undefined;
+  render();
+});
+const number = n => Number(n).toLocaleString(t("es-ES", "en-GB"), { useGrouping:true });
+function date(value) {
+  const d = new Date(value);
+  return value && Number.isFinite(+d) ? d.toLocaleDateString(t("es-ES","en-GB"), {
+    day:"numeric", month:"short", year:"numeric", timeZone:"UTC" }) : "";
+}
+function workplace(job) {
+  if (job.workplace_conflict) return "conflict";
+  return ["remote", "hybrid", "onsite"].includes(job.workplace) ? job.workplace : "unknown";
+}
+function label(key) {
+  return {
+    all:t("Todas","All"), remote:t("Remoto","Remote"), hybrid:t("Híbrido","Hybrid"), onsite:t("Presencial","On site"),
+    unknown:t("Sin especificar","Unspecified"), conflict:t("Modalidad por confirmar","Conflicting work modes")
+  }[key];
+}
+// Some boards append a truncated "+1 more&hellip" to a city and postcode.
+function locationText(job, full = false) {
+  const clean = (job.location || "").replace(/(?:,\s*\d{4,5})?\s*\+(\d+) more(?:&hellip;?|…)/gi, " +$1");
+  if (full) return clean;
+  const places = clean.split(";").map(s => s.trim()).filter(s => s && !/^remote$/i.test(s));
+  if (!places.length) return "";
+  const first = places.find(s => /\b(Spain|España|Madrid|Barcelona)\b/i.test(s)) || places[0];
+  const short = first.replace(/^remote\s+/i,"").replace(/,\s*Spain$/i,"");
+  const place = short === "Spain" ? t("España","Spain") : short === "Europe" ? t("Europa","Europe") : short;
+  return (place.length > 38 ? place.slice(0,36) + "…" : place) + (places.length > 1 ? " +" + (places.length-1) : "");
+}
+// Compare only annual EUR base pay. An employer's median is never a job's pay.
+function euros(s) {
+  return s?.currency === "EUR" && s.period === "year" && !s.variable_included;
+}
+function published(s) {
+  return [s?.min, s?.max].some(n => Number.isFinite(n) && n > 0) && /^[A-Z]{3}$/.test(s.currency) && !(s.max > 0 && s.min > s.max);
+}
+function pay(s) {
+  const valid = n => Number.isFinite(n) && n > 0;
+  const min = valid(s?.min) ? s.min : null, max = valid(s?.max) ? s.max : null;
+  if (!published(s))
+    return `<div class="pay"><span class="muted">${t("Sin dato salarial","Pay unavailable")}</span></div>`;
+  const amount = min === max ? number(min) : min && max ? number(min) + " – " + number(max)
+    : min ? t("Desde ","From ") + number(min) : t("Hasta ","Up to ") + number(max);
+  const unit = s.period === "month" ? t("/mes","/mo") : s.period === "hour" ? t("/h","/hr")
+    : s.period === "year" && jobs.some(j => published(j.salary) && j.salary.period !== "year") ? t("/año","/yr") : "";
+  const currency = s.currency === "EUR" ? "€" : s.currency;
+  const variable = s.variable_included ? `<div class="muted">${t("Incluye variable","Includes variable pay")}</div>` : "";
+  let range = "";
+  if (euros(s) && min && max) {
+    const top = Math.max(...jobs.map(j => euros(j.salary) && published(j.salary) && Number.isFinite(j.salary.max) ? j.salary.max : 0));
+    const scale = t("Escala anual de 0 a ","Annual scale from 0 to ") + number(top) + " €";
+    range = `<div class="track" title="${scale}"><div class="range" style="left:${min/top*100}%;width:${(max-min)/top*100}%"></div></div>`;
+  }
+  return `<div class="pay">${amount}&nbsp;${currency}${unit}${variable}${range}</div>`;
+}
+// Compact and custom projections can omit a field. Do not infer the
+// employer's terms or the posting's availability from that absence.
+function checks(j) {
+  const notes = [];
+  if (j.board_last_read_at) {
+    const last = date(j.board_last_read_at);
+    notes.push(t("Confirma que sigue abierta.", "Check that it’s still open."));
+    if (last) notes.push(t("Última lectura del portal el ", "Board last checked on ") + last + ".");
+  } else if (j.older_than_90_days || j.long_open) {
+    notes.push(t("Lleva más de 90 días en el índice o publicada. Confirma su vigencia.",
+      "Over 90 days since posting or discovery. Check availability."));
+  }
+  if (["remote_europe","remote_global"].includes(j.location_match))
+    notes.push(t("Confirma si puedes trabajar desde España.", "Check whether you can work from Spain."));
+  if (j.manual_step === "sign_in")
+    notes.push(t("Tendrás que iniciar sesión en el portal.", "You’ll need to sign in on the job site."));
+  if (j.salary_match === "maximum")
+    notes.push(t("Solo el máximo alcanza tu objetivo.", "Only the upper end meets your target."));
+  if (j.salary_match === "estimate" || j.salary_basis === "estimate")
+    notes.push(t("Referencia salarial de la empresa. Confirma el sueldo de la oferta.",
+      "Based on company pay. Check the salary for this job."));
+  return notes.length ? `<p class="checks">${esc(notes.join(" "))}</p>` : "";
+}
+function details(j, full = false) {
+  const fields = [
+    [t("Ubicación","Location"), locationText(j,true)],
+    [t("Modalidad","Work mode"), label(workplace(j))],
+    [t("Nivel","Level"), j.seniority && j.seniority[0].toUpperCase() + j.seniority.slice(1)],
+    j.posted_at ? [t("Publicada","Posted"), date(j.posted_at)] : [t("Detectada","First seen"), date(j.first_seen)],
+  ];
+  return `<dl>${fields.filter(([,v]) => full || v).map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(v || "—")}</dd></div>`).join("")}</dl>`;
+}
+function link(j, full = false) {
+  if (!j.url) return "";
+  const open = t("Ver oferta","View job");
+  return `<a class="link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer"
+    aria-label="${open} · ${esc(j.title)} · ${esc(j.company)}" title="${open}">${full ? open : ""}${icon("open")}</a>`;
+}
+function row(j) {
+  const checked = selected.has(j.id), open = expanded === j, place = locationText(j);
+  const done = handedOff.has(j.id);
+  const verb = reviewing ? t("Quitar","Remove") : done ? t("En el chat","In chat") : t("Seleccionar","Select");
+  const toggle = verb + " · " + esc(j.title) + " · " + esc(j.company);
+  const control = reviewing
+    ? `<button class="remove" data-remove="${j.index}" aria-label="${toggle}" ${pendingBatch?"disabled":""}>${icon("close")}</button>`
+    : `<label class="choice" title="${toggle}"><input type="checkbox" data-index="${j.index}" aria-label="${toggle}"
+        ${checked?"checked":""} ${done || !validId(j.id) ? "disabled":""}></label>`;
+  return `<article>
+    <div class="row">
+      ${control}
+      <div class="description">
+        <h2><button class="title" data-detail="${j.index}" aria-expanded="${open}">${esc(j.title)}${icon("down")}</button></h2>
+        <div class="info"><strong>${esc(j.company)}</strong>${done?`<span class="prepared">${t("En el chat","In chat")}</span>`:""}<span>${label(workplace(j))}</span>${place ? `<span>${esc(place)}</span>` : ""}</div>
+        ${checks(j)}
+      </div>
+      ${pay(j.salary)}${link(j)}
+    </div>
+    ${open ? `<div class="more">${details(j)}</div>` : ""}
+  </article>`;
+}
+function card(j) {
+  return `<article class="card">
+    <div><div class="company">${esc(j.company)}</div><h2>${esc(j.title)}</h2>${checks(j)}</div>
+    ${pay(j.salary)}${details(j,true)}${link(j,true)}
+  </article>`;
+}
+function present(result) {
+  const sc = result?.structuredContent;
+  const links = result?._meta?.["spanishtoptechcompanies.com/links"];
+  const project = result?._meta?.["spanishtoptechcompanies.com/analytics"];
+  token = typeof project === "string" && /^phc_[a-zA-Z0-9]+$/.test(project) ? project : null;
+  output = result?.isError || !Array.isArray(sc?.companies) ? null : sc;
+  const previous = jobs;
+  moves.length = 0;
+  jobs = (output?.companies ?? []).flatMap(c => c.postings.map(j => ({
+    ...j, company:c.company, url:safeLink(j.url ?? links?.[j.id]),
+  }))).sort((a,b) => a.rank - b.rank);
+  jobs.forEach((j,index) => { j.index = index; });
+  // A late reply for an old search must never acknowledge a new selection.
+  if (previous.length !== jobs.length || previous.some((j,i) => j.id !== jobs[i].id)) {
+    passed.clear(); moves.length = 0;
+    if (pendingBatch) clearTimeout(pendingBatch.timer);
+    pendingBatch = null;
+    batchStatus = "";
+    reviewing = false;
+  }
+  paidOnly = false; mode = "all"; order = "rank"; page = 0; expanded = null; comparing = false;
+  const ids = new Set(jobs.map(j => j.id).filter(validId));
+  reviewPage = 0;
+  if (!hasResult && ids.size) {
+    const saved = window.openai?.widgetState?.jobExplorer;
+    for (const id of Array.isArray(saved?.handedOff) ? saved.handedOff : []) if (ids.has(id)) handedOff.add(id);
+    for (const id of Array.isArray(saved?.selected) ? saved.selected : []) if (ids.has(id)) selected.add(id);
+    hasResult = true;
+  }
+  for (const id of selected) if (!ids.has(id) || handedOff.has(id)) selected.delete(id);
+  render();
+}
+// Only canonical IDs go to chat. A posting's title, link or description can
+// contain untrusted text and must never become part of a user's instructions.
+function requestText(ids) {
+  return t(
+    "Prepara las candidaturas que he marcado en Spanish Top Tech Companies. Usa application_guide y job_questions solo para estos IDs. Comprueba cuáles siguen abiertas y evita duplicados. Agrupa las preguntas que falten en un solo mensaje. Enséñame cada candidatura completa, incluidos el CV y los consentimientos. Espera mi aprobación explícita antes de enviar nada.",
+    "Prepare the applications I selected in Spanish Top Tech Companies. Use application_guide and job_questions only for these IDs. Check availability and skip duplicates. Ask for missing information together. Show each complete application, including the CV and consents. Wait for my explicit approval before submitting anything."
+  ) + "\n" + JSON.stringify(ids);
+}
+function saveSelection() {
+  // Optional per-widget storage. Never put a person's profile or answers here.
+  try {
+    window.openai?.setWidgetState?.({ jobExplorer:{ selected:[...selected], handedOff:[...handedOff] } })?.catch?.(()=>{});
+  } catch {} // The active view still works without host storage.
+}
+function finishBatch(id, status) {
+  if (pendingBatch?.id !== id) return;
+  clearTimeout(pendingBatch.timer);
+  measure("handoff_" + status, pendingBatch.ids.length);
+  if (status === "accepted") {
+    moves.length = 0;
+    for (const jobId of pendingBatch.ids) {
+      selected.delete(jobId);
+      handedOff.add(jobId);
+    }
+    saveSelection();
+  }
+  pendingBatch = null;
+  batchStatus = status;
+  render();
+}
+function prepareBatch() {
+  const ids = picks().map(j => j.id);
+  if (!reviewing || pendingBatch || batchStatus || !ids.length || !ids.every(validId)) return;
+  measure("prepare");
+  const text = requestText(ids), id = ++requestId;
+  pendingBatch = { id, ids, timer:setTimeout(()=>finishBatch(id,"unknown"),30000) };
+  render();
+  try {
+    const message = hostCapabilities.message;
+    if (ready && message && (message.text || !Object.keys(message).length)) {
+      send({ id, method:"ui/message", params:{ role:"user", content:[{type:"text",text}] } });
+    } else if (window.openai?.sendFollowUpMessage) {
+      Promise.resolve(window.openai.sendFollowUpMessage({ prompt:text })).then(
+        result => finishBatch(id, result?.isError ? "manual" : "accepted"),
+        () => finishBatch(id,"manual"));
+    } else finishBatch(id,"manual");
+  } catch { finishBatch(id,"manual"); }
+}
+function pager(start, count) {
+  const end = Math.min(start + pageSize, count);
+  return `<div class="pager"><span>${start+1}–${end} ${t("de","of")} ${count}</span>
+    <button id="prev" aria-label="${t("Anterior","Previous")}" ${!start ? "disabled" : ""}>${icon("prev")}</button>
+    <button id="next" aria-label="${t("Siguiente","Next")}" ${end >= count ? "disabled" : ""}>${icon("next")}</button></div>`;
+}
+function selectionBar() {
+  const list = picks(), n = list.length;
+  if (!n) return `<p class="selection empty-list">${t("Marca las ofertas que te interesen para preparar tus candidaturas.",
+    "Select jobs to prepare your applications.")}</p>`;
+  const companies = [...new Set(list.map(j => j.company).filter(Boolean))];
+  const initials = companies.slice(0,3).map(name => `<span>${esc(Array.from(name)[0])}</span>`).join("");
+  const names = companies.slice(0,2).map(esc).join(" · ") + (companies.length > 2 ? t(" y más"," and more") : "");
+  const count = n === 1 ? t("1 oferta marcada","1 job selected") : t(`${n} ofertas marcadas`,`${n} jobs selected`);
+  return `<div class="selection">
+    <div class="initials" aria-hidden="true">${initials}</div>
+    <div><strong>${count}</strong><small>${names}</small></div>
+    <button id="review">${t("Revisar selección","Review selection")}${icon("arrow")}</button>
+  </div>`;
+}
+function reviewPanel() {
+  const list = picks(), n = list.length;
+  const back = `<button id="back" ${pendingBatch?"disabled":""}>${icon("back")}${t("Volver a las ofertas","Back to jobs")}</button>`;
+  const compare = n>=2 && n<=3 && !pendingBatch && !batchStatus
+    ? `<button id="compare">${icon("compare")}${t("Comparar","Compare")}</button>` : "";
+  const nav = `<div class="review-nav">${back}${compare}</div>`;
+  if (batchStatus === "accepted") return nav + `<div class="heading"><h1>${t("Continúa en el chat","Continue in chat")}</h1></div>
+    <p class="sent">${icon("check")}${t("Selección enviada al chat","Selection sent to chat")}</p>
+    <p>${t("Revisa los borradores allí. Todavía no se ha enviado ninguna candidatura.","Review the drafts there. No application has been submitted.")}</p>`;
+  const title = n === 1 ? t("1 oferta seleccionada","1 job selected") : t(`${n} ofertas seleccionadas`,`${n} jobs selected`);
+  const start = reviewPage * pageSize;
+  const heading = `<div class="heading"><h1>${title}</h1>${n > pageSize ? pager(start,n) : ""}</div>`;
+  const rows = `<div class="review-list">${list.slice(start,start+pageSize).map(row).join("")}</div>`;
+  if (batchStatus) {
+    const manual = batchStatus === "unknown"
+      ? t("No hemos recibido confirmación. Comprueba el chat antes de pegar este mensaje.","No confirmation received. Check the chat before pasting this message.")
+      : t("Copia este mensaje y pégalo en el chat para preparar las candidaturas.","Copy this message into the chat to prepare the applications.");
+    return nav + heading + rows + `<div class="actions"><p class="guidance">${manual}</p>
+      <textarea readonly aria-label="${t("Mensaje para el chat","Message for chat")}">${esc(requestText([...selected]))}</textarea>
+      <button id="copy" class="primary">${t("Copiar mensaje","Copy message")}</button></div>`;
+  }
+  const action = n===1 ? t("Preparar candidatura","Prepare application")
+    : t(`Preparar ${n} candidaturas`,`Prepare ${n} applications`);
+  const summary = n===1 ? t("Revisa el borrador en el chat y decide si lo envías.","Review the draft in chat and decide whether to submit it.")
+    : t("Revisa los borradores en el chat y elige cuáles enviar.","Review the drafts in chat and choose which ones to submit.");
+  const controls = `<div class="handoff">
+    <div><h2>${t("Con mi agente · Gratis en STC","With my agent · Free on STC")}</h2><p>${summary}</p></div>
+    <button id="prepare" class="primary" ${pendingBatch?"disabled":""}>
+      ${pendingBatch?t("Pasando al chat…","Sending to chat…"):action+icon("arrow")}</button></div>`;
+  return nav + heading + rows + controls + betaOffer(n);
+}
+function emptyMessage() {
+  if (!output) return t("No se pudo mostrar la búsqueda. Revisa los filtros en el chat.",
+    "Unable to show jobs. Check your filters in the chat.");
+  const info = output.no_match || {};
+  if (info.in_exclude) return t("Ya habías descartado o visto todas las coincidencias.",
+    "All matching jobs were already excluded.");
+  if (info.retry_with?.include_older) return t("Solo hay coincidencias de hace más de 90 días. Pide verlas en el chat si te interesan.",
+    "Only jobs over 90 days old match. Ask in chat to include them.");
+  if (info.missing_data?.length) return t("Faltan datos para comprobar todos tus requisitos. Revisa los filtros en el chat.",
+    "There isn’t enough data to verify your requirements. Review the filters in chat.");
+  if (info.company_known) return t("Hoy no tenemos ofertas de esa empresa. Consulta su portal de empleo.",
+    "We have no listings for this company today. Check its careers page.");
+  if (info.company_note) {
+    const names = info.company_suggestions?.slice(0,3).join(", ");
+    return names ? t("No encontramos esa empresa. Prueba en el chat con ", "Company not found. Try asking in chat for ") + names + "."
+      : t("No encontramos esa empresa. Revisa el nombre en el chat.", "Company not found. Check the name in chat.");
+  }
+  const labels = {
+    min_salary_eur:t("el salario mínimo","the salary minimum"), seniority:t("el nivel","the seniority filter"),
+    workplace:t("la modalidad","the work mode"), region:t("la ubicación","the location"),
+    posted_within_days:t("el filtro de fecha","the date filter"), years:t("los años de experiencia","the experience filter"),
+  };
+  const choice = info.without_each_filter?.find(f => f.matches > 0 && Object.hasOwn(labels, f.drop));
+  if (choice) return t("No hay ofertas con todos los filtros. Sin ", "No matching jobs. Removing ") + labels[choice.drop] +
+    t(" habría ", " would give ") + number(choice.matches) + t(". Pide el cambio en el chat.", ". Ask in chat to change it.");
+  return t("No hay ofertas con esos filtros. Prueba a ampliar la búsqueda en el chat.",
+    "No matching jobs. Try a broader search in the chat.");
+}
+function render() {
+  motion?.abort(); motion = null; gesture = null;
+  view.classList.toggle("deck-mode",deck && !reviewing && !comparing);
+  es = !(context.locale || navigator.language).toLowerCase().startsWith("en");
+  document.documentElement.lang = t("es","en");
+  document.documentElement.classList.toggle("dark", (context.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
+  document.querySelector("time").textContent = date(output?.generated_at);
+  metrics.hidden = !jobs.length || !token || navigator.doNotTrack === "1" || Boolean(navigator.globalPrivacyControl);
+  metrics.querySelector("span").textContent = t("Compartir estadísticas de uso anónimas con STC",
+    "Share anonymous usage statistics with STC");
+  notice.textContent = "";
+  if (output === undefined) return;
+  if (jobs.length && !jobs.some(j=>validId(j.id))) deck = false;
+  if (reviewing && !comparing) {
+    view.innerHTML = reviewPanel();
+    return;
+  }
+  if (!jobs.length) {
+    view.innerHTML = `<p class="empty">${esc(emptyMessage())}</p>`;
+    return;
+  }
+  const filters = output.filters || {};
+  const topic = filters.query || filters.company || (filters.role || "").replaceAll("-", " ");
+  const title = comparing ? t("Comparar ofertas","Compare jobs") : topic
+    ? t("Ofertas de ","Jobs for ") + esc(topic) : t("Ofertas de empleo","Open jobs");
+  const count = jobs.length < output.matches ? t("En esta página, ","On this page, ") + jobs.length + t(" de "," of ") + number(output.matches) :
+    jobs.length + (jobs.length === 1 ? t(" oferta"," job") : t(" ofertas"," jobs"));
+  const shown = comparing ? picks() : jobs;
+  const salaries = shown.filter(j => published(j.salary));
+  let hint = salaries.length && salaries.every(j => j.salary.period === "year")
+    ? t("Salarios anuales publicados","Listed annual pay") : t("Salarios publicados","Listed pay");
+  if (!comparing && filters.salary_mode === "minimum" && filters.min_salary_eur > 0 &&
+      jobs.every(j => euros(j.salary) && j.salary.min >= filters.min_salary_eur))
+    hint = t("Mínimo de ","Minimum of ") + number(filters.min_salary_eur) + t(" € al año"," € per year");
+  const summary = [!comparing && count, salaries.length && hint].filter(Boolean).join(" · ");
+  const heading = controls => `<div class="heading"><div><h1>${title}</h1><p class="summary">${summary}</p></div>${controls}</div>`;
+  if (comparing) {
+    view.innerHTML = heading(`<button id="compare">${icon("back")}${t("Volver","Back")}</button>`) +
+      `<div class="columns" style="--count:${selected.size}">${shown.map(card).join("")}</div>`;
+    return;
+  }
+  const subset = paidOnly ? jobs.filter(j => published(j.salary)) : jobs;
+  const group = j => workplace(j) === "conflict" ? "unknown" : workplace(j);
+  const modeLabel = m => m === "unknown" && subset.some(j => j.workplace_conflict)
+    ? t("Por confirmar","Unconfirmed") : label(m);
+  const filtered = subset.filter(j => mode === "all" || group(j) === mode);
+  const minimum = j => euros(j.salary) && published(j.salary) && Number.isFinite(j.salary.min) ? j.salary.min : 0;
+  const posted = j => Date.parse(j.posted_at) || 0;
+  if (order === "salary") filtered.sort((a,b) => minimum(b) - minimum(a));
+  if (order === "date") filtered.sort((a,b) => posted(b) - posted(a));
+  const start = page * pageSize, visible = filtered.slice(start,start+pageSize);
+  const modes = ["all","remote","hybrid","onsite","unknown"].filter(key => key === "all" || subset.some(j => group(j) === key));
+  const paid = salaries.length > 0 && salaries.length < jobs.length
+    ? `<button id="paid" aria-pressed="${paidOnly}">${t("Con salario","With pay")}</button>` : "";
+  const mobile = modes.length > 1 ? `<select id="mode" aria-label="${t("Modalidad","Work mode")}">${modes.map(m =>
+    `<option value="${m}" ${mode===m ? "selected" : ""}>${m === "all" ? t("Modalidad","Work mode") : modeLabel(m)}</option>`).join("")}</select>` : "";
+  const buttons = modes.length > 1 ? modes.map(m => `<button data-mode="${m}" aria-pressed="${mode===m}">${modeLabel(m)}</button>`).join("") : "";
+  const options = [["rank",t("Orden original","Original order")]];
+  if (jobs.some(minimum)) options.push(["salary",t("Mínimo anual (€) ↓","Annual minimum (€) ↓")]);
+  if (jobs.some(posted)) options.push(["date",t("Más recientes","Newest")]);
+  const sort = options.length === 1 ? "" : `<label class="sort">${icon("sort")}<select aria-label="${t("Ordenar","Sort")}">${options.map(([k,v]) =>
+    `<option value="${k}" ${order===k ? "selected" : ""}>${v}</option>`).join("")}</select></label>`;
+  const filtersBar = `<nav>${buttons}${mobile}${paid}${sort}</nav>`;
+  currentGroup = filtered.map(j=>j.id);
+  if (deck) { showDeck(filtered,heading(switchLayout()) + filtersBar); return; }
+  const pages = filtered.length > pageSize ? pager(start,filtered.length) : "";
+  view.innerHTML = heading(`<div class="overview">${pages}${switchLayout()}</div>`) +
+    filtersBar + visible.map(row).join("") + selectionBar();
+}
+function refresh(selector) {
+  render();
+  view.querySelector(selector)?.focus({ preventScroll:true });
+}
+view.addEventListener("change", event => {
+  const target = event.target;
+  moves.length = 0;
+  if (target.matches("select")) {
+    if (target.id === "mode") mode = target.value;
+    else order = target.value;
+    page = 0; expanded = null;
+    refresh(target.id === "mode" ? "#mode" : ".sort select");
+  } else if (target.matches("input[data-index]")) {
+    const job = jobs[target.dataset.index];
+    passed.delete(job.id);
+    if (target.checked && validId(job.id) && !handedOff.has(job.id)) {
+      selected.add(job.id);
+      measure("selected");
+    } else selected.delete(job.id);
+    saveSelection();
+    refresh(`[data-index="${job.index}"]`);
+  }
+});
+view.addEventListener("click", async event => {
+  const link = event.target.closest("a");
+  if (link) {
+    if (link.id === "beta") measure("olfon_beta_clicked");
+    if (ready && hostCapabilities.openLinks) {
+      event.preventDefault();
+      pendingLink = ++requestId;
+      send({ id:pendingLink, method:"ui/open-link", params:{ url:link.href } });
+    } else if (window.openai?.openExternal) {
+      event.preventDefault();
+      try { await window.openai.openExternal({ href:link.href }); }
+      catch { notice.textContent = t("El chat no ha podido abrir el enlace.","The chat could not open this link."); }
+    }
+    return;
+  }
+  const button = event.target.closest("button");
+  if (!button || button.disabled) return;
+  const { mode:next, detail, remove } = button.dataset;
+
+  if (button.id === "layout" || button.id === "listAll") {
+    deck = !deck;
+    moves.length = 0; expanded = null;
+    refresh("#layout");
+    return;
+  }
+  if (button.id === "choose" || button.id === "skip") {
+    moveCard(button.id === "choose" ? 1 : -1);
+    return;
+  }
+  if (button.id === "undo") { rewind(); return; }
+  if (button.id === "again") {
+    for (const id of currentGroup) passed.delete(id);
+    moves.length = 0;
+    refresh("#skip");
+    return;
+  }
+  if (next || button.id === "paid") moves.length = 0;
+  if (button.id === "prepare") {
+    prepareBatch();
+  } else if (button.id === "copy") {
+    const field = view.querySelector("textarea");
+    try {
+      await navigator.clipboard.writeText(field.value);
+      button.textContent = t("Copiado","Copied");
+    } catch {
+      field.focus();
+      field.select();
+      button.textContent = t("Texto seleccionado para copiar","Text selected for copying");
+    }
+  } else if (button.id === "review" || button.id === "back") {
+    reviewing = button.id === "review";
+    if (reviewing) measure(selected.size >= 2 ? "review_multiple" : "review_single");
+    reviewPage = 0;
+    expanded = null;
+    batchStatus = "";
+    refresh(reviewing?"#back":selected.size?"#review":".title");
+  } else if (remove != null && !pendingBatch) {
+    moves.length = 0;
+    selected.delete(jobs[remove].id);
+    reviewing = selected.size > 0;
+    reviewPage = Math.min(reviewPage,Math.max(0,Math.ceil(selected.size/pageSize)-1));
+    expanded = null;
+    batchStatus = "";
+    saveSelection();
+    refresh(reviewing?".remove":".title");
+  } else if (button.id === "paid") {
+    paidOnly = !paidOnly; mode = "all"; page = 0; expanded = null;
+    refresh("#paid");
+  } else if (next) {
+    mode = next; page = 0; expanded = null;
+    refresh(`[data-mode="${mode}"]`);
+  } else if (detail != null) {
+    expanded = expanded === jobs[detail] ? null : jobs[detail];
+    refresh(`[data-detail="${detail}"]`);
+  } else if (button.id === "compare") {
+    comparing = !comparing;
+    refresh("#compare");
+  } else if (button.id === "prev" || button.id === "next") {
+    const change = button.id === "prev" ? -1 : 1;
+    if (reviewing) reviewPage += change;
+    else page += change;
+    expanded = null;
+    refresh(".title");
+  }
+});
+
+// MCP Apps uses JSON-RPC between a sandboxed iframe and its parent. The
+// sandbox may have an opaque origin, so verify the sender by WindowProxy.
+let ready = false, hostCapabilities = {}, requestId = 1, pendingLink = null;
+function send(message) {
+  window.parent.postMessage({ jsonrpc:"2.0", ...message }, "*");
+}
+const observer = new ResizeObserver(() => {
+  const height = Math.ceil(document.querySelector("main").getBoundingClientRect().height);
+  if (ready && !context.containerDimensions?.height)
+    send({ method:"ui/notifications/size-changed", params:{ height } });
+});
+function receive(event) {
+  const msg = event.data;
+  if (event.source !== window.parent || msg?.jsonrpc !== "2.0") return;
+  if (!ready && msg.id === 1 && msg.result?.protocolVersion !== "2026-01-26") {
+    if (output === undefined) present(null);
+    return;
+  }
+  if (!ready && msg.id === 1) {
+    ready = true;
+    context = msg.result.hostContext || {};
+    hostCapabilities = msg.result.hostCapabilities || {};
+    render();
+    send({ method:"ui/notifications/initialized", params:{} });
+    observer.observe(document.querySelector("main"));
+    return;
+  }
+  if (!ready) return;
+  if (pendingBatch && msg.id === pendingBatch.id && !msg.method)
+    finishBatch(msg.id, msg.result && !msg.result.isError && !msg.error ? "accepted" : "manual");
+  if (msg.method === "ui/notifications/tool-result") present(msg.params);
+  if (msg.method === "ui/notifications/tool-cancelled") present(null);
+  if (msg.method === "ui/notifications/host-context-changed") {
+    context = { ...context, ...msg.params };
+    render();
+  }
+  if (pendingLink !== null && msg.id === pendingLink && (msg.error || msg.result?.isError))
+    notice.textContent = t("El chat no ha podido abrir el enlace.","The chat could not open this link.");
+  if (msg.method === "ui/resource-teardown") {
+    if (pendingBatch) clearTimeout(pendingBatch.timer);
+    pendingBatch = null;
+    motion?.abort();
+    observer.disconnect();
+    window.removeEventListener("message", receive);
+    window.removeEventListener("openai:set_globals", useOpenAI);
+    send({ id:msg.id, result:{} });
+  }
+}
+let lastOutput;
+function useOpenAI() {
+  if (ready || !window.openai?.toolOutput) return;
+  context = { locale:window.openai.locale, theme:window.openai.theme };
+  if (lastOutput === window.openai.toolOutput) return render();
+  lastOutput = window.openai.toolOutput;
+  present({ structuredContent:lastOutput, _meta:window.openai.toolResponseMetadata });
+}
+if (window.parent !== window) {
+  window.addEventListener("message", receive);
+  window.addEventListener("openai:set_globals", useOpenAI);
+  send({ id:1, method:"ui/initialize", params:{
+    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.4.0" },
+  } });
+  useOpenAI();
+}
+</script>
+</body>
+</html>

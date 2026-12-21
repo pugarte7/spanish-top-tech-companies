@@ -13,6 +13,8 @@ const TOKEN = process.env.POSTHOG_PROJECT_TOKEN || "phc_pZPnNWRnbona6CeHA5pBjQBf
 // Production only (STC_ENV, set on the function by ops/aws): tests and local
 // runs must not count.
 const ON = process.env.STC_ENV === "production";
+// Only the public project token can go into a view.
+export const appToken = ON && /^phc_[a-zA-Z0-9]+$/.test(TOKEN) ? TOKEN : null;
 
 export function uuidv7() {
   const b = crypto.getRandomValues(new Uint8Array(16));
