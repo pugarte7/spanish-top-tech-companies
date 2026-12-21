@@ -5,8 +5,8 @@
 // Shared by scripts/jobs.mjs, which stores these in /api/v1/jobs.json when it
 // crawls (the description is read there and never stored), and api/mcp.js,
 // which filters on them and works them out itself, from the title and the
-// location, for a posting stored before they existed. Not a Vercel Function:
-// files starting with _ in api/ are not served.
+// location, for a posting stored before they existed. Not a function of its
+// own: files starting with _ in api/ answer no address.
 
 export const norm = (text) => String(text ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "")
   .toLowerCase().replace(/-/g, " ").split(/\s+/).filter(Boolean).join(" ");

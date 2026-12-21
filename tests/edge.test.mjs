@@ -1,0 +1,164 @@
+// The edge's redirects (ops/aws/viewer-request.js) and the function's own
+// routes (ops/aws/handler.mjs), with no AWS: the first against what production
+// answered on Vercel on 2026-12-21, so the move changes no address.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { brotliDecompressSync } from "node:zlib";
+
+const HOST = "spanishtoptechcompanies.com";
+const code = readFileSync(new URL("../ops/aws/viewer-request.js", import.meta.url), "utf8").replaceAll("${site_host}", HOST);
+const viewer = new Function(`${code}; return handler;`)();
+
+function ask(address, host = HOST, takes) {
+  const url = new URL(address, `https://${host}`);
+  const querystring = {};
+  for (const [key, value] of url.searchParams) querystring[key] = { value };
+  const request = { method: "GET", uri: url.pathname, querystring, headers: { host: { value: host }, "x-stc-edge": { value: "forged" } } };
+  if (takes) request.headers["accept-encoding"] = { value: takes };
+  return viewer({ viewer: { ip: "192.0.2.7" }, request });
+}
+const to = out => (out.statusCode ? [out.statusCode, out.headers?.location?.value] : [out.uri]);
+
+test("each redirect is the one production gave", () => {
+  for (const [address, status, location] of [
+    ["/", 307, "/es/"], ["/?x=1", 307, "/es/?x=1"],
+    ["/es", 308, "/es/"], ["/en", 308, "/en/"], ["/es?x=1", 308, "/es/?x=1"],
+    ["/es/legal", 308, "/es/legal/"], ["/es/legal?x=1&y=2", 308, "/es/legal/?x=1&y=2"], ["/es/a/b", 308, "/es/a/b/"],
+    ["/es/salarios", 308, "/es/"], ["/es/salarios/", 308, "/es/"], ["/es/salarios/foo/bar", 308, "/es/"],
+    ["/en/salaries", 308, "/en/"], ["/en/salaries/x", 308, "/en/"],
+    ["/es/empresas", 307, "/es/"], ["/en/companies", 307, "/en/"],
+    ["/es/empresas/indra", 308, "/es/empresas/indra/"], ["/es/empresas/nonexistent", 308, "/es/empresas/nonexistent/"],
+  ]) assert.deepEqual(to(ask(address)), [status, location], address);
+  assert.deepEqual(to(ask("/es/legal?a=1", `www.${HOST}`)), [308, `https://${HOST}/es/legal?a=1`]);
+});
+
+test("a folder is its index.html and a file is itself", () => {
+  for (const [address, file] of [
+    ["/es/", "/es/index.html"], ["/es/legal/", "/es/legal/index.html"], ["/es/empresas/indra/", "/es/empresas/indra/index.html"],
+    ["/es/empresas/", "/es/empresas/index.html"], ["/fr/", "/fr/index.html"], ["/fr", "/fr"], ["/es/foo.bar", "/es/foo.bar"],
+    ["/api/v1/boards.json", "/api/v1/boards-list.json"], ["/api/v1/data.json", "/api/v1/data.json"],
+    ["/robots.txt", "/robots.txt"], ["/.well-known/security.txt", "/.well-known/security.txt"],
+    ["/mcp-demo.es.mp4", "/mcp-demo.es.mp4"],
+  ]) assert.deepEqual(to(ask(address)), [file], address);
+});
+
+test("a file of /api/v1/ is the copy the reader takes, and only there", () => {
+  for (const [address, takes, file] of [
+    ["/api/v1/jobs.json", "gzip, deflate, br, zstd", "/api/v1/jobs.json.br"], ["/api/v1/jobs.json", "gzip, deflate", "/api/v1/jobs.json.gz"],
+    ["/api/v1/jobs.json", "identity", "/api/v1/jobs.json"], ["/api/v1/jobs.json", undefined, "/api/v1/jobs.json"],
+    ["/api/v1/boards.json", "br", "/api/v1/boards-list.json.br"], ["/api/v1/jobs.json?x=1", "gzip", "/api/v1/jobs.json.gz"],
+    ["/api/v1/", "br", "/api/v1/index.html"], ["/api/v1/a/b.json", "br", "/api/v1/a/b.json"],
+    ["/data/x.json", "br", "/data/x.json"], ["/es/", "br", "/es/index.html"], ["/llms.txt", "br", "/llms.txt"],
+  ]) assert.deepEqual(to(ask(address, HOST, takes)), [file], `${address} ${takes}`);
+});
+
+test("the function's addresses pass untouched, with the name and the viewer's address", () => {
+  for (const address of ["/mcp", "/mcp/", "/api/mcp", "/api/calls", "/api/stars", "/star", "/star/mcp-search", "/api/moved"]) {
+    const out = ask(address);
+    assert.equal(out.uri, address);
+    assert.equal(out.headers["x-stc-edge"].value, `${HOST} 192.0.2.7`);
+  }
+});
+
+test("exploit probes are refused, as the firewall's rule did", () => {
+  for (const address of ["/wp-admin", "/wp-login.php", "/.env", "/foo.php", "/xmlrpc.php", "/.git/config", "/a/b.aspx", "/x.jsp"])
+    assert.equal(ask(address).statusCode, 403, address);
+  for (const address of ["/es/", "/api/v1/jobs.json", "/mcp", "/.well-known/security.txt"])
+    assert.notEqual(ask(address).statusCode, 403, address);
+});
+
+test("/ingest loses its first folder", () => {
+  const strip = new Function(`${readFileSync(new URL("../ops/aws/ingest-request.js", import.meta.url), "utf8")}; return handler;`)();
+  const uri = path => strip({ request: { uri: path } }).uri;
+  assert.equal(uri("/ingest/static/array.js"), "/static/array.js");
+  assert.equal(uri("/ingest/e/"), "/e/");
+  assert.equal(uri("/ingest"), "/");
+});
+
+// --- The function ---------------------------------------------------------------
+const SECRET = "s".repeat(48);
+const env = { ORIGIN_SECRET: SECRET, SITE_HOST: HOST };
+const { answer } = await import("../ops/aws/handler.mjs");
+const event = (method, path, { headers = {}, body, query = "", secret = SECRET } = {}) => ({
+  rawPath: path, rawQueryString: query, requestContext: { http: { method } }, body, isBase64Encoded: false,
+  headers: { "x-origin-secret": secret, "x-stc-edge": `${HOST} 192.0.2.7`, host: "abc.lambda-url.eu-south-2.on.aws", ...headers },
+});
+const data = readFileSync("_site/api/v1/data.json");
+
+test("only the distribution is answered", async () => {
+  for (const secret of ["", "wrong", SECRET + "x"]) assert.equal((await answer(event("GET", "/api/stars", { secret }), env)).statusCode, 403);
+  assert.equal((await answer(event("GET", "/api/stars"), { SITE_HOST: HOST })).statusCode, 403);
+});
+
+test("a company page that is gone goes home and any other missing file is a 404", async () => {
+  for (const [path, location] of [["/es/empresas/gone/index.html", "/es/"], ["/en/companies/gone/deep/index.html", "/en/"],
+                                  ["/es/empresas/index.html", "/es/"]]) {
+    const out = await answer(event("GET", path), env);
+    assert.deepEqual([out.statusCode, out.headers.location], [302, location], path);
+  }
+  const dotted = await answer(event("GET", "/es/empresas/a.b/c"), env);
+  assert.deepEqual([dotted.statusCode, dotted.headers.location], [302, "/es/"]);
+  for (const path of ["/fr/index.html", "/ES", "/fonts/index.html", "/api/v1/index.html", "/en/legal/x.y/z", "/star/"]) {
+    const lost = await answer(event("GET", path), env);
+    assert.equal(lost.statusCode, 404, path);
+    assert.match(lost.headers["content-type"], /^text\/plain/);
+  }
+});
+
+test("a slash after a function's address changes nothing", async t => {
+  t.mock.method(globalThis, "fetch", async () => Response.json({ stargazers_count: 7 }));
+  for (const path of ["/api/stars", "/api/stars/"]) {
+    const out = await answer(event("GET", path), env);
+    assert.deepEqual([out.statusCode, JSON.parse(out.body)], [200, { stars: 7 }], path);
+  }
+  const moved = await answer(event("GET", "/api/moved", { query: "lang=en" }), env);
+  assert.deepEqual([moved.statusCode, moved.headers.location], [302, "/en/"]);
+  assert.equal((await answer(event("GET", "/api/mcp/"), env)).statusCode, 405);
+});
+
+test("/mcp answers a POST, compressed for a client that takes it, and says 405 to a GET", async t => {
+  const asked = [];
+  t.mock.method(globalThis, "fetch", async url => { asked.push(String(url)); return new Response(data); });
+  const post = (path, headers = {}) => answer(event("POST", path, { headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), env);
+  for (const path of ["/mcp", "/mcp/", "/api/mcp"]) {
+    const out = await post(path);
+    assert.equal(out.statusCode, 200, path);
+    assert.equal(out.headers["content-encoding"], undefined);
+    assert(JSON.parse(out.body).result.tools.length > 5);
+  }
+  const small = await post("/mcp", { "accept-encoding": "br,gzip" });
+  assert.equal(small.headers["content-encoding"], "br");
+  assert(JSON.parse(brotliDecompressSync(small.body)).result.tools.length > 5);
+  assert(small.body.length < (await post("/mcp")).body.length / 3);
+  const about = await answer(event("GET", "/mcp"), env);
+  assert.equal(about.statusCode, 405);
+  assert.equal(JSON.parse(about.body).endpoint, `https://${HOST}/mcp`);
+  // The data is read from the name the reader asked for, never the function URL's.
+  assert(asked.every(url => url.startsWith(`https://${HOST}/api/v1/`)), asked.join(" "));
+});
+
+test("/star redirects to the repository, with where the link was shown", async t => {
+  t.mock.method(globalThis, "fetch", async () => new Response("{}"));
+  for (const path of ["/star", "/star/mcp-search", "/api/star"]) {
+    const out = await answer(event("GET", path, { headers: { "user-agent": "curl/8" } }), env);
+    assert.equal(out.statusCode, 302, path);
+    assert.match(out.headers.location, /^https:\/\/github\.com\//);
+  }
+});
+
+test("the viewer's address reaches the function only from the edge's header", async () => {
+  const { ipAddress } = await import("../api/_runtime.js");
+  // Whatever arrives as x-real-ip is dropped: the edge's reading replaces it.
+  let seen;
+  const mcp = (await import("../api/mcp.js")).default;
+  const original = mcp.fetch;
+  mcp.fetch = request => { seen = ipAddress(request); return new Response(null, { status: 204 }); };
+  try {
+    await answer(event("POST", "/mcp", { headers: { "x-real-ip": "203.0.113.9" }, body: "{}" }), env);
+    assert.equal(seen, "192.0.2.7");
+    await answer(event("POST", "/mcp", { headers: { "x-real-ip": "203.0.113.9", "x-stc-edge": HOST }, body: "{}" }), env);
+    assert.equal(seen, undefined);
+  } finally { mcp.fetch = original; }
+});

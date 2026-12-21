@@ -1,8 +1,8 @@
-// Vercel Function: the MCP server, public at /mcp (vercel.json rewrites it here).
+// The MCP server, public at /mcp (ops/aws/handler.mjs calls it for that path).
 //
 // The only implementation: scripts/mcp-stdio.mjs serves the same `respond` over
 // stdio for local agents, and tests/mcp.test.mjs checks both. The site itself
-// is static files from _site/ that Vercel serves without calling this code.
+// is static files from _site/ that CloudFront serves without calling this code.
 //
 // Both eras of the protocol: a request carrying
 // _meta["io.modelcontextprotocol/protocolVersion"] is answered statelessly under

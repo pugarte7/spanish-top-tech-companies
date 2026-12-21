@@ -206,7 +206,7 @@ for (const [i, line] of lines.entries()) {
          JSON.stringify(replies[i]).slice(0, 200));
 }
 
-// --- HTTP: the Vercel function ---------------------------------------------------
+// --- HTTP: the function ----------------------------------------------------------
 // No network: the site's files and the job boards are stubs, and every request
 // is recorded. BOARDS (below) answers by URL; anything else fails the test.
 const requests = [];
@@ -403,7 +403,7 @@ const explained = await respond(data, { jsonrpc: "2.0", id: 1, ...tool("salary_s
 report("context changes no answer", JSON.stringify(plain) === JSON.stringify(explained));
 const asked = { jsonrpc: "2.0", id: 9, ...modern("tools/call", { name: "top_companies", arguments: {
   role: "software-engineer", context: "jane@example.com wants pay, call +34 612 345 678", secret_note: "x" } }) };
-const [call] = analytics(data, { "user-agent": "claude-code/2.1.0 (cli)", "x-vercel-ip-country": "ES" },
+const [call] = analytics(data, { "user-agent": "claude-code/2.1.0 (cli)", "cloudfront-viewer-country": "ES" },
   asked, await respond(data, asked), Date.now() - 5);
 const p = call?.properties ?? {};
 report("a tool call is one $mcp_tool_call with what MCP Analytics needs", call?.event === "$mcp_tool_call" &&

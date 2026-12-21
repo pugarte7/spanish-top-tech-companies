@@ -191,11 +191,27 @@ landed.
   `/api/v1/data.json`, `/api/v1/company-cells.json`, `/llms.txt`,
   `/llms-full.txt` and `/.well-known/skills/`. CI has no CSV and builds from
   the committed `data/`.
-- `deploy.yml` builds and deploys on every push to `main` (`vercel build`,
-  then `vercel deploy --prebuilt`); Vercel's own Git deployments are off. The
-  function runs in Frankfurt (`fra1`): the default region made every call
-  from Spain cross the Atlantic twice.
-- PostHog is cookieless, in the EU, through the `/ingest` rewrites; the
+- `deploy.yml` builds and publishes on every push to `main`
+  (`scripts/deploy_aws.sh`): `_site/` to a bucket behind CloudFront, `api/`
+  to one Lambda function in Spain (`eu-south-2`). `ops/aws/` declares all of
+  it in Terraform and names nothing of the account.
+- A deploy goes in this order: the files, the edge's invalidation, then the
+  function. Its instances keep the `data.json` they first read, so new code
+  must find the new file.
+- `ops/aws/viewer-request.js` holds the redirects and `ops/aws/handler.mjs`
+  the function's routes. A new address goes into `tests/edge.test.mjs`.
+- CloudFront passes the function ten request headers at most (`edge.tf`). A
+  header the server starts to read takes the place of another there, or it
+  never arrives.
+- CloudFront has no custom error page: it would replace the MCP's own 404
+  and 403 answers.
+- CloudFront compresses no file over 10 MB, and `jobs.json` is one. The
+  deploy stores each file of `/api/v1/` as `.br` and `.gz` too and
+  `viewer-request.js` picks by `Accept-Encoding`. A text file that size
+  anywhere else goes out whole, and the deploy warns.
+- A secret setting is a Systems Manager parameter under `/stc/`, with its
+  value put in by the owner. Terraform never holds it.
+- PostHog is cookieless, in the EU, through `/ingest` (`edge.tf`); the
   project must have cookieless tracking on or it drops every event.
 
 ### Measuring job searches
@@ -223,45 +239,37 @@ landed.
 
 ### MCP activity and costs
 
-- The Vercel firewall limits POST on both MCP paths to 120 per IP per five
-  minutes. A 429 at that layer prevents the function from running. Application
+- Nothing limits an address at the edge. A request to the function costs
+  under a dollar a million, and AWS WAF costs more than what it would stop.
+  `waf = true` in `ops/aws` turns on a limit of POSTs to both MCP paths per
+  IP per five minutes (`mcp_rate_limit`), for when one address hammers the
+  MCP. It keeps no sample and no log, and the legal page then has to say a
+  firewall limits repeated requests. `max_concurrency` bounds what a flood
+  can cost. Application
   pauses are off by default. After enabling them on 16 December, the next
   48 hours saw more POSTs and function invocations than the previous 48.
   Clients may retry rejected handshakes. Compare like days, tool success,
   sampled handshakes, invocations and costs before another experiment.
-- Only `MCP_ACTIVITY_MODE=observe` or `enforce` accesses the Runtime Cache.
-  Either mode needs a random `MCP_ACTIVITY_SECRET`. A keyed
-  digest of the Vercel IP and client user agent scopes temporary counters
-  in the regional Runtime Cache. Cache failures allow the request. The
+- Only `MCP_ACTIVITY_MODE=observe` or `enforce` (`activity_mode` in
+  `ops/aws`) accesses the store, a DynamoDB table behind `api/_runtime.js`.
+  Either mode needs a random `/stc/mcp-activity-secret`. A keyed
+  digest of the caller's IP and client user agent scopes temporary counters
+  there. Store failures allow the request. The
   digest never goes to PostHog. Calls to tools clear the polling streak.
+- DynamoDB deletes an expired digest up to two days late, and the legal page
+  promises six hours and ten minutes. Change one of the two before turning a
+  mode on.
 - To enforce, set both `MCP_ACTIVITY_MODE=enforce` and `MCP_ENFORCE_AFTER`
   to a UTC ISO timestamp at least 48 hours after starting observation.
   A simulated pause is never converted into a real one. A new full hour
   of maintenance with gaps of at most six minutes is needed for each pause.
   Successive pauses last 15, 60 and 360 minutes. Respect `Retry-After`.
-  Unset the mode and redeploy to stop both pauses and cache access.
+  Empty `activity_mode` and apply to stop both pauses and store access.
 - `mcp_request` samples ordinary traffic at 5%. Sum `weight` to estimate
   volume. New pauses, application rejections and a return to tool use
   during a pause are recorded in full. A recovery suggests a possible
   false positive. Shared connections and changes of IP limit attribution.
   For tool totals, use `$mcp_tool_call` excluding `internal` events.
-- `mcp-limit.yml` requests hourly runs and catches up on completion of a
-  production deploy. Each success covers up to 48 missed hourly windows.
-  GitHub can delay schedules. For a manual run, `since` takes the ISO
-  start time of the last successful run. Overlaps reuse event UUIDs.
-  `node scripts/mcp_limit.mjs` previews both windows with the Vercel CLI.
-  The workflow uses the three existing Vercel secrets and GitHub's read token.
-- [The latest snapshot](mcp-limit.sql) has distinct IPs over each full
-  window. Never sum them or count the report service as a person.
-  `affected_ips_24h` includes firewall and application rejections.
-  Vercel can filter known probes by user agent, but cannot see custom
-  `X-STC-Internal` headers. No request logs or addresses are downloaded.
-- `project_usd_24h` is Vercel's reported usage for this project including
-  the site and builds. Billing data can lag. Invocation-only estimates use
-  the observed price per million, excluding CPU, memory and bandwidth.
-  The report also separates observability events, cache reads and writes,
-  and firewall rate limiting. Missing billing lines leave properties unset.
-
 ### MCP data sources
 
 - `api/mcp.js` reads the deployment's own JSON. `scripts/mcp-stdio.mjs` is
@@ -294,7 +302,7 @@ landed.
 
 - `jobs.mjs` keeps postings a person in Spain could take: an office in
   Spain, remote from Spain or Europe, or remote naming no place. It runs in
-  the Vercel build after `site.py`, never fails the build, and the index is
+  the deploy's build after `site.py`, never fails the build, and the index is
   never committed.
 - The daily scheduled deploy crawls; a deploy for a push republishes
   production's `jobs.json` while it is under `JOBS_REUSE_HOURS` (36) old.

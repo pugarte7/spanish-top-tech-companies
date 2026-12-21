@@ -16,7 +16,7 @@
 // classes are exactly what lib/ats sees. Boards are crawled one at a
 // time per host, hosts side by side.
 //
-// vercel.json runs it after site.py in the build. The daily scheduled deploy
+// deploy.yml runs it after site.py in the build. The daily scheduled deploy
 // (deploy.yml) crawls; a deploy for a push to main passes JOBS_REUSE_HOURS
 // and republishes production's index unchanged while it is that fresh, so a
 // code change ships in minutes instead of waiting on every board (since

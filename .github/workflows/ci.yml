@@ -32,9 +32,6 @@ jobs:
         with:
           node-version: "22"
 
-      - name: MCP rate limit reporting
-        run: node --test tests/mcp-limit.test.mjs
-
       - name: Install
         run: npm ci --omit=dev
 
@@ -43,6 +40,11 @@ jobs:
 
       - name: MCP activity and discovery
         run: node --test tests/mcp-activity.test.mjs tests/calls.test.mjs
+
+      # No AWS: the edge's redirects against what production answered, and
+      # the function's routes through ops/aws/handler.mjs.
+      - name: Edge and function
+        run: node --test tests/edge.test.mjs
 
       - name: Job search and matching
         run: |

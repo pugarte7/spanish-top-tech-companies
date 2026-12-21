@@ -1,7 +1,7 @@
 // Apply the same rule to every client. Only maintenance traffic can be
 // delayed. Application calls always reach the MCP and clear the streak.
 import { createHmac } from "node:crypto";
-import { getCache, ipAddress } from "@vercel/functions";
+import { getCache, ipAddress } from "./_runtime.js";
 
 const MINUTE = 60_000;
 const GAP = 6 * MINUTE;
@@ -22,7 +22,7 @@ export function clientFamily(ua = "") {
   return family?.toLowerCase() || "other";
 }
 
-// The cache is regional and best effort. Use elapsed time rather than
+// The store is best effort. Use elapsed time rather than
 // counting requests, so simultaneous pings cannot accelerate the clock.
 export function step(previous, now, call, enforce) {
   const active = previous?.until > now;
@@ -53,7 +53,7 @@ const unavailable = { action: "unavailable" };
 // Store only a keyed digest and a few timestamps. Never pass the key or
 // network address to analytics. Time out instead of holding a search open.
 export async function activity(request, method, env = process.env, storage = cache, now = Date.now()) {
-  if (env.VERCEL_ENV !== "production" || method === "other") return { action: "skip" };
+  if (env.STC_ENV !== "production" || method === "other") return { action: "skip" };
   // Rejected handshakes can prompt immediate reconnects. A past rollout
   // date alone must not restart this experiment or incur cache charges.
   const mode = env.MCP_ACTIVITY_MODE;

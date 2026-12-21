@@ -10,7 +10,7 @@
 //
 // It needs POSTHOG_PERSONAL_API_KEY on the deployment, a personal key with the
 // `query:read` scope on this project only. Never store a failure as a count.
-import { getCache, waitUntil } from "@vercel/functions";
+import { getCache, waitUntil } from "./_runtime.js";
 
 const HOST = "https://eu.posthog.com", PROJECT = 331969;
 const QUERY = "SELECT count() FROM events WHERE event = '$mcp_tool_call' " +
@@ -27,7 +27,7 @@ export function counter({ cache, snapshot, request = fetch, now = Date.now, back
     if (valid(reading?.calls) && Number.isSafeInteger(reading.at) && reading.at <= now() &&
         now() - reading.at < KEEP_SECONDS * 1000 && (!latest || reading.at > latest.at)) latest = reading;
   }
-  // The regional cache can be empty during an outage. A verified PostHog
+  // The store can be empty or out of reach during an outage. A verified PostHog
   // reading can cover the gap without resetting its age on a new deployment.
   if (snapshot) {
     try { remember(JSON.parse(snapshot)); } catch { /* ignore malformed configuration */ }
