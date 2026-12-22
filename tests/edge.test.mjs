@@ -116,10 +116,10 @@ test("a slash after a function's address changes nothing", async t => {
   }
   const moved = await answer(event("GET", "/api/moved", { query: "lang=en" }), env);
   assert.deepEqual([moved.statusCode, moved.headers.location], [302, "/en/"]);
-  assert.equal((await answer(event("GET", "/api/mcp/"), env)).statusCode, 405);
+  assert.equal((await answer(event("GET", "/api/mcp/"), env)).statusCode, 200);
 });
 
-test("/mcp answers a POST, compressed for a client that takes it, and says 405 to a GET", async t => {
+test("/mcp answers a POST, compressed for a client that takes it, and says 405 to a GET for a stream", async t => {
   const asked = [];
   t.mock.method(globalThis, "fetch", async url => { asked.push(String(url)); return new Response(data); });
   const post = (path, headers = {}) => answer(event("POST", path, { headers: { "content-type": "application/json", ...headers },
@@ -134,11 +134,23 @@ test("/mcp answers a POST, compressed for a client that takes it, and says 405 t
   assert.equal(small.headers["content-encoding"], "br");
   assert(JSON.parse(brotliDecompressSync(small.body)).result.tools.length > 5);
   assert(small.body.length < (await post("/mcp")).body.length / 3);
-  const about = await answer(event("GET", "/mcp"), env);
-  assert.equal(about.statusCode, 405);
-  assert.equal(JSON.parse(about.body).endpoint, `https://${HOST}/mcp`);
+  // CloudFront passes no Accept on: the edge says it is a stream, or the session does.
+  for (const headers of [{ "x-stc-edge": `${HOST} 203.0.113.9 stream` }, { "mcp-session-id": "a" }, { "mcp-protocol-version": "2025-06-18" }]) {
+    const about = await answer(event("GET", "/mcp", { headers }), env);
+    assert.equal(about.statusCode, 405);
+    assert.equal(about.headers["cache-control"], "no-store");
+    assert.equal(JSON.parse(about.body).endpoint, `https://${HOST}/mcp`);
+  }
   // The data is read from the name the reader asked for, never the function URL's.
   assert(asked.every(url => url.startsWith(`https://${HOST}/api/v1/`)), asked.join(" "));
+});
+
+test("the edge tells the function which GET asks for a stream", () => {
+  const edge = accept => viewer({ viewer: { ip: "192.0.2.7" }, request: { method: "GET", uri: "/mcp", querystring: {},
+    headers: { host: { value: HOST }, accept: { value: accept } } } }).headers["x-stc-edge"].value.split(" ")[2];
+  assert.equal(edge("text/event-stream"), "stream");
+  assert.equal(edge("text/html,application/xhtml+xml,*/*;q=0.8"), undefined);
+  assert.equal(edge("text/html, text/event-stream"), undefined);
 });
 
 test("/star redirects to the repository, with where the link was shown", async t => {
