@@ -1,7 +1,8 @@
 // Read-only operations over a shortlist. No personal data or form answers.
 import { accountStep, byPostingId } from "./_postings.js";
-import { QueryError, ageFields, extraFilters, freshness, searchArguments } from "./_search.js";
+import { QueryError, ageFields, extraFilters, freshness, invalid, searchArguments } from "./_search.js";
 import { KEYWORD_FORMS, words } from "./_classify.js";
+import { whole } from "./_values.js";
 
 function batch(title, description, max, run) {
   return {
@@ -11,7 +12,7 @@ function batch(title, description, max, run) {
     run: async (_data, { ids }, env) => {
       if (!Array.isArray(ids) || !ids.length || ids.length > max ||
           ids.some(id => typeof id !== "string" || !/^[a-z]+:\S{1,200}$/.test(id)))
-        throw new QueryError("ids must be an array of 1 to " + max + " posting IDs from find_jobs. " +
+        throw invalid("ids", "ids must be an array of 1 to " + max + " posting IDs from find_jobs. " +
           'For one result, use {"ids":["greenhouse:cabify:1234567"]}. Split larger lists into batches.');
       const index = await env.index();
       const results = [];
@@ -99,7 +100,7 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
         inputSchema: { type: "object", required: ["id"], properties: similarProperties } }),
       run: async (data, input, env) => {
         const { args: { id, ...filters }, applied } = searchArguments(input, similarProperties);
-        if (!id) throw new QueryError("Give a posting ID from the current index");
+        if (!id) throw invalid("id", "Give a posting ID from the current index");
         const index = await jobIndex(env);
         const source = byPostingId(index, id);
         if (!source) throw new QueryError("Choose an ID from the current index", "not_found");
@@ -119,13 +120,14 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
           base_eur: { type: "integer", minimum: 1 }, ...selection,
         } } }),
       run: (data, args) => {
-        if (!Number.isSafeInteger(args.base_eur) || args.base_eur <= 0 || !words(args.role))
-          throw new QueryError("Give role and a positive annual gross base_eur integer");
+        const base = whole(args.base_eur);
+        if (!Number.isSafeInteger(base) || base <= 0) throw invalid("base_eur", "Give base_eur, the annual gross base in euros, such as 45000");
+        if (!words(args.role)) throw invalid("role", "Give the role to compare with, such as software-engineer");
         const answer = stats(data, args);
         const median = answer.result?.median_base_eur;
         if (!median) return answer;
-        return { ...answer, as_of: data.data_as_of, difference_eur: args.base_eur - median,
-          difference_pct: Math.round(1000 * (args.base_eur / median - 1)) / 10 };
+        return { ...answer, as_of: data.data_as_of, difference_eur: base - median,
+          difference_pct: Math.round(1000 * (base / median - 1)) / 10 };
       },
       measure: out => ({ result_count: out.result ? 1 : 0 }),
     },

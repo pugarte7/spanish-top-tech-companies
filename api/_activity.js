@@ -85,10 +85,18 @@ export async function activity(request, method, env = process.env, storage = cac
   }
 }
 
-// Sample ordinary traffic to keep pings inexpensive. Count every new
-// pause and every return to real work. Use weight for volume estimates.
+// Clients list the tools over and over: 189,000 times in the first 22 days of December
+// 2026, two in five of all the events sent. One list in ten goes, with its weight.
+const LISTS_PER_EVENT = 10;
+export const thinned = (events, random = Math.random) => events.flatMap((e) => e.event !== "$mcp_tools_list" ? [e]
+  : random() < 1 / LISTS_PER_EVENT ? [{ ...e, properties: { ...e.properties, weight: LISTS_PER_EVENT } }] : []);
+
+// Sample ordinary traffic to keep pings inexpensive. Count every new pause and
+// every return to real work. A paused client that keeps knocking is ordinary
+// traffic: counted one by one, it was 40,000 events a day in December 2026.
+// Use weight for volume estimates.
 export function requestSample(headers, method, decision, status, duration, bytes, internal, random = Math.random) {
-  const exact = decision.first || decision.action === "recovered" || decision.action === "block";
+  const exact = decision.first || decision.action === "recovered";
   if (!exact && random() >= 0.05) return null;
   return { client: clientFamily(headers["user-agent"]), method, internal, status,
     action: decision.action, new_pause: Boolean(decision.first), pause_minutes: decision.minutes,

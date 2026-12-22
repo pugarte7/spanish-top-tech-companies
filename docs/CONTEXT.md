@@ -352,14 +352,19 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   of maintenance with gaps of at most six minutes is needed for each pause.
   Successive pauses last 15, 60 and 360 minutes. Respect `Retry-After`.
   Empty `activity_mode` and apply to stop both pauses and store access.
-- `mcp_request` samples ordinary traffic at 5%. Sum `weight` to estimate
-  volume. New pauses, application rejections and a return to tool use
-  during a pause are recorded in full. A recovery suggests a possible
+- `mcp_request` samples ordinary traffic at 5%, a paused client that keeps
+  asking included. `$mcp_tools_list` goes one time in ten. Sum `weight` to
+  estimate volume, 1 where an event has none. New pauses and a return to tool
+  use during a pause are recorded in full. A recovery suggests a possible
   false positive. Shared connections and changes of IP limit attribution.
   For tool totals, use `$mcp_tool_call` excluding `internal` events.
 ### MCP data sources
 
-- `api/mcp.js` reads the deployment's own JSON. `scripts/mcp-stdio.mjs` is
+- `api/mcp.js` holds the tools and the protocol. Beside it, `_search.js`
+  filters, ranks and shapes postings, `_data.js` reads the site's JSON,
+  `_apply.js` has the procedure and the outcomes, and `_analytics.js` what
+  PostHog gets. A deploy puts the JSON beside the code (`api/_data/`), so an
+  instance's first search downloads nothing. `scripts/mcp-stdio.mjs` is
   the same `respond` over stdio. It speaks both protocol eras (2026-07-28
   and the `initialize` handshake back to 2024-11-05). Bad input is a JSON-RPC
   error, never a crash; `tests/mcp.test.mjs` checks it over stdio and HTTP.
@@ -367,6 +372,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   filters, known posting IDs and structured outcomes. Omit query text,
   context, notes, errors that echo inputs and all arguments to match_jobs
   and salary_benchmark. The privacy notice covers earlier events too.
+  A failed call says which argument was at fault (`validation_field`, from
+  `invalid(field, message)`), never its value. An argument no tool has is
+  named only when it is in `WANTED` (`_search.js`): any other could be private.
   A posting's description is
   read for `keywords` and `years` and never stored. `api/_classify.js` holds
   the classification rules for both `jobs.mjs` and the server. A title that

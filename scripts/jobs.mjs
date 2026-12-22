@@ -229,7 +229,7 @@ export function entry(job, board, slug, location, known = new Set()) {
     company: board.name,
     slug: slug ?? null,
     tier: board.tier ?? null,
-    title: job.title,
+    title: String(job.title ?? "").replace(/\s+/g, " ").trim(),
     // Greenhouse's absolute_url is often the employer's marketing page; its
     // hosted posting (description and form) is the apply URL lib/ats keeps.
     url: job.ats === "greenhouse" ? job.applyUrl || job.url : job.url || job.applyUrl,

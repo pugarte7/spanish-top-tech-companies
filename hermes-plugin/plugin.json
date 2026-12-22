@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spanish-top-tech-companies",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "description": "Find tech jobs in Spain or remote roles open to Spain and have your agent apply once you say yes, with salaries when they are known. Busca ofertas de empleo en España o en remoto y aplica con tu sí, con sueldos cuando se saben.",
   "author": {
     "name": "pugarte7",

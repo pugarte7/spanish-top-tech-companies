@@ -616,6 +616,10 @@ report("every company figure is the table's own row", [bigGot, threeGot].every((
     .find((a) => data.companies[a.c].name === got.company)))));
 const aliased = (await toolCall("company_salaries", { company: bigCompany.name })).structuredContent;
 report("company works as name", aliased?.company === bigGot.company, aliased);
+const oddRole = (await toolCall("company_salaries", { name: bigCompany.name, role: "Galactic Overlord" })).structuredContent;
+report("a role the data does not have leaves the company's figures, and says so", oddRole?.selection.role === null &&
+  JSON.stringify(oddRole.groups) === JSON.stringify(bigGot.groups) && /'Galactic Overlord' is not a role/.test(oddRole.role_note) &&
+  !("role_note" in bigGot), oddRole);
 const typo = await toolCall("company_salaries", { name: "Glvo" });
 report("a name the site does not list says so and offers close names", typo.isError === true &&
   /The site has no salaries for a company named 'Glvo'/.test(typo.content[0].text) &&
@@ -747,6 +751,9 @@ report("a call says how much it found, and whether nothing", emptyCall.result_co
 const unknownCo = await counted("company_salaries", { name: "Nonexistent Widgets" });
 const wrongRole = await counted("salary_stats", { role: "astronaut" });
 const noJob = await counted("job_questions", { id: "greenhouse:glovo:1" });
+report("a failed call names the argument at fault, and a form not read its system",
+  wrongRole.validation_field === "role" && noJob.ats === "greenhouse" && unknownCo.validation_field === undefined &&
+  (await counted("job_questions", { id: "jane:doe:1" })).ats === undefined, [wrongRole.validation_field, noJob.ats]);
 report("an unknown company or posting is not_found, a bad argument validation",
   unknownCo.$mcp_error_type === "not_found" && noJob.$mcp_error_type === "not_found" &&
   wrongRole.$mcp_error_type === "validation", [unknownCo.$mcp_error_type, noJob.$mcp_error_type, wrongRole.$mcp_error_type]);

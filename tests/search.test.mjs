@@ -47,9 +47,15 @@ assert(first.next_cursor && !first.salary_note);
 const next = await search({ limit: 2, cursor: first.next_cursor, fields: ["workplace"] });
 assert(!next.next_cursor && new Set([...ids(first), ...ids(next)]).size === 3);
 assert.deepEqual(Object.keys(flatJobs(next)[0]).sort(), ["company", "id", "rank", "title", "workplace"]);
-for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:"python"},
-  {include_older:"false"}, {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
+for (const args of [{cursor:first.next_cursor, query:"python"}, {fields:["missing"]}, {must_have:""},
+  {include_older:"perhaps"}, {posted_within_days:"soon"}, {posted_within_days:0}, {sort_by:"money"}, {languages:[]}, {max_office_days:9}])
   assert((await respond(data, request("find_jobs", args), env)).result.isError);
+// Agents write a list, a number or a yes as text, and use names of their own for a filter.
+assert.deepEqual(ids(await search({ must_have: "python, django" })), ids(await search({ must_have: ["python", "django"] })));
+assert.deepEqual(ids(await search({ posted_within_days: "1", include_older: "false" })), [c.id]);
+assert.deepEqual(ids(await search({ sort_by: "recent" })), [c.id, a.id, b.id]);
+const own = await search({ keywords: ["backend"], max_results: "1", employer: "Other" });
+assert.deepEqual([ids(own), own.applied_aliases], [[b.id], { keywords: "query", max_results: "limit", employer: "company" }]);
 // A client can spell out defaults, including empty exclusions, when paging.
 const withDefaults = await search({ cursor: first.next_cursor, sort_by: "relevance", diversify: true,
   location_scope: "auto", include_first_seen: false, include_older: false, salary_mode: "minimum",
@@ -235,7 +241,13 @@ for (const [tool, args] of [["find_jobs", {}], ["match_jobs", { skills: ["python
   const event = analytics(data, {}, unknown, reply, Date.now())[0];
   assert.equal(event.properties.$mcp_error_type, "unknown_filter");
   assert.doesNotMatch(JSON.stringify(event), /private_filter|private-value/);
+  assert.equal(event.properties.validation_field, undefined);
 }
+// A filter others ask for too is counted by its name, never by its value.
+const wanted = request("find_jobs", { country: "private-value" });
+const wantedEvent = analytics(data, {}, wanted, await respond(data, wanted, env), Date.now())[0];
+assert.equal(wantedEvent.properties.validation_field, "country");
+assert.doesNotMatch(JSON.stringify(wantedEvent), /private-value/);
 // Grouping can change display order. Rank stays global and consistent
 // across page sizes, and diversification never boosts a weaker match.
 const ranked = response => flatJobs(response).sort((a, b) => a.rank - b.rank);
@@ -434,7 +446,10 @@ const onlyOld = request("find_jobs", { must_have: ["aws"], compact: true });
 const empty = await respond(data, onlyOld, ages);
 const only = empty.result.structuredContent;
 assert.equal(only.left_out_older_than_90_days, 1);
-assert(!only.matches && !only.no_match.suggestions);
+// They come at once, marked as old, instead of asking for the search again.
+assert.equal(only.matches, 0);
+assert.deepEqual(only.no_match.suggestions.map(j => [j.id, j.older_than_90_days]), [[a.id, true]]);
+assert.match(only.no_match.suggestions_are, /older than 90 days/);
 assert.deepEqual(only.no_match.retry_with, { include_older: true });
 assert.equal(analytics(data, {}, onlyOld, empty, Date.now())[0].properties.empty_reason, "older_only");
 assert.equal((await call("get_jobs", { ids: [a.id] }, ages)).results[0].older_than_90_days, true);
@@ -514,6 +529,10 @@ assert.deepEqual(requirements.results[0].upload_fields, [{ label: "Resume", requ
 assert((await respond(data, request("check_jobs", { ids: Array(6).fill(a.id) }), env)).result.isError);
 assert(!ids(await call("similar_jobs", { id: a.id })).includes(a.id));
 const market = await call("salary_stats", { role: "software-engineer" });
+const guessed = await call("salary_benchmark", { title: "software-engineer", offer: "60000" });
+assert.equal(guessed.difference_eur, 60000 - guessed.result.median_base_eur);
+const noOffer = request("salary_benchmark", { role: "software-engineer" });
+assert.equal(analytics(data, {}, noOffer, await respond(data, noOffer, env), Date.now())[0].properties.validation_field, "base_eur");
 const benchmark = await call("salary_benchmark", { role: "software-engineer", base_eur: market.result.median_base_eur + 1000 });
 assert.equal(benchmark.difference_eur, 1000);
 console.log("Shortlist, live checks with mock boards, and benchmarks passed");
@@ -545,6 +564,12 @@ assert.equal(end.changes[1].type, "changed");
 assert.equal((await call("job_changes", { since: "2026-12-01", company: "Example", type: "added" }, histEnv)).matches, 1);
 assert((await call("job_changes", { since: "2026-12-01" }, env)).partial);
 assert((await respond(data, request("job_changes", { since: "2026-02-29" }), histEnv)).result.isError);
+const lastWeek = await call("job_changes", {}, histEnv);
+assert.equal(Date.parse(lastWeek.as_of) - Date.parse(lastWeek.since), 7 * 86400000);
+for (const change of [...start.changes, ...end.changes]) {
+  const open = histEnv.jobs.jobs.find(j => j.id === change.id);
+  assert.equal(change.url, change.type === "removed" ? undefined : open?.url);
+}
 assert.deepEqual((await call("company_hiring", { company: "example" }, histEnv)).series.map(s => s.postings), [2, 3]);
 const series = (await call("market_insights", { keyword: "python", role: "backend" }, histEnv)).series;
 assert.deepEqual(series.map(s => s.keyword_postings), [3, 3]);

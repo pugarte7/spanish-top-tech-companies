@@ -72,11 +72,15 @@ export function uniqueIndex(index) {
   return result;
 }
 
+const ids = new WeakMap();
 export function byPostingId(index, id) {
-  for (const job of index.jobs) {
-    if (job.id === id) return job;
-    const alias = job.aliases?.find((a) => a.id === id);
-    if (alias) return { ...job, ...alias };
+  if (!ids.has(index)) {
+    const known = new Map();
+    for (const job of index.jobs) {
+      if (!known.has(job.id)) known.set(job.id, job);
+      for (const alias of job.aliases ?? []) if (!known.has(alias.id)) known.set(alias.id, { ...job, ...alias });
+    }
+    ids.set(index, known);
   }
-  return null;
+  return ids.get(index).get(id) ?? null;
 }

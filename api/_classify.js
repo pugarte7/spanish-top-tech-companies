@@ -10,16 +10,24 @@
 
 import MUNICIPALITIES from "./_municipalities.json" with { type: "json" };
 
-export const norm = (text) => String(text ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "")
-  .toLowerCase().replace(/-/g, " ").split(/\s+/).filter(Boolean).join(" ");
+// Run over every posting's title, company and place when an instance first reads the index, so
+// each step is taken only by a text that needs it.
+export const norm = (text) => {
+  let s = String(text ?? "");
+  if (/[^\x00-\x7f]/.test(s)) s = s.normalize("NFKD").replace(/[^\x00-\x7f]/g, "");
+  return s.toLowerCase().replace(/[-\s]+/g, " ").trim();
+};
 
 // Lowercase ASCII words: accents, case and punctuation do not matter. Keeps +
 // and # so c++ and c# stay apart from c. Spanish titles name both genders
 // ("Ingeniero/a", "Jefe/a", "Delegad@"): the first form stands for both.
-export const words = (text) => norm(text)
-  .replace(/([a-z])\s*\/\s*(?:a|as|ra|ras)\b/g, "$1").replace(/([a-z])\s*\((?:a|as)\)/g, "$1")
-  .replace(/([a-z])@/g, "$1o")
-  .replace(/[^a-z0-9+#]+/g, " ").trim();
+export const words = (text) => {
+  let s = norm(text);
+  if (s.includes("/")) s = s.replace(/([a-z])\s*\/\s*(?:a|as|ra|ras)\b/g, "$1");
+  if (s.includes("(")) s = s.replace(/([a-z])\s*\((?:a|as)\)/g, "$1");
+  if (s.includes("@")) s = s.replace(/([a-z])@/g, "$1o");
+  return s.replace(/[^a-z0-9+#]+/g, " ").trim();
+};
 
 // --- Places --------------------------------------------------------------------------
 
@@ -418,6 +426,10 @@ function titleWorkplace(title) {
   return workplaceAsked(t);
 }
 
+// What a title or a place has to hold to name a way of working. Few do, and
+// the whole index goes through here when an instance first reads it.
+const MODE_NAMED = /remot|teletrab|anywhere|h.{1,2}brid|presencial|on[\s-]*site|home|virtual|offic|oficin|mixt/i;
+
 // Reuse the same decision for new crawls and older snapshots. A remote
 // checkbox must not erase a stated attendance requirement. Keep both
 // signals when they differ, including on repeated index normalization.
@@ -445,6 +457,8 @@ function readWorkplace(job, description, crawling) {
       workplace_conflict: { source: job.workplace_source, workplace: job.workplace } };
   if (job.workplace_source) return { workplace: job.workplace, workplace_source: job.workplace_source,
     ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }) };
+  if (!attendance && !description && !MODE_NAMED.test(`${job.title ?? ""} ${job.location ?? ""}`))
+    return { workplace: job.workplace || null, ...(crawling && job.workplace && { workplace_source: "board" }) };
   const title = titleWorkplace(job.title);
   // Separate offices can have different modes. An on-site office abroad
   // says nothing about a "Remote Spain" entry on the same board.
