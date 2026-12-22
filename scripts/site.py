@@ -866,7 +866,7 @@ def sitemap(groups: list[tuple[dict[str, str], str]]) -> str:
 LEGAL = {
     "en": {
         "title": "Legal notice and privacy",
-        "back": "Back to the companies",
+        "back": "Back to the home page",
         "sections": [
             ("Who runs this", "Spanish Top Tech Companies (spanishtoptechcompanies.com) is a "
              "personal, open-source project by {owner}, free to use. "
@@ -876,16 +876,15 @@ LEGAL = {
              "server gives your agent. Ask your agent to leave that line out if you do not want it. "
              "The version for plugin directories has no ads."),
             ("What the site publishes", "Medians of salaries people reported on Levels.fyi for "
-             "jobs in Spain, never a row per person: every figure on the map and the matrix, "
-             "and every figure across companies in the JSON and the MCP server, comes from 5 or "
-             "more people, the middle half included, and every euro figure is rounded to "
-             "1,000 €. The companies table also lists companies with fewer salaries, still "
-             "rounded, and so do the JSON and the MCP server for one company's figures, saying "
-             "how many people each comes from. Company details come from Spain "
+             "jobs in Spain, never a row per person. They are published in the JSON and the MCP "
+             "server. Every figure across companies comes from 5 or more people, the middle half "
+             "included, and every euro figure is rounded to 1,000 €. The figures of a single "
+             "company can come from fewer people, even one, and always say how many. "
+             "Company details come from Spain "
              "Tech Radar (CC BY 4.0) and Levels.fyi. Once a day the site also publishes a list "
-             "of the open positions at the companies it lists, and at other employers that "
-             "have a technical role in Spain or remote open to Spain or Europe, or state the "
-             "pay of a job there, taken from their public job "
+             "of the open positions at those companies, and at others that are tech companies, "
+             "have a technical role, state the pay or have a salary in Spain on Levels.fyi, "
+             "taken from their public job "
              "boards (Greenhouse, Lever, Ashby, Workday and others): only positions in Spain or "
              "remote open to Spain or Europe, and nothing about any person. The project is not "
              "affiliated with Levels.fyi or with any company listed, and the figures are not "
@@ -947,7 +946,7 @@ LEGAL = {
     },
     "es": {
         "title": "Aviso legal y privacidad",
-        "back": "Volver a las empresas",
+        "back": "Volver al inicio",
         "sections": [
             ("Quién está detrás", "Spanish Top Tech Companies (spanishtoptechcompanies.com) es "
              "un proyecto personal, gratuito y de código abierto de {owner}. Contacto: {contact}, o un issue en GitHub ({repo})."),
@@ -956,16 +955,15 @@ LEGAL = {
              "a tu agente. Si no quieres esa línea, pide a tu agente que la quite. La versión para directorios "
              "de plugins no lleva publicidad."),
             ("Qué publica la web", "Medianas de los sueldos que la gente ha reportado en "
-             "Levels.fyi para trabajos en España, nunca una fila por persona: cada cifra del "
-             "mapa y la matriz, y cada cifra de varias empresas en el JSON y el servidor MCP, "
-             "sale de 5 personas o más, la mitad central incluida, y todas las cifras en euros "
-             "se redondean a 1.000 €. La tabla de empresas también muestra empresas con menos "
-             "sueldos, igualmente redondeados, y lo mismo hacen el JSON y el servidor MCP con "
-             "las cifras de cada empresa, diciendo de cuántas personas sale cada una. Los "
+             "Levels.fyi para trabajos en España, nunca una fila por persona. Se publican en el "
+             "JSON y en el servidor MCP. Cada cifra de varias empresas sale de 5 personas o más, "
+             "la mitad central incluida, y todas las cifras en euros se redondean a 1.000 €. Las "
+             "cifras de una sola empresa pueden salir de menos personas, incluso de una, y "
+             "siempre dicen de cuántas. Los "
              "datos de cada empresa vienen de Spain Tech Radar (CC BY 4.0) y Levels.fyi. Una vez "
-             "al día la web publica también una lista de las ofertas abiertas de las empresas "
-             "que muestra, y de otras que tienen un puesto técnico en España o en remoto "
-             "abierto a España o Europa, o publican el salario de un puesto así, "
+             "al día la web publica también una lista de las ofertas abiertas de esas empresas, "
+             "y de otras que son tecnológicas, tienen un puesto técnico, publican el sueldo o "
+             "tienen algún sueldo de España en Levels.fyi, "
              "sacada de sus portales de empleo públicos (Greenhouse, Lever, Ashby, "
              "Workday y otros): solo ofertas en España o en remoto abiertas a España o Europa, y "
              "nada sobre ninguna persona. El proyecto no tiene relación con Levels.fyi ni con ninguna empresa de la lista, y "
