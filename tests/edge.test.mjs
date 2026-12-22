@@ -241,3 +241,22 @@ test("the swipe endpoint accepts a portable batch and rejects invalid input befo
   assert.equal(JSON.parse(res.body).structuredContent.companies[0].postings[0].id,job.id);
   assert.deepEqual(asked,[`https://${HOST}/api/v1/jobs.json`]);
 });
+
+test("4xx counters group a minute, never paths, request IDs, query strings or error details", async () => {
+  const { counter } = await import("../ops/aws/client-errors.mjs");
+  const bad = Buffer.from(JSON.stringify({ id: "private", error: { code: -32020, message: "private" } }));
+  const c = counter("POST", "/mcp/", 400, bad, 123_000);
+  assert.deepEqual(c, { key: "http4:v1:2", field: "400:POST:mcp_headers", expires: 180 + 7 * 86400 });
+  assert.deepEqual(counter("POST", "/api/mcp", 400, bad, 179_999), c);
+  assert.notEqual(counter("POST", "/mcp", 400, bad, 180_000).key, c.key);
+  for (const [path, name] of [
+    ["/api/swipe", "swipe"], ["/.well-known/oauth-protected-resource/mcp", "oauth_discovery"],
+    ["/.well-known/private", "other_discovery"], ["/api/v1/private.json.br", "published_data"],
+    ["/api/private", "other_api"], ["/es/private/index.html", "site"], ["/private.css", "asset"],
+    ["/robots.txt", "crawler_metadata"], ["/.private", "private_file"], ["/private", "unknown_path"],
+  ]) assert.equal(counter("private", path, 404, bad).field, "404:OTHER:" + name);
+  assert.equal(counter("GET", "/mcp", 405, bad).field, "405:GET:mcp");
+  assert.equal(counter("POST", "/api/swipe", 410, bad).field, "410:POST:swipe");
+  for (const [code, group] of [[-32700,"mcp_json"], [-32600,"mcp_request"], [-32022,"mcp_version"], [0,"mcp"]])
+    assert.equal(counter("POST", "/mcp", 400, Buffer.from(JSON.stringify({ error: { code } }))).field, "400:POST:" + group);
+});

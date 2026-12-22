@@ -217,6 +217,22 @@ landed.
 - PostHog is cookieless, in the EU, through `/ingest` (`edge.tf`); the
   project must have cookieless tracking on or it drops every event.
 
+### Investigating HTTP 4xx
+
+Run `python3 scripts/http_errors.py --minutes 60` with the site's AWS profile
+to read the last hour of complete minutes. The function increments one
+DynamoDB counter per status, method and fixed category in each UTC minute.
+The counter expires after seven days. It contains no URL, IP, user agent,
+session, payload or employer. `HTTP counters unavailable` in the function
+log means a write failed. The response still goes through.
+
+Compare these best-effort counts with Lambda URL 4xx over the same minutes.
+CloudFront also counts cached responses, its own denials and other origins.
+The two totals need not match. GET /mcp returns 405 for clients checking
+for a server stream. POST /mcp with invalid JSON or incompatible protocol
+headers returns 400. An expired swipe batch returns 410. Count errors in
+tool results separately in PostHog, since those can travel over HTTP 200.
+
 ### Measuring job searches
 
 - [Search to application](mcp-journey.sql) counts external agent calls
