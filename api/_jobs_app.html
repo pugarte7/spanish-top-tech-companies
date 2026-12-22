@@ -46,8 +46,17 @@ svg { flex:none; width:17px; height:17px; }
 .guidance { max-width:60ch; color:var(--ink); }
 .review-nav, .handoff, .offer { display:flex; align-items:center; gap:12px; }
 #saved:empty, header:has(#review) time { display:none; }
-#review { padding:0 9px 0 14px; gap:7px; border-radius:24px; min-height:40px; color:var(--ink); }
-#review strong { background:var(--soft); border-radius:20px; font-size:13px; padding:3px 6px; min-width:23px; }
+header:has(#review) { flex-wrap:nowrap; }
+.brand { min-width:0; }
+#review { position:relative; isolation:isolate; flex:none; padding:0 9px 0 14px; gap:7px; border-radius:24px; min-height:40px; font-weight:600; }
+#review strong { background:color-mix(in srgb,var(--paper) 20%,transparent); border-radius:20px; font-size:13px; padding:3px 6px; min-width:23px; }
+#review::before { content:""; position:absolute; inset:-5px 0; }
+/* The way on after saving. It blinks three times on each one, under the five seconds
+   that WCAG lets something move without a way to stop it. */
+#review.nudge::after { content:""; position:absolute; inset:-1px; z-index:-1; border-radius:inherit; background:var(--blue);
+  pointer-events:none; animation:nudge 1.5s cubic-bezier(0.23,1,0.32,1) 3 both; }
+@keyframes nudge { from { opacity:.6; transform:none; } 70%,to { opacity:0; transform:scale(1.16,1.6); } }
+@media (prefers-reduced-motion:reduce) { #review.nudge::after { animation:none; content:none; } }
 .review-nav, .handoff { justify-content:space-between; margin:16px 0; }
 .review-nav + .heading { margin-top:0; }
 .review-nav button { border:none; background:none; padding:0; gap:6px; color:var(--grey); font-size:13px; }
@@ -299,8 +308,8 @@ body:has(#job-extra[open]) { overflow:hidden; }
   .sheet-body { padding:18px 19px calc(22px + env(safe-area-inset-bottom)); }
 }
 @media(max-width:435px) {
-  #review span { display:none; }
-  #review { padding:0 6px 0 10px; gap:4px; }
+  #review svg { display:none; }
+  #review { padding:0 8px 0 13px; gap:6px; }
   .deck-mode .heading { margin-top:14px; }
 }
 @media(max-width:375px) {
@@ -1128,9 +1137,19 @@ function pager(start, count) {
 function selectionButton() {
   const count = selected.size;
   if (!count || reviewing || comparing) return "";
-  const label = t(`Revisar selección (${count})`,`Review selection (${count})`);
-  return `<button id="review" aria-label="${label}">${icon("bookmark")}
-    <span>${t("Guardadas","Saved")}</span><strong>${count}</strong></button>`;
+  const label = t(`Continuar con las guardadas (${count})`,`Continue with your saved jobs (${count})`);
+  return `<button id="review" class="primary" aria-label="${label}">${icon("bookmark")}
+    <span>${t("Continuar","Continue")}</span><strong>${count}</strong></button>`;
+}
+let savedButton = "", savedCount = 0;
+// Drawn again only when it changes, so that passing a card does not cut its blink short.
+function showSelection() {
+  const box = document.querySelector("#saved"), next = selectionButton();
+  if (next !== savedButton) {
+    box.innerHTML = savedButton = next;
+    if (selected.size > savedCount) box.firstElementChild?.classList.add("nudge");
+  }
+  savedCount = selected.size;
 }
 function reviewPanel() {
   const list = picks(), n = list.length;
@@ -1207,7 +1226,7 @@ function render() {
   document.documentElement.lang = t("es","en");
   document.documentElement.classList.toggle("dark", (context.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
   document.querySelector("header time").textContent = date(output?.generated_at);
-  document.querySelector("#saved").innerHTML = selectionButton();
+  showSelection();
   metrics.hidden = !jobs.length || !token || navigator.doNotTrack === "1" || Boolean(navigator.globalPrivacyControl);
   metrics.querySelector("span").textContent = t("Compartir estadísticas de uso anónimas con STC",
     "Share anonymous usage statistics with STC");
