@@ -1,6 +1,6 @@
 {
   "name": "spanish-top-tech-companies",
-  "version": "1.13.0",
+  "version": "1.15.0",
   "description": "Find tech jobs in Spain, remote roles open to Spain and salary benchmarks by company. Busca ofertas de empleo en España, trabajo en remoto y sueldos por puesto. Review applications before sending.",
   "mcpServers": {
     "tech-pay-spain": {

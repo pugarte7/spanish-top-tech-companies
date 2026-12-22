@@ -87,7 +87,7 @@ Tu CV y tus respuestas se quedan con tu agente hasta que decidas enviarlos a una
 <details>
 <summary>¿Y si mi agente no tiene navegador?</summary>
 
-Instala uno al ir a enviar y lo usa en segundo plano, sin ventana. Solo si no puede, te da el enlace y las respuestas para que la envíes tú. Si un formulario pide un CAPTCHA, te pasa la página. Si una empresa manda un código por correo, lo lee de tu correo si se lo conectas, o te lo pide.
+Al ir a enviar te pide permiso para usar tu Chrome, donde ya tienes tus sesiones abiertas, y trabaja en pestañas suyas sin quitarte la pantalla. Si prefieres que no, usa el navegador que traiga o instala uno. Solo si no puede, te da el enlace y las respuestas para que la envíes tú. Si el portal pide una cuenta, entras tú y el agente sigue. Si sale un CAPTCHA, te deja el formulario relleno, lo pasas tú y la envías. Si una empresa manda un código por correo, lo lee de tu correo si se lo conectas, o te lo pide.
 </details>
 
 <details>

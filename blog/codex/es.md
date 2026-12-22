@@ -36,11 +36,13 @@ Cuando elijas, lee el formulario de cada oferta y separa las preguntas. Las que 
 
 ## Dale un navegador
 
-Para enviar necesita abrir el portal de la empresa. Si tu Codex no trae navegador, añade Playwright y reinícialo:
+Para enviar necesita abrir el portal de la empresa. Lo mejor es tu propio Chrome, porque ahí ya tienes tus sesiones abiertas. Codex te pide permiso antes de usarlo y trabaja en pestañas suyas. Instala Playwright Extension desde Chrome Web Store, añade Playwright y reinicia Codex:
 
 ```
-codex mcp add playwright -- npx @playwright/mcp@0.0.86 --headless
+codex mcp add playwright -- npx @playwright/mcp@0.0.86 --extension --background
 ```
+
+Al conectar, Chrome te pide que lo permitas. Si prefieres no usar tu Chrome, usa el navegador que traiga tu Codex. Si no trae, añade Playwright sin `--extension --background` y abre uno aparte, sin tus sesiones.
 
 Antes de cada envío te enseña la candidatura completa. Los CAPTCHA los resuelves tú.
 
