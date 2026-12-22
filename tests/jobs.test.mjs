@@ -886,6 +886,57 @@ assert.deepEqual([phenomJobs[0].descriptionText, phenomJobs[1].descriptionText],
 assert.equal(phenomJobs[0].workplaceType, "hybrid");
 assert.equal(phenomJobs[0].postedAt, "2026-10-13T00:00:00.000Z");
 assert.match(phenomJobs[0].applyUrl, /myworkdayjobs\.com/);
+// iCIMS took Career Sites offline on 17 Dec. Read each board once while it
+// reports a major outage, including any employer already back online.
+{
+  const savedFetch = globalThis.fetch, savedNow = Date.now;
+  const portal = (host) => careerSite(host.endsWith(".icims.com") ? "icimsclassic" : "icims", host);
+  const companies = ["careers.keysight.com", "empty.example", "missing.example", "down.icims.com",
+                     "offline.icims.com", "redirect.example"].map(portal);
+  let status = "major_outage", checks = 0, requests = 0;
+  let time = savedNow() - 3 * 3600_000;
+  Date.now = () => time;
+  globalThis.fetch = async (url, init) => {
+    if (url === "https://statuspage.icims.com/api/v2/components.json") {
+      checks++;
+      if (status === "unknown") return new Response("status unreadable", { status: 503 });
+      return Response.json({ components: [{ name: "Career Sites", status }, { name: "Video Studio", status: "major_outage" }] });
+    }
+    requests++;
+    switch (new URL(url).hostname) {
+      case "empty.example": return Response.json({ jobs: [], totalCount: 0 });
+      case "missing.example": return new Response("", { status: 404 });
+      case "down.icims.com": return new Response("<h1>Temporarily unavailable</h1>");
+      case "offline.icims.com": throw new TypeError("fetch failed");
+      case "redirect.example": return Response.redirect("https://elsewhere.example/");
+      default: return savedFetch(url, init);
+    }
+  };
+  try {
+    const run = await crawl({ companies }, data, await loadAts(), fast);
+    assert.deepEqual([checks, requests, run.retries], [1, companies.length, 0], "one shared status check, no retries or foreign redirects");
+    assert.deepEqual(run.index.boards.issues, { "icims:provider_outage": 2, "icims:source_host_not_allowed": 1,
+                                               "icimsclassic:provider_outage": 2 });
+    assert.equal(run.index.jobs.length, 2, "a board that has recovered is read as usual");
+    const id = "icims:missing.example:42";
+    const prior = { ...previousIndex, jobs: [old(id, "Missing", "Engineer")] };
+    const kept = carryOver(run.index, run.failures, prior, Date.parse(prior.generated_at) + 6 * 86400_000);
+    assert.equal(kept.boards.stale_since["icims:missing.example"], prior.generated_at);
+    const expired = carryOver(run.index, run.failures, kept, Date.parse(prior.generated_at) + 8 * 86400_000);
+    assert.ok(!expired.jobs.some((j) => j.id === id), "an outage does not extend the seven-day limit");
+
+    for (status of ["operational", "unknown"]) {
+      time += 3600_000;
+      const back = await crawl({ companies: companies.slice(1, 3) }, data, await loadAts(), fast);
+      assert.deepEqual(back.index.boards.issues, { "icims:not_found": 1 }, "empty and 404 are authoritative without a confirmed outage");
+      assert.equal(back.index.boards.failed, 1);
+    }
+    assert.equal(checks, 3, "the status expires even when the process lives on");
+  } finally {
+    globalThis.fetch = savedFetch;
+    Date.now = savedNow;
+  }
+}
 const icimsJobs = await adapterFor("icims").listJobs(careerSite("icims", "careers.keysight.com"), "2026-11-09T00:00:00Z");
 assert.deepEqual(icimsJobs.map((j) => j.url), ["53254", "53300"].map((id) => `https://careers.keysight.com/jobs/${id}?lang=en-us`));
 assert.deepEqual(inSpain(icimsJobs), ["53254", "53300"], "a second location in Spain counts");
