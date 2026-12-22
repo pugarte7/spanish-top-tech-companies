@@ -182,7 +182,7 @@
   "dentsu-group": "https://dentsuaegis.wd3.myworkdayjobs.com/en-US/DAN_GLOBAL/?source=Dentsu",
   "derivco": "https://apply.workable.com/derivco/",
   "deutsche-bank": {"ats":"workday","board":"db/wd3/dbwebsite","query":"Spain"},
-  "deutsche-telekom": "https://careers.telekom.com/de",
+  "deutsche-telekom": {"ats":"eightfold","board":"growthhub.telekom.com/telekom-growthhub.com"},
   "devexpress": "https://www.devexpress.com/aboutus/careers/",
   "devo": {"ats":"rippling","board":"devo"},
   "devoteam": {"ats":"smartrecruiters","board":"Devoteam","country":"es"},
