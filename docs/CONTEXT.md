@@ -273,8 +273,18 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - Clients of the older protocol say who they are only in `initialize`, so
   their `Mcp-Session-Id` ends in `-cards` when they draw cards. It holds
   nothing about the person.
-- The site builder uses the same HTML for `/swipe/` with `web/swipe.js`.
-  The bare address previews recent jobs. A link with a fragment resolves
+- The site builder uses the same HTML for `/swipe/` with `web/swipe.js` and
+  `web/swipe.css`, which replace there what assumes a chat: the view the chats
+  get does not change with them.
+- `/swipe/?q=backend&lugar=madrid` searches on the page, for a person whose
+  agent has no MCP. `q` and `lugar` are optional, and with neither it shows
+  the newest jobs. The message it ends with holds each job's name and link
+  and must work in any agent: the MCP is only mentioned as an extra. Names
+  are the job boards' words, one line each and declared as data.
+- The page searches through `/mcp` as the client `stc-web`. Those calls are
+  `web_job_search` in PostHog, never `$mcp_tool_call`, so the home page's
+  count of agents' calls leaves them out.
+- A `/swipe/` link with a fragment is a chat's batch. It resolves
   through `POST /api/swipe` against the current index, in the original order.
   The shared store holds public IDs and match warnings for seven days after
   the last identical batch. Without it (including stdio), the fragment

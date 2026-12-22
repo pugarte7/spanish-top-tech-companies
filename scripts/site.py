@@ -911,15 +911,18 @@ LEGAL = {
              "When enabled, it uses a code derived from the IP address and client software for up to six "
              "hours and ten minutes after the last update. The MCP server does not send the IP address or this "
              "code to PostHog."),
-            ("Interactive job search", "Swipe links use public posting IDs and match warnings. Short links "
+            ("Interactive job search", "On the swipe page you can search by role and place. The search is part of "
+             "the page's address so that you can share it, so keep personal details out of it. The server counts it "
+             "apart from agents' searches, with the place and without the words for the role. "
+             "Links from a chat use public posting IDs and match warnings. Short links "
              "resolve for seven days after the last identical batch. They contain no search text, CV or selection. "
              "In chat and on the swipe page you can turn off usage "
-             "statistics in that view. With statistics on, PostHog counts selection, review, "
-             "requests to prepare drafts, the chat's response status and clicks to learn about Olfon. "
+             "statistics in that view. With statistics on, PostHog counts whether you searched, selection, review, "
+             "requests to prepare drafts, the chat's response status and clicks to learn about Olfon or to add the connector to Claude. "
              "A random code groups these steps for one view. These events include the number of "
              "jobs selected, never their details, your CV or your messages. Opening the Olfon beta "
              "shares only a campaign label with Olfon if statistics are on. In the browser, you can copy "
-             "a message with your selected IDs to paste into your chat."),
+             "a message with the jobs you chose to paste into your agent. It is on screen in full before you copy it."),
             ("Applying with your agent", "The server searches the index and reads public application forms. "
              "Keep your CV, answers and application documents with your agent. Its own privacy settings "
              "apply. Sign in to the employer’s portal yourself if needed. Review the full application and "
@@ -992,15 +995,18 @@ LEGAL = {
              "servidor está desactivado por defecto. Si se activa, usa un código derivado de la IP y del "
              "programa cliente durante un máximo de seis horas y diez minutos desde la última actualización. "
              "El servidor MCP no envía a PostHog ni la IP ni ese código."),
-            ("Buscador interactivo", "Los enlaces de swipe usan identificadores públicos de ofertas y avisos "
+            ("Buscador interactivo", "En la página de swipe puedes buscar por puesto y lugar. La búsqueda forma parte de "
+             "la dirección de la página para que puedas compartirla, así que no pongas en ella datos personales. El servidor "
+             "la cuenta aparte de las de los agentes, con el lugar y sin las palabras del puesto. "
+             "Los enlaces que llegan de un chat usan identificadores públicos de ofertas y avisos "
              "de coincidencia. Los enlaces cortos funcionan durante siete días desde la última tanda idéntica. "
              "No incluyen el texto de la búsqueda, tu CV ni tu selección. Puedes desactivar las estadísticas "
-             "de uso en el chat y en la página de swipe. Si están activadas, PostHog cuenta la selección, la revisión, las peticiones de "
-             "borradores, si el chat las recibe y los clics para conocer Olfon. Un código aleatorio "
+             "de uso en el chat y en la página de swipe. Si están activadas, PostHog cuenta si has buscado, la selección, la revisión, las peticiones de "
+             "borradores, si el chat las recibe y los clics para conocer Olfon o añadir el conector a Claude. Un código aleatorio "
              "agrupa los pasos de una misma vista. Estos eventos incluyen el número de ofertas "
              "marcadas, nunca sus datos, tu CV ni tus mensajes. Al abrir la beta de Olfon, el enlace "
              "solo incluye una etiqueta de campaña si las estadísticas están activadas. En el navegador "
-             "puedes copiar un mensaje con los identificadores elegidos para pegarlo en tu chat."),
+             "puedes copiar un mensaje con las ofertas elegidas para pegarlo en tu agente. Lo ves entero antes de copiarlo."),
             ("Aplicar con tu agente", "El servidor busca en el índice y lee formularios públicos. Conserva "
              "el CV, las respuestas y las candidaturas con tu agente. Se aplican sus ajustes de privacidad. "
              "Si el portal de la empresa exige iniciar sesión, hazlo tú. Revisa la candidatura completa y "
@@ -1089,17 +1095,26 @@ def aggregates(refresh: bool) -> tuple[dict, dict]:
 
 
 def write_swipe_page() -> None:
-    """Use the chat's swipe view, with local assets and no site analytics script."""
+    """The chat's swipe view with a search of its own (web/swipe.js), local
+    assets and no site analytics script. Its links are shared, so it says what
+    it is to whatever previews them."""
+    title = "Busca ofertas en tech y pásaselas a tu agente"
+    about = "Busca por puesto y lugar, guarda las que te interesen y copia el mensaje para tu agente. Gratis y sin registro."
     dest = OUT / "swipe"
     dest.mkdir()
     api = lib.ROOT / "api"
     shutil.copy(api / "_olfon.svg", dest / "olfon.svg")
     page = (api / "_jobs_app.html").read_text(encoding="utf-8")
     page = page.replace('<html lang="es">', '<html lang="es" data-swipe>')
-    page = page.replace("<head>", """<head>
+    page = page.replace("<head>", f"""<head>
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{title}">
+<meta property="og:description" content="{about}">
+{share_meta("es", title, "/swipe/")}
 <link rel="icon" href="/favicon.svg">""")
+    page = page.replace("</head>", f"<style>\n{(WEB / 'swipe.css').read_text(encoding='utf-8')}</style>\n</head>")
     page = page.replace("__LICENSE__", "Inter Tight – /fonts/OFL-InterTight.txt")
     page = page.replace("data:font/woff2;base64,__FONT__", "/fonts/InterTight-Variable.woff2")
     page = page.replace("__DM_LICENSE__", "DM Sans – /fonts/OFL-DMSans.txt")

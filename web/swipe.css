@@ -1,0 +1,37 @@
+/* What /swipe/ adds to the chat's view: the search and the message for any agent. */
+html { -webkit-tap-highlight-color:transparent; -webkit-text-size-adjust:100%; }
+button, .link { touch-action:manipulation; transition:transform 160ms cubic-bezier(0.23,1,0.32,1); }
+button:active:enabled, .link:active { transform:scale(.97); }
+
+#search { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto; gap:8px; margin-top:14px; }
+/* 16px: under it iOS zooms the page when the field takes the focus. */
+#search input { width:100%; min-width:0; height:46px; padding:0 14px; font-size:16px; cursor:text; appearance:none;
+  color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:12px; text-overflow:ellipsis; }
+#search input::placeholder { color:var(--grey); opacity:1; }
+#search input::-webkit-search-cancel-button, #search input::-webkit-calendar-picker-indicator { display:none !important; }
+#search input:focus-visible { outline-offset:0; }
+#search button { min-height:46px; padding:0 18px; gap:7px; font-weight:600; border-radius:12px; }
+#search ~ .deck-mode .heading { margin-top:20px; }
+.empty { min-height:180px; text-wrap:balance; }
+.end .actions { justify-content:center; }
+.end #undo { flex:none; width:44px; min-height:44px; }
+
+.review-list ~ textarea { min-height:168px; line-height:1.45; }
+.review-list ~ .offer { margin-top:14px; }
+.connector { border-top:1px solid var(--line); padding-top:16px; }
+.connector .link { flex:none; min-height:42px; padding:0 14px; }
+
+@media (max-width:620px) {
+  #search { gap:6px; margin-top:12px; }
+  #search input { padding:0 11px; }
+  #search button { width:46px; padding:0; }
+  #search button span { display:none; }
+}
+/* A tap leaves :hover on, and the button would stay black. */
+@media (hover:none) {
+  .primary:enabled:hover:not(#choose) { color:var(--paper); background:var(--blue); border-color:var(--blue); }
+}
+@media (prefers-reduced-motion:reduce) {
+  button, .link { transition:none; }
+  button:active:enabled, .link:active { transform:none; }
+}

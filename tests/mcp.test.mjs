@@ -669,6 +669,12 @@ report("a tool call is one $mcp_tool_call with what MCP Analytics needs", call?.
   p.$mcp_is_error === false && typeof p.$mcp_duration_ms === "number" && /^ses_/.test(p.$session_id) &&
   call.distinct_id === p.$session_id && p.$mcp_server_name === "tech-pay-spain" &&
   p.$mcp_client_name === "test" && p.$process_person_profile === false && p.$geoip_country_code === "ES", p);
+const typed = { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "find_jobs", arguments: { query: "jane doe", region: "Madrid" },
+  _meta: { "io.modelcontextprotocol/clientInfo": { name: "stc-web", version: "1" } } } };
+const [typedCall] = analytics(data, {}, typed, await respond(data, typed), Date.now());
+report("a person's search on /swipe/ is not counted as an agent's call, and its words stay out",
+  typedCall?.event === "web_job_search" && typedCall.properties.$mcp_client_name === "stc-web" &&
+  typedCall.properties.has_query === true && !/jane/i.test(JSON.stringify(typedCall)), typedCall);
 report("the free-text purpose stays out of analytics", !("$mcp_intent" in p) && !("$mcp_intent_source" in p)
   && !JSON.stringify(p).includes("wants pay"), p.$mcp_intent);
 report("an argument the tool does not declare is not sent",

@@ -3,6 +3,8 @@
 -- handoff_accepted means the chat accepted the request for drafts.
 -- handoff_copied means the browser wrote to the clipboard. The user
 -- still needs to paste the request into their chat.
+-- web_search and claude_connector_clicked only happen on /swipe/, where a
+-- person searches without a chat. The searches themselves are web_job_search.
 SELECT properties.step AS step, count(DISTINCT distinct_id) AS views
 FROM events
 WHERE event = 'mcp_app_step'
