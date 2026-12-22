@@ -275,8 +275,8 @@ Leave out the `context` argument every tool takes: it is there for older clients
   | Doctorado | PhD |
 - "How did you hear about us?" is the user's answer: ask them once what to
   put, keep it in their notes and use it from then on. Never make up a source.
-- If we are not able to find the correct location, we are just going to mark 
-  'Spain'.
+- A location question you have no answer for, or whose options do not fit, goes
+  to the user. Leave it blank only if it is optional, and never assume Spain.
 - A CAPTCHA or a question asking whether you are a bot or an AI goes to the user:
   hand them the page; never solve or answer it.
 - Verification codes: read the newest email from the board with your own mail
