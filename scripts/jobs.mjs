@@ -106,6 +106,10 @@ const MAX_TRIES = 4;
 const HOST_STRIKES = 5;
 /** Days a failing board's postings are carried over from the previous index. */
 const STALE_DAYS = 7;
+
+// Postings found closed since the last crawl. A push deploy opens each and
+// takes out the ones that are; the next crawl no longer brings them.
+const REPORTED = ["teamtailor:avantio.teamtailor.com:8694643"];
 /** Most application forms read in one run: each is a page in the cloud browser,
  * whose minutes are billed. A posting left over is read the next day. */
 const MAX_FORM_READS = 250;
@@ -385,6 +389,7 @@ export function throttled(issue) {
 }
 
 const boardKey = (failure) => `${failure.ats}:${failure.board}`;
+const boardOf = (job) => job.id.split(":").slice(0, 2).join(":");
 
 /**
  * Carries over, unchanged, the postings production's previous index had for
@@ -467,6 +472,45 @@ export function stampSeen(index, previous) {
     ...index,
     jobs: index.jobs.map(({ seen: _, ...job }) => job.posted_at ? job : { ...job, seen: before.get(job.id) ?? today }),
   };
+}
+
+/**
+ * For a push deploy, which reuses production's index: a company whose board
+ * changed since that crawl still has the old one's postings. When nobody can
+ * open those any more, they give way to the postings of its current board, the
+ * only one read. Old postings that still open wait for the next crawl.
+ */
+export async function onlyCurrent(index, companies, data, opts) {
+  const listed = new Set(companies.map(boardKey));
+  const left = [...new Set(index.jobs.map(boardOf))].filter((key) => !listed.has(key));
+  if (!left.length) return index;
+  const { findDown } = await import("../lib/ats/applyPage.js");
+  const down = await findDown(index, { boards: left, pauseMs: opts.pause * 1000 });
+  if (!down.size) return index;
+  const gone = index.jobs.filter((job) => down.has(boardOf(job)));
+  const names = new Set(gone.map((job) => job.company));
+  // A deploy pays for no browser.
+  delete process.env.BROWSER_USE_API_KEY;
+  const read = await crawl({ companies: companies.filter((c) => names.has(c.name)) }, data, await loadAts(), { ...opts, minutes: 3 });
+  const jobs = index.jobs.filter((job) => !down.has(boardOf(job)));
+  const ids = new Set(jobs.map((job) => job.id));
+  const added = read.index.jobs.filter((job) => !ids.has(job.id));
+  log(`  board changed: ${[...names].join(", ")}, ${gone.length} postings nobody can open out, ${added.length} in` +
+      read.failures.map((f) => `; ${f.ats}:${f.board} not read (${f.code})`).join(""));
+  return stampSeen({ ...index, jobs: sortJobs([...jobs, ...added]) }, index);
+}
+
+/** Without the postings of `ids` that nobody can open any more; the rest of their boards stays. */
+export async function withoutClosed(index, ids, opts) {
+  const { findDown } = await import("../lib/ats/applyPage.js");
+  const closed = new Set();
+  for (const job of index.jobs.filter(({ id }) => ids.includes(id))) {
+    const down = await findDown({ ...index, jobs: [job] }, { boards: [boardOf(job)], pauseMs: opts.pause * 1000 });
+    if (!down.size) continue;
+    closed.add(job.id);
+    log(`  reported closed, left out: ${job.company} (${job.id}) ${[...down.values()]}`);
+  }
+  return closed.size ? { ...index, jobs: index.jobs.filter(({ id }) => !closed.has(id)) } : index;
 }
 
 const hostOf = (url) => { try { return new URL(url).hostname; } catch { return ""; } };
@@ -656,11 +700,22 @@ async function main() {
     return;
   }
 
+  // Says who is asking: these reads are the site's.
+  process.env.ATS_USER_AGENT ??= `spanishtoptechcompanies-jobs/${VERSION} (+${SITE}; daily job index)`;
+  process.env.ATS_LOG_LEVEL ??= "error";
+
   if (opts.reuse > 0) {
     const prior = await previous(opts.previous);
     const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (reused) {
-      const kept = await onlyOpen(reused, opts);
+      let kept = await onlyOpen(reused, opts);
+      try {
+        const { companies } = JSON.parse(readFileSync(opts.boards, "utf8"));
+        kept = await onlyCurrent(kept, companies, JSON.parse(readFileSync(opts.data, "utf8")), opts);
+      } catch (error) {
+        log(`boards that changed not looked at: ${error.message}`);
+      }
+      kept = await withoutClosed(kept, REPORTED, opts);
       await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);
@@ -675,9 +730,6 @@ async function main() {
   try {
     const boardsList = JSON.parse(readFileSync(opts.boards, "utf8"));
     const data = JSON.parse(readFileSync(opts.data, "utf8"));
-    // Says who is asking: this crawl is the site's.
-    process.env.ATS_USER_AGENT ??= `spanishtoptechcompanies-jobs/${VERSION} (+${SITE}; daily job index)`;
-    process.env.ATS_LOG_LEVEL ??= "error";
     const direct = existsSync(opts.browser) ? JSON.parse(readFileSync(opts.browser, "utf8")) : [];
     cloud.readDirectly(direct);
     log(cloud.browserEnabled()

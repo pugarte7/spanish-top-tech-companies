@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { test, beforeEach, afterEach } from "node:test";
 import { findDown, openPosting } from "../lib/ats/applyPage.js";
-import { carryOver, leaveOut, refusedUs } from "../scripts/jobs.mjs";
+import { readFileSync } from "node:fs";
+import { carryOver, leaveOut, onlyCurrent, refusedUs, withoutClosed } from "../scripts/jobs.mjs";
 import { updateHistory } from "../api/_history.js";
 
 const real = globalThis.fetch;
@@ -116,4 +117,39 @@ test("down, refused and back: what each crawl shows", async () => {
   assert.equal(fourth.boards.down, undefined);
   const back = updateHistory(fourth, third, { ...log, as_of: third.generated_at }, consulted, failures.slice(1));
   assert.deepEqual(back.events.map((e) => [e.id, e.type]), [[down.id, "reopened"], [fresh.id, "added"]]);
+});
+
+test("a push deploy follows a company to its new board only when the old postings do not open", async () => {
+  process.env.ATS_MIN_INTERVAL_MS = "0";
+  const data = JSON.parse(readFileSync("data/data.json", "utf8"));
+  const list = [{ name: "Moved", ats: "greenhouse", board: "moved-new", tier: "A", tags: [] },
+                { name: "Still", ats: "greenhouse", board: "still-new", tier: "A", tags: [] },
+                { name: "fine.example", ats: "icims", board: "fine.example", tier: "A", tags: [] }];
+  const old = [1, 2].map((n) => job("moved.example", n, { company: "Moved" }));
+  const [still, fine] = [job("still.example", 3, { company: "Still" }), job("fine.example", 4)];
+  const today = index([...old, still, fine], {});
+  answers = { "moved.example": movedTo("https://new.example/careers"), "still.example": answer(200), "fine.example": answer(500),
+    "boards-api.greenhouse.io": (url) => Response.json(url.includes("moved-new") ? { jobs: [{ id: 9, title: "Backend Engineer",
+      location: { name: "Valencia, Spain" }, absolute_url: "https://new.example/jobs/9", first_published: "2026-12-01T00:00:00Z", content: "" }] } : {}) };
+  const after = await onlyCurrent(today, list, data, { pause: 0, concurrency: 2 });
+  assert.deepEqual(after.jobs.map((j) => j.id).sort(), ["greenhouse:moved-new:9", fine.id, still.id].sort());
+  assert.equal(after.generated_at, today.generated_at);
+  assert.ok(!asked.some((u) => String(u).includes("still-new") || String(u).includes("fine.example")), "no other board is read");
+
+  answers["boards-api.greenhouse.io"] = answer(403);
+  const unread = await onlyCurrent(today, list, data, { pause: 0, concurrency: 2, backoffMs: 1 });
+  assert.deepEqual(unread.jobs.map((j) => j.id).sort(), [fine.id, still.id].sort(), "a new board that fails brings nothing, and the dead links still go");
+  asked = [];
+  const same = index([fine], {});
+  assert.equal(await onlyCurrent(same, list, data, { pause: 0 }), same);
+  assert.equal(asked.length, 0, "with every board in the list nothing is opened");
+});
+
+test("a posting reported closed leaves alone, and only if it is", async () => {
+  const [closed, open, blocked] = [1, 2, 3].map((n) => job("a.example", n));
+  const today = index([closed, open, blocked], {});
+  answers["a.example"] = (url) => new Response("", { status: { 1: 410, 2: 200, 3: 403 }[/jobs\/(\d)/.exec(url)[1]] });
+  const after = await withoutClosed(today, [closed.id, open.id, blocked.id, "gone:x:1"], { pause: 0 });
+  assert.deepEqual(after.jobs, [open, blocked]);
+  assert.equal(await withoutClosed(today, [open.id], { pause: 0 }), today);
 });
