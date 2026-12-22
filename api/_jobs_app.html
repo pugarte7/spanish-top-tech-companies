@@ -381,7 +381,8 @@ function safeLink(value) {
 // speed it had (at least 4.5 widths a second, about 300 ms); otherwise a spring brings it back.
 // It can be caught again in flight. With reduced motion: no tilt, and it fades where it is.
 const SLOP = 8; // px before the gesture says which way it goes; vertical leaves it to the page
-const FLICK = 500; // px/s
+const FLICK = 400; // px/s
+const TAKEN = 12; // px: enough to go by when the phone takes the touch away halfway
 const TILT = 10; // degrees at a whole card width, never past 12
 const BACK = { duration: 0.35, bounce: 0.15 }; // after a drag: a little bounce, a force was applied
 const CALM = { duration: 0.25, bounce: 0 }; // the same with reduced motion
@@ -400,9 +401,9 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeave = () => {}, onGone = () => {}, dragging = "" } = {}) {
   const says = [...el.querySelectorAll("[data-say]")];
   let x = 0, v = 0, target = 0, spring = BACK, mode = "rest", raf = 0, last = 0, fade = null, out = 0, committed = false, exit = 0;
-  let id = null, sx = 0, sy = 0, x0 = 0, lock = null, samples = [];
+  let id = null, sx = 0, sy = 0, dy = 0, x0 = 0, lock = null, samples = [];
   const width = () => el.offsetWidth || 1;
-  const line = () => Math.min(160, Math.max(96, width() * 0.3));
+  const line = () => Math.min(160, Math.max(80, width() * 0.25));
   // how far it travels to be out of sight: past the edge of the page that clips it, and a little more
   // for its tilted corners
   const away = (dir) => {
@@ -494,7 +495,7 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
     const moving = mode !== "rest";
     stop();
     if (el.style.opacity) el.style.opacity = "";
-    id = e.pointerId; sx = e.clientX; sy = e.clientY; x0 = x; samples = [[e.timeStamp, x]]; lock = null;
+    id = e.pointerId; sx = e.clientX; sy = e.clientY; dy = 0; x0 = x; samples = [[e.timeStamp, x]]; lock = null;
     if (moving) grab(); // caught in flight: it is a drag from the first pixel
   }, { signal });
 
@@ -508,7 +509,8 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
 
   el.addEventListener("pointermove", (e) => {
     if (e.pointerId !== id) return;
-    const dx = e.clientX - sx, dy = e.clientY - sy;
+    const dx = e.clientX - sx;
+    dy = e.clientY - sy;
     if (!lock) {
       if (Math.hypot(dx, dy) < SLOP) return;
       if (Math.abs(dx) <= Math.abs(dy)) { id = null; return; } // the page scrolls; the card stays
@@ -519,6 +521,14 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
     while (samples.length > 2 && e.timeStamp - samples[0][0] > 100) samples.shift();
     paint();
   }, { signal });
+  // A thumb draws an arc. Once it goes sideways the page must not start to scroll halfway: iOS
+  // would cancel the touch, and touch-action alone does not stop it. It listens best to the first
+  // moves, so a clear one is claimed before SLOP.
+  el.addEventListener("touchmove", (e) => {
+    if (id === null || !e.cancelable) return;
+    const dx = Math.abs(e.touches[0].clientX - sx), across = dx >= 4 && dx > 1.5 * Math.abs(e.touches[0].clientY - sy);
+    if (lock === "x" || across) e.preventDefault();
+  }, { signal, passive: false });
 
   const end = (e) => {
     if (e.pointerId !== id) return;
@@ -532,10 +542,15 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
       el.addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => el.removeEventListener("click", swallow, { capture: true }), 0);
     }
-    if (e.type === "pointercancel") return back(0);
     const [t0, xa] = samples[0];
     const [t1, xb] = samples[samples.length - 1];
     const speed = t1 - t0 > 0 && e.timeStamp - t1 < 60 ? ((xb - xa) / (t1 - t0)) * 1000 : 0; // px/s
+    if (e.type === "pointercancel") {
+      // Nobody let go: the app around the page took the touch, and no more of it will arrive.
+      // A clear sideways move counts as the swipe it was; anything else goes back.
+      const clear = Math.abs(x) >= TAKEN && Math.abs(x) > Math.abs(dy) * 1.2 && speed * x >= 0;
+      return clear ? leave(Math.sign(x), speed) : back(0);
+    }
     const flick = Math.abs(speed) > FLICK && Math.abs(x) > 16 && Math.sign(speed) === Math.sign(x);
     const far = Math.abs(x) >= line() && !(Math.abs(speed) > FLICK && Math.sign(speed) !== Math.sign(x));
     if (flick || far) leave(Math.sign(x), speed);

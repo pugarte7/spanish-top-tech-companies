@@ -100,6 +100,28 @@ try {
   assert.equal(await app.locator("#review").count(),0);
   await app.locator("#undo").click();
   await app.locator('#job[data-index="0"]').waitFor();
+  // A phone app can take the touch away halfway, to scroll its chat: iOS then
+  // sends pointercancel. A clear sideways move still counts; a hint of one does not.
+  const taken = (dx,dy) => job.evaluate((el,[dx,dy]) => {
+    const at = (type,k) => el.dispatchEvent(new PointerEvent(type,{pointerId:77,pointerType:"touch",isPrimary:true,
+      bubbles:true,cancelable:true,clientX:200+dx*k,clientY:300+dy*k}));
+    at("pointerdown",0); at("pointermove",.5); at("pointermove",1);
+    const touch = new Touch({identifier:1,target:el,clientX:200+dx,clientY:300+dy});
+    const held = !el.dispatchEvent(new TouchEvent("touchmove",{touches:[touch],bubbles:true,cancelable:true}));
+    at("pointercancel",0);
+    return held;
+  },[dx,dy]);
+  // Held while it is still coming back, it would be a drag from the first pixel.
+  const still = async () => { while (await job.evaluate(el => el.style.transform)) await page.waitForTimeout(50); };
+  await still();
+  assert.equal(await taken(6,40),false);
+  assert.equal(await taken(-9,2),true);
+  await still();
+  assert.equal(await job.getAttribute("data-index"),"0");
+  assert.equal(await taken(-30,12),true);
+  await app.locator('#job[data-index="1"]').waitFor();
+  await app.locator("#undo").click();
+  await app.locator('#job[data-index="0"]').waitFor();
   assert.doesNotMatch(await app.locator("main").textContent(),/350/);
   await job.locator("a").click();
   await page.waitForFunction(() => window.messages.some(m => m.method === "ui/open-link"));

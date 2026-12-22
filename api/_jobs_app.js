@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 import { appToken } from "./_track.js";
 
-const uri = "ui://jobs/explorer-v14.html";
+const uri = "ui://jobs/explorer-v15.html";
 // Existing conversations and cached tool lists may still request a previous URI.
-const readable = new Set([uri, ...[7, 8, 9, 10, 11, 12, 13].map(v => `ui://jobs/explorer-v${v}.html`)]);
+const readable = new Set([uri, ...[7, 8, 9, 10, 11, 12, 13, 14].map(v => `ui://jobs/explorer-v${v}.html`)]);
 const analyticsOrigin = "https://spanishtoptechcompanies.com";
 const mimeType = "text/html;profile=mcp-app";
 const template = resourceUri => ({ ui: { resourceUri }, "openai/outputTemplate": resourceUri });
@@ -23,7 +23,7 @@ export const jobsResource = {
 // address listed there (/api/mcp/directory) serves the view without the Olfon
 // offer, under a URI of its own because hosts cache by URI.
 const directoryUri = uri.replace("explorer-", "explorer-directory-");
-const directoryReadable = new Set([directoryUri, ...[12, 13].map(v => `ui://jobs/explorer-directory-v${v}.html`)]);
+const directoryReadable = new Set([directoryUri, ...[12, 13, 14].map(v => `ui://jobs/explorer-directory-v${v}.html`)]);
 export const directoryUI = template(directoryUri);
 // OpenAI wants the app's domain on a listed view. Its own key, since Claude
 // refuses a site URL in ui.domain.
