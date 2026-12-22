@@ -259,6 +259,11 @@ pauses the refresh until its "Refresh paused" issue is closed.
   `scripts/guide_check.py` holds the rules, and CI runs it on the pull request.
   A topic whose pull request was closed is not written again. It does nothing
   without the secret `CLAUDE_CODE_OAUTH_TOKEN`.
+- `seo.yml` (Mondays) opens an issue with the week's search report
+  (`scripts/seo_report.py`): whether search engines and assistants can read
+  the site, visits and copies of the MCP's address by page (secret
+  `POSTHOG_PERSONAL_API_KEY`, `query:read`) and Google searches with no page
+  of their own (`ops/search-console.sh`). The issue is public: counts only.
 - `visibility.yml` (Mondays) asks NiubiGEO, a paid outside service, how often AI
   assistants name the site, and keeps the report as an artifact. It does
   nothing without the secret `NIUBIGEO_API_KEY`.

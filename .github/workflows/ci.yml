@@ -31,6 +31,9 @@ jobs:
       - name: Guides are written and published by the rules
         run: python3 tests/test_guides.py
 
+      - name: Weekly search report
+        run: python3 tests/test_seo_report.py
+
       # Opens the guide's links, so only on a guide's own branch.
       - name: The new guide follows the brief
         if: startsWith(github.head_ref || github.ref_name, 'guide')
