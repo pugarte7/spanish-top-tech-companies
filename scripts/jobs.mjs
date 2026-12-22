@@ -195,6 +195,7 @@ function salary(comp) {
  * in Spain could take it. `location` is lib/ats's ranking/location module,
  * `known` the role slugs data.json has, which the posting's roles come from. */
 export function entry(job, board, slug, location, known = new Set()) {
+  if (isTest({ title: job.title, company: board.name, id: `${job.ats}:${job.board}:` })) return null;
   const classes = openToSpain(job, location.analyzeLocation);
   if (!classes) return null;
   // A board that is here for its remote postings (data/remote-boards.json)
@@ -232,6 +233,22 @@ export function entry(job, board, slug, location, known = new Set()) {
   // Shop, warehouse and hospitality postings are not listed.
   if (frontline(row.title, read.roles)) return null;
   return { ...row, ...read };
+}
+
+/** An employer's trial of its own system, by the board's name or address or by
+ * the title. "Test Lead", "Engineer in Test" and "Banco de Prueba" are jobs,
+ * and SandboxAQ and The Sandbox employers. */
+const SANDBOX = /^(?!the\W*sandbox).*[a-z].*sandbox\W*\d*$/i;
+const TEST_TITLE = new RegExp(["^\\W*(?:my )?test(?: job| posting|\\W*\\d*$)", "^\\W*template job description\\b", "\\btpl_",
+  "^\\W*prueba\\b(?! de\\b)", "(?<!\\bde )\\bprueba\\W*\\d*$", "\\b(?:do not apply|no inscribirse)\\b"].join("|"), "i");
+export const isTest = ({ title, company, id }) =>
+  SANDBOX.test(company) || SANDBOX.test(id.split(":")[1]) || TEST_TITLE.test(title);
+
+/** For a deploy that reuses production's index, which may still hold some. */
+export function withoutTests(index) {
+  const tests = index.jobs.filter(isTest);
+  for (const job of tests) log(`  a test, left out: ${job.company}: ${job.title} (${job.id})`);
+  return tests.length ? { ...index, jobs: index.jobs.filter((job) => !tests.includes(job)) } : index;
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>
@@ -742,7 +759,7 @@ async function main() {
     const prior = await previous(opts.previous);
     const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (reused) {
-      let kept = await onlyOpen(reused, opts);
+      let kept = await onlyOpen(withoutTests(reused), opts);
       try {
         const { companies } = JSON.parse(readFileSync(opts.boards, "utf8"));
         kept = await onlyCurrent(kept, companies, JSON.parse(readFileSync(opts.data, "utf8")), opts);
