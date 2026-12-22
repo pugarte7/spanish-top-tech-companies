@@ -17,7 +17,7 @@
 
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
-import { jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
+import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
 import { cardContext, swipeUrl } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
@@ -2172,16 +2172,19 @@ async function answer(data, id, method, params, version, env) {
   if (method === "server/discover" && version === MODERN)
     return ok({ ...modern, supportedVersions: SUPPORTED, capabilities: { tools: {}, resources: {} },
                 instructions: data.instructions, ...cache });
-  if (method === "resources/list") return ok({ ...modern, resources: [jobsResource], ...cache });
+  if (method === "resources/list") return ok({ ...modern, resources: [env.directory ? directoryResource : jobsResource], ...cache });
   if (method === "resources/templates/list") return ok({ ...modern, resourceTemplates: [], ...cache });
   if (method === "resources/read") {
     if (typeof params.uri !== "string") return error(id, INVALID_PARAMS, "Expected a resource URI");
-    const resource = readJobsApp(params.uri);
+    const resource = readJobsApp(params.uri, env.directory);
     if (!resource) return error(id, -32002, "Resource not found");
     return ok({ ...modern, contents: [resource], ...cache });
   }
-  if (method === "tools/list")
-    return ok({ ...modern, tools: env.catalog ?? tools(data, env), ...cache });
+  if (method === "tools/list") {
+    const listed = env.catalog ?? tools(data, env);
+    return ok({ ...modern, tools: env.directory
+      ? listed.map(t => t._meta === jobsUI ? { ...t, _meta: directoryUI } : t) : listed, ...cache });
+  }
   if (method === "tools/call") return callTool(data, id, params, modern, env);
   // This revision removed ping, and Hermes Agent still sends one every 180 seconds to keep a
   // server alive. Told it is no method, it lists the tools instead, 16 KB each time: 36,136
@@ -2399,7 +2402,7 @@ function validationField(text) {
 
 // Calls of one MCP connection share its session id. No web ID is sent
 // to the server. An optional source is shared by everyone from a post.
-export function analytics(data, headers, msg, out, started, sessionId = null, via = null) {
+export function analytics(data, headers, msg, out, started, sessionId = null, via = null, directory = false) {
   const messages = Array.isArray(msg) ? msg : [msg];
   const replies = new Map((Array.isArray(out) ? out : [out]).filter(isObject).map((r) => [r.id, r]));
   const session = `ses_${sessionId ?? uuidv7()}`;
@@ -2408,6 +2411,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null, vi
     $mcp_server_name: SERVER.name, $mcp_server_version: SERVER.version,
     $mcp_session_linked: sessionId !== null, internal: internalRequest(headers),
     stc_campaign: ["linkedin_remote", "linkedin_salary"].includes(via) ? via : undefined,
+    stc_address: directory ? "directory" : "mcp",
     client: clientFamily(headers["user-agent"]),
     $mcp_client_user_agent: cut(headers["user-agent"]),
     $mcp_vendor_client: cut(headers["x-anthropic-client"]),
@@ -2557,6 +2561,9 @@ async function loadHistory(url) {
   return history;
 }
 
+// The address given to the plugin directories: the same server, no offer in the cards.
+const DIRECTORY = /^\/api\/mcp\/directory\/?$/;
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -2577,7 +2584,7 @@ export default {
       const blocked = decision.action === "block";
       const data = blocked ? null : await requestData(url, method);
       const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url),
-        appToken: internalRequest(headers) ? null : appToken };
+        appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname) };
       if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
         env.catalog = catalog ??= tools(data, env);
       const [status, body] = blocked
@@ -2589,7 +2596,7 @@ export default {
         ? { "Retry-After": String(decision.retry), "Cache-Control": "no-store" }
         : session.minted && status === 200 ? { "Mcp-Session-Id": session.id } : {});
       try {
-        const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id, url.searchParams.get("via"));
+        const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id, url.searchParams.get("via"), env.directory);
         const sample = requestSample(headers, method, decision, status, Date.now() - started,
           () => body ? Buffer.byteLength(JSON.stringify(body)) : 0, internalRequest(headers));
         if (sample) events.push(event("mcp_request", { ...origin(headers), ...sample }));

@@ -60,7 +60,7 @@ function route(request, url) {
   const path = url.pathname;
   // A function's address with a slash after it is the same address.
   const api = path.startsWith("/api/") ? path.replace(/\/$/, "") : path;
-  if (/^\/(?:api\/)?mcp\/?$/.test(path)) return mcp.fetch(request);
+  if (/^\/(?:(?:api\/)?mcp|api\/mcp\/directory)\/?$/.test(path)) return mcp.fetch(request);
   if (api === "/api/swipe") return swipeResponse(request, () => loadJobs(url));
   if (api === "/api/calls") return calls.fetch(request);
   if (api === "/api/stars") return stars.fetch(request);

@@ -298,6 +298,28 @@ for (const version of [7, 8, 9, 10, 11]) {
     uri !== resource.uri && previous.uri === uri && previous.text === appDocument.text &&
     !Object.hasOwn(previous._meta.ui, "domain"));
 }
+// What the plugin directories get: the same server and view, without the offer.
+const directoryReply = (method, params = {}) => answer(data, { jsonrpc: "2.0", id: 1, method, params },
+  { jobs: index, companies: table, directory: true });
+const directoryResource = (await directoryReply("resources/list")).result.resources[0];
+const directoryDocument = (await directoryReply("resources/read", { uri: directoryResource.uri })).result.contents[0];
+const directoryTools = (await directoryReply("tools/list")).result.tools;
+report("the directories' address lists the same tools with a view of its own",
+  directoryResource.uri !== resource.uri &&
+  directoryTools.find(t => t.name === "find_jobs")._meta.ui.resourceUri === directoryResource.uri &&
+  JSON.stringify(directoryTools.map(({ _meta, ...t }) => t)) ===
+    JSON.stringify((await appReply("tools/list")).result.tools.map(({ _meta, ...t }) => t)));
+report("that view carries no offer, and the one at /mcp keeps it",
+  !/olfon\.com|Usar Olfon|<\/?offer>/.test(directoryDocument.text) && directoryDocument.text.includes('id="job"') &&
+  appDocument.text.includes("https://olfon.com/") &&
+  (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
+const readAt = async path => (await (await mcp.fetch(new Request("https://x" + path, { method: "POST",
+  headers: h("2026-07-28", "resources/list"), body: body(modern("resources/list")) }))).json()).result.resources[0].uri;
+report("only the directories' view names its domain, in OpenAI's key", !Object.hasOwn(directoryDocument._meta.ui, "domain") &&
+  directoryDocument._meta["openai/widgetDomain"] === "https://spanishtoptechcompanies.com" &&
+  !Object.hasOwn(appDocument._meta, "openai/widgetDomain"));
+report("the address picks the view", await readAt("/mcp") === resource.uri && await readAt("/api/mcp") === resource.uri &&
+  await readAt("/api/mcp/directory") === directoryResource.uri && await readAt("/api/mcp/directory/") === directoryResource.uri);
 report("only known UI URIs can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
   (await appReply("resources/read", { uri: resource.uri + "?other" })).error.code === -32002 &&
   (await appReply("resources/read")).error.code === -32602 && !(await appReply("resources/templates/list")).result.resourceTemplates.length);
