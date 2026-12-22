@@ -189,7 +189,7 @@
   "bamboohr:data4": {"name": "Data4", "ats": "bamboohr", "board": "data4", "via": "tech", "seen": "2026-12-19"},
   "bamboohr:gitkraken": {"name": "GitKraken", "ats": "bamboohr", "board": "gitkraken", "via": "tech", "seen": "2026-12-19"},
   "bamboohr:integrity360": {"name": "Integrity360", "ats": "bamboohr", "board": "integrity360", "via": "tech", "seen": "2026-12-19"},
-  "bamboohr:jobandtalent": {"name": "Job&Talent", "ats": "bamboohr", "board": "jobandtalent", "web": "https://www.jobandtalent.es", "via": "vetted", "seen": "2026-12-22"},
+  "bamboohr:jobandtalent": {"name": "Job&Talent", "ats": "bamboohr", "board": "jobandtalent", "web": "https://www.jobandtalent.es", "via": "vetted", "seen": "2026-12-22", "levels": "jobandtalent", "second": true},
   "bamboohr:lifebit": {"name": "Lifebit", "ats": "bamboohr", "board": "lifebit", "via": "pay", "seen": "2026-12-19"},
   "bamboohr:plugandplaytechcenter": {"name": "Plug and Play Tech Center", "ats": "bamboohr", "board": "plugandplaytechcenter", "via": "tech", "seen": "2026-12-19"},
   "bamboohr:prlab": {"name": "PR Lab", "ats": "bamboohr", "board": "prlab", "via": "pay", "seen": "2026-12-19"},

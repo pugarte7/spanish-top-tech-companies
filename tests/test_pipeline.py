@@ -1022,6 +1022,7 @@ def test_job_boards_follow_the_ranking() -> None:
                 "ashby:delta": {"name": "Delta", "ats": "ashby", "board": "delta", "via": "pay"},
                 "ashby:gamma-hq": {"name": "GAMMA Inc", "ats": "ashby", "board": "gamma-hq", "levels": "gamma"},
                 "ashby:beta": {"name": "Beta", "ats": "ashby", "board": "beta", "levels": "beta"},
+                "bamboohr:beta-hq": {"name": "Beta HQ", "ats": "bamboohr", "board": "beta-hq", "levels": "beta", "second": True},
                 "lever:epsilon": {"name": "Epsilon", "ats": "lever", "board": "epsilon", "region": "eu", "web": "https://epsilon.es"},
                 "greenhouse:acme": {"name": "Acme Corp", "ats": "greenhouse", "board": "acme"}}))
             with_remote = site_build.job_boards(data, site_build.company_cells(tables))
@@ -1036,9 +1037,10 @@ def test_job_boards_follow_the_ranking() -> None:
                 {"name": "ClickHouse", "ats": "ashby", "board": "clickhouse", "remote": True, "tags": ["remote"]}])
         finally:
             site_build.AGGREGATES = original
-    check("remote boards join untiered, under the site's name, behind a company's own board",
+    check("remote boards join untiered, under the site's name, behind a company's own board unless marked `second`",
           [c for c in with_remote["companies"] if c.get("remote")],
-          [{"name": "Delta", "ats": "ashby", "board": "delta", "remote": True, "tags": ["remote"]},
+          [{"name": "Beta", "ats": "bamboohr", "board": "beta-hq", "remote": True, "tags": ["remote"]},
+           {"name": "Delta", "ats": "ashby", "board": "delta", "remote": True, "tags": ["remote"]},
            {"name": "Epsilon", "ats": "lever", "board": "epsilon", "remote": True, "tags": ["remote"], "region": "eu"},
            {"name": "Gamma", "ats": "ashby", "board": "gamma-hq", "remote": True, "tags": ["remote"]}])
     check("and change nothing else", [c for c in with_remote["companies"] if not c.get("remote")],
