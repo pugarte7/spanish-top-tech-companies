@@ -158,13 +158,14 @@ const conflicting = { ...jobs, jobs: [
   { ...c, title: "Analista | Presencial Madrid" }, job(4, [], { title: "Analista 100% remoto", workplace: "hybrid" }),
 ] };
 const fixed = uniqueIndex(conflicting);
-assert.deepEqual(fixed.jobs.map(j => j.workplace), ["hybrid", "remote", "onsite", "hybrid"]);
+assert.deepEqual(fixed.jobs.map(j => j.workplace), ["hybrid", "remote", "onsite", "remote"], "a title that says 100% remote wins over the board's box");
+assert.deepEqual(fixed.jobs[3].workplace_conflict, { source: "index", workplace: "hybrid" });
 assert.equal(fixed.jobs[0].workplace_conflict.workplace, "remote");
 assert.equal(fixed.jobs[1].workplace_source, "title");
 assert.deepEqual(uniqueIndex(JSON.parse(JSON.stringify(fixed))), fixed);
-assert.deepEqual(ids(await call("find_jobs", { remote: true }, { ...env, jobs: conflicting })), [b.id]);
+assert.deepEqual(ids(await call("find_jobs", { remote: true }, { ...env, jobs: conflicting })), [b.id, fixed.jobs[3].id]);
 const corrected = updateHistory(fixed, null, updateHistory(conflicting, null, null, new Set()), new Set());
-assert.equal(corrected.daily[0].remote, 1);
+assert.equal(corrected.daily[0].remote, 2);
 assert.deepEqual(corrected.events, []);
 // A local search may also take nationwide remote work. European and
 // global labels by themselves only qualify with explicit opt-in.
@@ -355,6 +356,24 @@ for (const options of [{}, { compact: true }, { fields: ["salary"] }]) {
 }
 for (const tool of ["get_jobs", "compare_jobs"])
   assert.equal((await call(tool, { ids: [wd.id] }, mixed([wd]))).results[0].manual_step, "sign_in");
+// A site that usually asks for an account or a CAPTCHA says so everywhere, as a habit
+// and not a requirement, and its postings stay where they were.
+const asks = { "successfactors:acme:9": "account", "phenom:acme:9": "account", "amazon:amazon:9": "account",
+  "icims:acme:9": "account", "radancy:acme:9": "account", "jsonapi:revolut:9": "captcha",
+  "jsonapi:mckinsey:9": undefined, "bamboohr:acme:9": undefined };
+for (const [id, often] of Object.entries(asks)) {
+  const usual = { ...b, id, ats: id.split(":")[0] }, plain = { ...b, id: "lever:acme:9", ats: "lever" };
+  for (const options of [{}, { compact: true }, { fields: ["salary"] }]) {
+    const response = await call("find_jobs", options, mixed([usual, a, c]));
+    const row = flatJobs(response).find(j => j.id === id);
+    assert.equal(row.often_asks, often, id);
+    assert(!row.manual_step && !row.account_required, id);
+    assert.equal(/never leave a posting out.*Never ask for or type a password/.test(response.often_asks_note ?? ""), Boolean(often), id);
+    const order = r => flatJobs(r).map(j => [j.rank, j.id === id || j.id === plain.id ? "it" : j.id]);
+    assert.deepEqual(order(response), order(await call("find_jobs", options, mixed([plain, a, c]))), id);
+  }
+  assert.equal((await call("get_jobs", { ids: [id] }, mixed([usual]))).results[0].often_asks, often, id);
+}
 const teams = Array.from({ length: 10 }, (_, n) => job(n + 11, ["python"], {
   company: n < 6 ? "First" : "Team " + n,
   salary: { ...a.salary, min: 70000 - n * 1000, max: 90000 - n * 1000 }, posted_at: a.posted_at,

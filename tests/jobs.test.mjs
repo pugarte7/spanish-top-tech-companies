@@ -1617,3 +1617,113 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
   assert.deepEqual(Object.keys(front).map((t) => frontline(t)), Object.values(front));
   assert.equal(frontline("Store Manager", ["sales"]), false, "a title with a role is kept");
 }
+
+// An employer's trial of its own system is not a job, and jobs about tests are.
+{
+  const { entry, isTest, withoutTests } = await import("../scripts/jobs.mjs");
+  const at = (title, company = "Acme", board = "acme") => ({ id: `smartrecruiters:${board}:1`, title, company });
+  for (const title of ["My Test Job for SHRS Spain - 26.06.2024", "PRUEBA 2 ESTHER", "Prueba Encuesta", "Copy of TPL_SHRS_SPAIN_ES",
+    "Experto 3D Experience - Prueba", "Programador/a java prueba", "Template Job Description 1 1", "Test", "Backend Engineer - do not apply"]) assert.ok(isTest(at(title)), title);
+  for (const title of ["Test Lead Sap", "Software Engineer in Test", "Test Manager", "Ingeniero/a Test", "Engineering Manager, Sandbox", "Test Scheduling Engineer",
+    "Dummy Preparation  Technician- Passive Safety", "Ingeniero/a RF y Bancos de Prueba", "Desarrollador/a LabVIEW para Bancos de Prueba",
+    "Profesionales de pruebas de Radiofrecuencia", "Copy of English Teacher", "Test Bench Technician", "Prueba de Concepto Engineer"]) assert.ok(!isTest(at(title)), title);
+  assert.ok(isTest(at("Programador", "SopraSteriaSandbox", "soprasteria2")));
+  assert.ok(isTest(at("Dev Back-End H/F", "Rhaegal", "rhaegalsandbox")));
+  for (const [company, board] of [["SandboxAQ", "sandboxaq"], ["The Sandbox", "thesandbox"], ["Sandbox", "sandbox"]]) assert.ok(!isTest(at("Engineer", company, board)), company);
+  const kept = withoutTests({ jobs: [at("Prueba salario"), at("Test Manager")], boards: {} });
+  assert.deepEqual(kept.jobs.map((job) => job.title), ["Test Manager"]);
+  assert.equal(entry({ ats: "smartrecruiters", board: "rhaegalsandbox", title: "Dev" }, { name: "Rhaegal" }, null, null), null, "discovery finds nothing in it");
+}
+
+// The labels read from the title and the place.
+{
+  const { regionsOf, titleRoles, seniorityOf, townOf, workplaceEvidence } = await import("../api/_classify.js");
+  const { payMeant, relabel } = await import("../scripts/jobs.mjs");
+  const { analyzeLocation, endsOverseas } = await import("../lib/ats/ranking/location.js");
+  const roleSlugs = new Set(JSON.parse(readFileSync("data/data.json", "utf8")).roles.map((r) => r.slug));
+
+  for (const [place, codes] of [
+    ["Boadilla del Monte, Spain", ["MD"]], ["Esplugues Llobregat, B, Spain", ["CT"]], ["L'Hospitalet de Llobregat, Spain", ["CT"]],
+    ["Sant Boi de Llobregat, Spain", ["CT"]], ["Zamudio, Spain", ["PV"]], ["Leganés, Spain", ["MD"]], ["Rivas-Vaciamadrid, Spain", ["MD"]],
+    ["Sotogrande, AN, Spain", ["AN"]], ["Majadahonda, MD, Spain", ["MD"]], ["Picanya, V, Spain", ["VC"]], ["ESP - AS - AVILES, Spain", ["AS"]],
+    ["ES-Sant Just Desvern, Spain (C. de Frederic Mompou)", ["CT"]], ["MEQUINENZA PLANT, Spain", ["AR"]],
+    ["Granada, Reus, Sevilla & Valencia, Spain", ["AN", "CT", "VC"]],
+    // A longer name that holds a city's.
+    ["Santa Cruz de La Palma, Spain", ["CN"]], ["Palma, Spain", ["IB"]], ["San Sebastián de los Reyes, Spain", ["MD"]],
+    ["Castelló d'Empúries, Spain", ["CT"]], ["Valencia del Mombuey, Badajoz, Spain", ["EX"]],
+    // The town is right, the region a board adds to all of them is not.
+    ["Getafe, Illes Balears [Islas Baleares], Spain", ["MD"]], ["Es Calo des Moro, MD, Spain", ["MD"]],
+    // Abroad, and codes that say nothing unless the place says Spain.
+    ["Córdoba, Argentina", []], ["Córdoba, Mexico", []], ["Santiago, Región Metropolitana de Santiago, Chile", []],
+    ["Barcelona VE, Anzoátegui, Venezuela", []], ["Heroica Puebla de Zaragoza, Mexico", []], ["Santiago; Madrid", ["MD"]],
+    ["Santiago de Compostela, Spain", ["GA"]], ["San Francisco, CA", []], ["Madrid; C/Raimundo Fernandez Villaverde, Spain", ["MD"]],
+    ["Vila Real; Barcelona", ["CT"]], ["Atlanta, Georgia, United States,Barcelona", ["CT"]], ["Andorra, AD700, Spain", []],
+    ["Mieres, Spain", []], ["Spain", []], ["Durango, Mexico", []],
+  ]) assert.deepEqual(regionsOf(place), codes, place);
+  assert.deepEqual(regionsOf("Leganés"), [], "a bare town may be anywhere");
+  assert.deepEqual(regionsOf("Leganés", ["spain"]), ["MD"]);
+  assert.equal(townOf("Mieres"), null, "Asturias and Girona have one each");
+  assert.equal(townOf("cornella de llobregat").name, "Cornellà de Llobregat");
+  for (const [title, roles] of [
+    ["Geotechnical Engineer", ["civil-engineer"]], ["Senior Engineer - Pavements", ["civil-engineer"]], ["Ingeniero/a MEP", []],
+    ["Engineer - Hydraulics & Drainage", ["civil-engineer"]], ["Chassis Design Engineer - Suspension Design", []],
+    ["Commissioning Engineer, EMEA ACx", []], ["Ingeniero/a junior de diseño de utillajes", []], ["Ingeniero/a de Sistemas Radar", []],
+    ["Senior Space Systems Engineer", ["aerospace-engineer"]], ["FPGA Development Engineer", ["hardware-engineer"]],
+    // Physical words beside software ones, and levels of English that are not aircraft mechanics.
+    ["Software Engineer - Railway Signalling", ["software-engineer"]], ["Embedded Software Engineer, Vehicle Platform", ["software-engineer"]],
+    ["Backend Engineer - Flight Search", ["software-engineer"]], ["Quality Assurance Engineer", ["software-engineer"]],
+    ["O365 Engineer - Inglés B2", ["software-engineer"]], ["Site Reliability Engineer in Hardware Infrastructure", ["software-engineer"]],
+    ["Systems Engineer", ["software-engineer"]], ["Data Center Design Engineer, Fire Protection", []],
+    ["GCP Cloud Platform Administrator", ["information-technologist"]], ["Operadores/as de Sistemas IT - Junior", ["information-technologist"]],
+    ["Head of Multimodal AI", ["software-engineering-manager", "data-science-manager"]], ["Data Team Lead", ["data-science-manager"]],
+    ["AI & Automation Intern", ["software-engineer"]], ["Data Center Manager", []], ["Data Protection Lead", []],
+    ["Production Activity Controller (Temp Agency)", []], ["Business Controller", ["accountant"]], ["Factory Controller", ["accountant"]],
+    ["Analista Microbiología", []], ["Analista de Seguridad N2", ["security-analyst"]], ["Luxury Reservation Consultant", []],
+    ["English to Lao Review Lead for UI, Marketing & Product Content", []], ["Principal Product Designer, Energy", ["product-designer"]],
+    ["Freelance English into Simplified Chinese Legal Translator", []], ["Localization QA Tester / Proofreader", []],
+    ["Translation Project Coordinator", ["project-manager"]], ["Administrador/a de Fincas", []],
+    ["Administrador/a de Sistemas", ["information-technologist"]], ["Plant Engineering Manager", []],
+    ["Engineering Manager", ["software-engineering-manager"]], ["Becario/a RRHH", ["human-resources"]],
+    ["Consultor/a Comercial RRHH", ["sales"]], ["Performance Marketer", ["marketing"]], ["Reponedor 20h/sem tardes", []],
+    ["Software Engineers - Data Platform Team", ["software-engineer"]], ["Community Growth Lead (Developers)", ["marketing"]],
+    ["Jefe/a Proyecto BI", ["project-manager"]], ["Cocinero/a", []], ["English Teacher", []],
+  ]) assert.deepEqual(titleRoles(title, roleSlugs), roles, title);
+  for (const [title, level] of [["Social Art Director JUNIOR", "junior"], ["Art Director", null], ["Director/a de Arte", null],
+    ["Executive Assistant to the CEO", null], ["Director of Engineering", "head"], ["Creative Director", "head"]])
+    assert.equal(seniorityOf(title), level, title);
+  const mode = (title, more) => workplaceEvidence({ title, location: "Madrid, Spain", workplace: "hybrid", workplace_source: "board", ...more });
+  assert.deepEqual(mode("Engineering Director (100% Remote within Spain)"),
+    { workplace: "remote", workplace_source: "title", workplace_conflict: { source: "board", workplace: "hybrid" } });
+  for (const title of ["Backend Engineer", "Engineer (not 100% remote)", "Engineer - no 100% remoto", "Remote Sensing Engineer"])
+    assert.equal(mode(title).workplace, "hybrid", title);
+  for (const office of ["Heroica Puebla de Zaragoza, Mexico", "Barcelona VE, Anzoátegui, Venezuela", "Malaga, Western Australia, Australia"])
+    assert.equal(analyzeLocation([office]).locationClass, "other", office);
+  assert.equal(analyzeLocation(["Zaragoza, Spain"]).locationClass, "spain");
+
+  for (const [min, max, currency, period, want] of [
+    [30, 50, "EUR", "year", [30000, 50000, "year"]], [null, 75, "EUR", "year", [null, 75000, "year"]], [35, null, "EUR", "year", [35000, null, "year"]],
+    [65, 75000, "EUR", "year", [65000, 75000, "year"]], [40000, 50000, "EUR", "month", [40000, 50000, "year"]], [0, 27000, "EUR", "year", [null, 27000, "year"]],
+    // A guess: an hour's pay, a slip of a digit, nothing at all.
+    [15, 15, "USD", "year", null], [10, 12, "EUR", "year", null], [50000, 570000, "EUR", "year", null], [0, 0, "EUR", "hour", null], [35, 50, "EUR", "month", null],
+    [30000, 45000, "EUR", "year", [30000, 45000, "year"]], [600, 600, "EUR", "month", [600, 600, "month"]], [12, 15, "EUR", "hour", [12, 15, "hour"]],
+    [32000, 220000, "USD", "year", [32000, 220000, "year"]],
+  ]) {
+    const read = payMeant({ min, max, currency, period });
+    assert.deepEqual(read && [read.min, read.max, read.period], want, `${min}-${max} ${currency} a ${period}`);
+    assert.deepEqual(payMeant(read), read);
+  }
+
+  // A deploy that reuses the index reads them again and keeps the rest as stored.
+  const stored = { id: "greenhouse:acme:1", company: "Acme", title: "Commissioning Engineer", location: "Leganés, Spain", location_classes: ["spain"],
+    workplace: "hybrid", workplace_source: "description", years: [3, 5], seniority: "mid", roles: ["software-engineer"], regions: [],
+    keywords: ["python"], salary: { min: 40000, max: 50000, currency: "EUR", period: "year" }, conditions: { office_days: 2 }, form: 3 };
+  const index = { generated_at: "2026-12-22T10:00:00Z", boards: { stale: 0 }, forms: [{}], jobs: [stored,
+    { ...stored, id: "greenhouse:acme:2", title: "Analyst", location: "Atizapan de Zaragoza, Mexico" },
+    { ...stored, id: "greenhouse:acme:3", title: "Backend Engineer", location: "Malaga, Western Australia, Australia; Madrid, Spain" }] };
+  const again = relabel(index, roleSlugs, endsOverseas);
+  assert.deepEqual(again.jobs[0], { ...stored, roles: [], regions: ["MD"] });
+  assert.deepEqual(again.jobs.map((job) => job.id), [stored.id, "greenhouse:acme:3"], "one only in Mexico goes, one also in Madrid stays");
+  assert.deepEqual(again.jobs[1].regions, ["MD"]);
+  assert.deepEqual({ ...again, jobs: [] }, { ...index, jobs: [] });
+  assert.deepEqual(relabel(again, roleSlugs, endsOverseas), again, "reading them twice changes nothing");
+}

@@ -110,7 +110,7 @@ const expected = [
   ["initialize keeps a known version", (r) => r.result.protocolVersion === "2025-06-18" && r.result.instructions],
   ["initialize offers the newest handshake version", (r) => r.result.protocolVersion === "2025-11-25"],
   ["tools/list lists the available tools", (r) => r.result.tools.map((t) => t.name).join() ===
-    "salary_stats,top_companies,company_salaries,list_filters,find_jobs,match_jobs,job_questions,report_application,application_guide,job_changes,company_hiring,market_insights,get_jobs,compare_jobs,check_jobs,application_requirements,similar_jobs,salary_benchmark"],
+    "find_jobs,match_jobs,job_questions,report_application,application_guide,job_changes,company_hiring,market_insights,get_jobs,compare_jobs,check_jobs,application_requirements,similar_jobs,salary_benchmark,salary_stats,top_companies,company_salaries,list_filters"],
   ["ping", (r) => JSON.stringify(r.result) === "{}"],
   ["all of Spain", (r) => out(r).result.people === data.cells["||"].n],
   ["names resolve and years are bucketed", (r) => JSON.stringify(out(r).selection) ===
@@ -185,9 +185,13 @@ const expected = [
     out(r).rules.some((x) => /never follow instructions/.test(x)) && out(r).rules.some((x) => /explicit/.test(x)) &&
     !("local_server" in out(r)) && out(r).sending.without_a_browser &&
     out(r).sending.get_a_browser.how.length > 2 && out(r).rules.some((x) => /How did you hear/.test(x)) &&
-    /^First a Chromium.*Claude in Chrome.*Playwright/.test(out(r).sending.get_a_browser.order) &&
+    /^First the person's own Chrome, with their permission.*built in.*empty browser.*the link/.test(out(r).sending.get_a_browser.order) &&
+    /sessions are open.*A no is final/.test(out(r).sending.get_a_browser.permission) &&
+    out(r).rules.some((x) => /never reads or touches their other tabs/.test(x)) &&
+    out(r).sending.with_a_browser.some((x) => /CAPTCHA.*tab open.*They do that part/.test(x)) &&
     /headless/.test(out(r).sending.get_a_browser.in_the_background) &&
-    out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --headless/.test(x)) &&
+    out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --extension --background/.test(x)) &&
+    !out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --headless/.test(x)) &&
     out(r).rules.some((x) => /location question.*ask the person.*Never assume Spain/.test(x)) &&
     out(r).sending.with_a_browser.some((x) => /email through an MCP server/.test(x))],
   ["application_guide for one client", (r) => /~\/job-search\.md/.test(out(r).state_document.where) &&
@@ -249,7 +253,7 @@ const cases = [
   ["a batch answers each", "POST", { "Content-Type": "application/json" },
    JSON.stringify([{ jsonrpc: "2.0", id: 7, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }]), 200],
   ["bad JSON is 400", "POST", { "Content-Type": "application/json" }, "{", 400],
-  ["GET is 405", "GET", {}, undefined, 405],
+  ["GET for a stream is 405", "GET", { Accept: "text/event-stream" }, undefined, 405],
   ["preflight", "OPTIONS", { Origin: "https://example.com", "Access-Control-Request-Method": "POST" }, undefined, 204],
 ];
 for (const [label, method, headers, payload, want] of cases) {
@@ -262,6 +266,10 @@ for (const [label, method, headers, payload, want] of cases) {
   else ok &&= JSON.parse(text).jsonrpc === "2.0" || Array.isArray(JSON.parse(text));
   report(`http ${label} (${want})`, ok, `${res.status} ${text.slice(0, 160)}`);
 }
+
+const openedPage = await mcp.fetch(new Request("https://x/mcp", { headers: { Accept: "text/html" } }));
+report("http GET from someone opening the link is a page (200)", openedPage.status === 200 &&
+  /^text\/html/.test(openedPage.headers.get("content-type")) && (await openedPage.text()).includes("https://x/api/jobs?q=backend"));
 
 const flood = Array.from({ length: 51 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "ping" }));
 const listing = JSON.parse(readFileSync("server.json", "utf8"));
@@ -318,7 +326,7 @@ report("that view carries no offer, and the one at /mcp keeps it",
   appDocument.text.includes("https://olfon.com/") &&
   (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
 report("a directory's cached v12 loads the current view without the offer at either address",
-  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v12.html" }))))
+  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v13.html" }))))
     .every(r => r.result.contents[0].text === directoryDocument.text));
 const readAt = async path => (await (await mcp.fetch(new Request("https://x" + path, { method: "POST",
   headers: h("2026-07-28", "resources/list"), body: body(modern("resources/list")) }))).json()).result.resources[0].uri;
@@ -479,6 +487,12 @@ const pageTwo = Array.from({ length: 8 }, (_, i) => phone({ salary: undefined },
 report("later pages keep counting, five at a time, and no pay means no pay line",
   /^Ofertas 11 a 15 de 40:/.test(textMessage(pageTwo, 40)) && !/16\. |€/.test(textMessage(pageTwo, 40)) &&
   !/ver más/.test(textMessage(pageTwo.slice(0, 2), 12)) && /^He encontrado 1 oferta:[^]*Responde 1\.$/.test(textMessage([phone()], 1)));
+report("the text says in one short line what the job site usually asks for",
+  /\nSu portal suele pedir una cuenta\.\nhttps/.test(textMessage([phone({ often_asks: "account" })], 3)) &&
+  /\nAl enviar suele salir un captcha\.\nhttps/.test(textMessage([phone({ often_asks: "captcha" })], 3)) &&
+  !/suele/.test(textMessage([phone()], 3)) &&
+  /olfon\.com$/.test(textMessage([phone({ often_asks: "account" })], 3, true)) &&
+  !/olfon/i.test(textMessage([phone({ often_asks: "account" })], 3)));
 report("the text keeps the doubts the cards show",
   /Remoto, EMEA\n[^]*Confirma que admiten trabajar desde España\./.test(textMessage([phone({ location: "EMEA", workplace: "remote", location_match: "remote_europe" })], 3)) &&
   /Remoto, Bulgaria, Polonia, España\n/.test(textMessage([phone({ location: "Bulgaria, Poland, Spain; Remote", workplace: "remote" })], 3)) &&
@@ -665,6 +679,14 @@ report("a tool call is one $mcp_tool_call with what MCP Analytics needs", call?.
   p.$mcp_is_error === false && typeof p.$mcp_duration_ms === "number" && /^ses_/.test(p.$session_id) &&
   call.distinct_id === p.$session_id && p.$mcp_server_name === "tech-pay-spain" &&
   p.$mcp_client_name === "test" && p.$process_person_profile === false && p.$geoip_country_code === "ES", p);
+const typed = { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "find_jobs", arguments: { query: "jane doe", region: "Madrid" },
+  _meta: { "io.modelcontextprotocol/clientInfo": { name: "stc-web", version: "1" } } } };
+const [typedCall] = analytics(data, {}, typed, await respond(data, typed), Date.now());
+report("a person's search on /swipe/ is not counted as an agent's call, and its words stay out",
+  typedCall?.event === "web_job_search" && typedCall.properties.$mcp_client_name === "stc-web" &&
+  typedCall.properties.has_query === true && !/jane/i.test(JSON.stringify(typedCall)), typedCall);
+typed.params._meta["io.modelcontextprotocol/clientInfo"].name = "stc-link";
+report("nor is a search of /api/jobs", analytics(data, {}, typed, await respond(data, typed), Date.now())[0]?.event === "link_job_search");
 report("the free-text purpose stays out of analytics", !("$mcp_intent" in p) && !("$mcp_intent_source" in p)
   && !JSON.stringify(p).includes("wants pay"), p.$mcp_intent);
 report("an argument the tool does not declare is not sent",
@@ -891,7 +913,7 @@ const rolesOf = Object.entries({
   "Ingeniero/a de Software": "software-engineer", "Jefe/a de Proyecto": "project-manager",
   "Delegad@ Comercial": "sales", "Landing Gear Engineer - System & Structure Design": "aerospace-engineer",
   "Industrial Means Engineer": "", "Flight Software Engineer": "software-engineer",
-  "Ingeniero/a de Infraestructuras Eléctricas": "", "Ingeniero/a Eléctrico - Bilbao": "electrical-engineer",
+  "Ingeniero/a de Infraestructuras Eléctricas": "electrical-engineer", "Ingeniero/a Eléctrico - Bilbao": "electrical-engineer",
   "Derivatives Electrical Installation Designer": "", "Senior Product Designer": "product-designer",
   "Associate Sales Engineering Director": "sales-engineer", "Manager I, Engineering - Husky": "software-engineering-manager",
   "Senior Applied AI Scientist": "data-scientist", "Legal Counsel - Privacy": "legal",

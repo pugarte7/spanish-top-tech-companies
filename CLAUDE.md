@@ -120,6 +120,11 @@ pauses the refresh until its "Refresh paused" issue is closed.
   under both companies.
 - ATS adapters live in `lib/ats/`; `scripts/jobs.mjs` crawls every board
   daily into `/api/v1/jobs.json`, which the MCP's job tools search.
+- A posting's role, level, region and way of working come from its title and
+  place in `api/_classify.js`; no label is better than a wrong one. Towns come
+  from INE's list, `api/_municipalities.json`, written by
+  `scripts/fetch_municipalities.py`: never edit it by hand. A deploy that
+  reuses the index reads them again (`relabel` in `jobs.mjs`).
 - A posting is shown only while a person can open it. When a board's read
   fails, the crawl opens its newest postings (`lib/ats/applyPage.js`): three
   attempts 30 seconds apart that all find no server, a server error, a
@@ -128,6 +133,13 @@ pauses the refresh until its "Refresh paused" issue is closed.
   back. A site that only turns our reader away (401, 403, 429, a captcha, a
   silent server) works for a person: its postings stay for up to seven days.
   Never keep postings longer because a site is down.
+- After each crawl the newest posting of every board is opened too
+  (`onlyReal` in `jobs.mjs`), since a board a company has left can go on
+  answering its API with links that lead nowhere. An HTTP 200 proves nothing:
+  the page has to name the posting. One drawn by scripts is opened in
+  Playwright's Chromium under the crawl's own name, never disguised. A refusal
+  means we do not know, never that it closed. More than 5 % of the boards down
+  at once hides none.
 - The form readers `job_questions` uses live in `api/_forms.js`, one per
   system (`FORMS`), with `api/_fields.js` for plain HTML forms. A system the
   crawl reads needs a reader there: `tests/forms.test.mjs` refuses one
@@ -236,6 +248,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   (`hermes-plugin/assets/catalog-card.png`) are drawn by
   `tests/site/og-image.mjs` (`npm run og`); run it after a change to the
   headline or the mascot.
+- Nobody is asked to add a connector: pasting the `/mcp` link is enough. Opened
+  as a page it tells any agent how to use it (`api/_open.js`), and
+  `/api/jobs?q=…&lugar=…` gives a search as text to one that only opens pages.
+  It is the one address that shows postings as a page, `noindex`.
 - `/api/mcp/directory` is the same server with no Olfon offer, in the cards or
   in the text. It is the address the Claude and OpenAI directories get, since
   both refuse advertising. `/mcp` keeps the offer, by the maintainer's choice:
@@ -278,6 +294,12 @@ pauses the refresh until its "Refresh paused" issue is closed.
   `scripts/guide_check.py` holds the rules, and CI runs it on the pull request.
   A topic whose pull request was closed is not written again. It does nothing
   without the secret `CLAUDE_CODE_OAUTH_TOKEN`.
+- `guides-merge.yml` publishes a guide with nobody reading it, by the
+  maintainer's choice (`scripts/guide_merge.py`, no model, main's code): a
+  pull request from this repository, by its owner or Actions, that only adds
+  one guide's two files, passes the rules and CI, and is not a draft. Two a
+  week at most. Anything else stays open with a comment that says why. A
+  draft is never published.
 - `seo.yml` (Mondays) opens an issue with the week's search report
   (`scripts/seo_report.py`): whether search engines and assistants can read
   the site, visits and copies of the MCP's address by page (secret

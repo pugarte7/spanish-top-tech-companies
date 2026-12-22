@@ -34,7 +34,7 @@ VERDICT = {"type": "object", "required": ["problems"], "additionalProperties": F
 WRITE = """Write the guide `{id}`: {topic}. Today is {today}.
 Read blog/BRIEF.md and follow it, then the files it tells you to read. Search for the official pages and read them today.
 Write blog/{id}/es.md and blog/{id}/en.md and nothing else."""
-REVIEW = """Check the guide in blog/{id}/ (es.md and en.md) before the maintainer reads it.
+REVIEW = """Check the guide in blog/{id}/ (es.md and en.md) before it is published. Nobody else will read it first.
 Read blog/BRIEF.md. For each thing the guide says about another product, open the official page and see that it says so. \
 For each thing it says about our tools, see api/mcp.js.
 List only what would mislead a reader, what those pages contradict or do not say, and what breaks the brief: the file, \
@@ -113,7 +113,7 @@ def body(guide: str) -> str:
         f"For whoever searches “{es['title']}”. Written by {MODEL} from `blog/BRIEF.md`; nothing in it was run.", "",
         "Official pages it links to:", *(pages or ["none"]), "",
         f"Still wrong, so it stays a draft:\n\n```\n{held}```" if held else
-        "Merging it publishes it. Closing it drops the topic."])
+        "`guide_merge.py` publishes it once CI is green. Turning it into a draft stops it; closing it drops the topic."])
 
 
 if __name__ == "__main__":

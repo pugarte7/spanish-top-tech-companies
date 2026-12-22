@@ -55,7 +55,7 @@ import * as cloud from "../lib/ats/sources/browser.js";
 import { updateHistory } from "../api/_history.js";
 import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
-import { classify, frontline, payAsked } from "../api/_classify.js";
+import { classify, frontline, levelOfYears, payAsked, regionsOf, seniorityOf, titleRoles, workplaceEvidence } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 
 export const VERSION = 1;
@@ -111,8 +111,12 @@ const STALE_DAYS = 7;
 // Postings found closed since the last crawl. A push deploy opens each and
 // takes out the ones that are; the next crawl no longer brings them.
 const REPORTED = ["teamtailor:avantio.teamtailor.com:8694643"];
-/** Most application forms read in one run: each is a page in the browser, and
- * Browser Use bills its minutes. A posting left over is read the next day. */
+/** Time for opening a posting of every board after a crawl, and the share of
+ * boards that can be down at once before it is taken for a mistake. */
+const CHECK_MS = 20 * 60_000;
+const MAX_DOWN = 0.05;
+/** Most application forms read in one run: each is a page in the cloud browser,
+ * whose minutes are billed. A posting left over is read the next day. */
 const MAX_FORM_READS = 250;
 /** Reading those forms stops after this; the forms already stored are kept.
  * A browser read that never answered once left nothing to wait on, and
@@ -184,14 +188,35 @@ function salary(comp) {
   if (!comp || comp.source !== "ats-structured" || !PERIODS.has(comp.period)) return null;
   const min = Number.isFinite(comp.min) ? Math.round(comp.min) : null;
   const max = Number.isFinite(comp.max) ? Math.round(comp.max) : null;
-  if (min === null && max === null) return null;
-  return { min, max, currency: comp.currency, period: comp.period };
+  return payMeant({ min, max, currency: comp.currency, period: comp.period });
+}
+
+/** What an employer meant by the figures it typed: "30 to 50" a year is in
+ * thousands and "40000 to 50000" a month is a year's pay. Only in euros, since
+ * 15 dollars a year may be an hour's. No figure where it is a guess. */
+export function payMeant(pay) {
+  if (!pay) return null;
+  let { min, max, period } = pay;
+  min ||= null;
+  max ||= null;
+  const least = min ?? max, most = max ?? min, euros = pay.currency === "EUR";
+  if (least === null) return null;
+  if (period === "month" && euros && least >= 15_000) period = "year";
+  if (period === "month" && most < 100) return null;
+  if (period === "year" && most < 400) {
+    if (!euros || least < 16) return null;
+    min &&= min * 1000;
+    max &&= max * 1000;
+  } else if (period === "year" && min && min < 400 && min * 1000 <= max) min *= 1000;
+  if (min && max && max >= min * 10) return null;
+  return { ...pay, min, max, period };
 }
 
 /** One index entry from lib/ats's normalized Job, or null when nobody
  * in Spain could take it. `location` is lib/ats's ranking/location module,
  * `known` the role slugs data.json has, which the posting's roles come from. */
 export function entry(job, board, slug, location, known = new Set()) {
+  if (isTest({ title: job.title, company: board.name, id: `${job.ats}:${job.board}:` })) return null;
   const classes = openToSpain(job, location.analyzeLocation);
   if (!classes) return null;
   // A board that is here for its remote postings (data/remote-boards.json)
@@ -229,6 +254,51 @@ export function entry(job, board, slug, location, known = new Set()) {
   // Shop, warehouse and hospitality postings are not listed.
   if (frontline(row.title, read.roles)) return null;
   return { ...row, ...read };
+}
+
+/** An employer's trial of its own system, by the board's name or address or by
+ * the title. "Test Lead", "Engineer in Test" and "Banco de Prueba" are jobs,
+ * and SandboxAQ and The Sandbox employers. */
+const SANDBOX = /^(?!the\W*sandbox).*[a-z].*sandbox\W*\d*$/i;
+const TEST_TITLE = new RegExp(["^\\W*(?:my )?test(?: job| posting|\\W*\\d*$)", "^\\W*template job description\\b", "\\btpl_",
+  "^\\W*prueba\\b(?! de\\b)", "(?<!\\bde )\\bprueba\\W*\\d*$", "\\b(?:do not apply|no inscribirse)\\b"].join("|"), "i");
+export const isTest = ({ title, company, id }) =>
+  SANDBOX.test(company) || SANDBOX.test(id.split(":")[1]) || TEST_TITLE.test(title);
+
+/** For a deploy that reuses production's index, which may still hold some. */
+export function withoutTests(index) {
+  const tests = index.jobs.filter(isTest);
+  for (const job of tests) log(`  a test, left out: ${job.company}: ${job.title} (${job.id})`);
+  return tests.length ? { ...index, jobs: index.jobs.filter((job) => !tests.includes(job)) } : index;
+}
+
+/**
+ * For a deploy that reuses production's index: what today's rules read in each
+ * posting's title and place, so a correction to them shows without a crawl.
+ * What came from the description (years, keywords, conditions, the way of
+ * working it states) stays as stored, and pay but for a slip in its figures. A posting these rules would not have let
+ * in, a shop's or one overseas read as Spain, goes as it would in a crawl.
+ */
+export function relabel(index, known, endsOverseas) {
+  const changed = { roles: 0, seniority: 0, regions: 0, salary: 0, workplace: 0 };
+  const jobs = [];
+  for (const job of index.jobs) {
+    const { workplace, workplace_source, workplace_conflict, ...rest } = job;
+    const labels = { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(job.years),
+                     regions: regionsOf(job.location, job.location_classes), salary: payMeant(job.salary) };
+    const mode = workplaceEvidence(job);
+    const overseas = job.location_classes?.includes("spain") && String(job.location).split(/\s*;\s*/).every(endsOverseas);
+    if (overseas || frontline(job.title, labels.roles)) {
+      log(`  not one to list, left out: ${job.company}: ${job.title} (${job.location})`);
+      continue;
+    }
+    for (const key of Object.keys(labels)) if (JSON.stringify(labels[key]) !== JSON.stringify(job[key])) changed[key] += 1;
+    if (mode.workplace !== workplace) changed.workplace += 1;
+    jobs.push({ ...rest, ...labels, ...mode });
+  }
+  log(`  labels read again: ${Object.entries(changed).map(([key, n]) => `${key} ${n}`).join(", ")}; ` +
+      `${index.jobs.length - jobs.length} left out`);
+  return { ...index, jobs };
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>
@@ -435,16 +505,16 @@ export const refusedUs = (failures) => new Set(failures
  * Takes out the carried postings of the boards in `down`, a map of board to
  * reason: nobody can apply there now. `boards.down` keeps when each was last
  * read, so its postings come back as reopened, not as new, on the first crawl
- * that reads it.
+ * that finds them open.
  */
 export function leaveOut(index, down) {
   if (!down.size) return index;
-  const stale = Object.entries(index.boards.stale_since);
-  const left = stale.filter(([key]) => !down.has(key));
+  const since = index.boards.stale_since;
+  const left = Object.entries(since).filter(([key]) => !down.has(key));
   return {
     ...index,
     boards: { ...index.boards, stale: left.length, stale_since: Object.fromEntries(left),
-              down: { ...index.boards.down, ...Object.fromEntries(stale.filter(([key]) => down.has(key))) } },
+              down: { ...index.boards.down, ...Object.fromEntries([...down.keys()].map((key) => [key, since[key] ?? index.generated_at])) } },
     jobs: index.jobs.filter((job) => !down.has(job.id.split(":").slice(0, 2).join(":"))),
   };
 }
@@ -453,7 +523,37 @@ export function leaveOut(index, down) {
 async function onlyOpen(index, opts, failures = []) {
   if (!index.boards.stale) return index;
   const { findDown } = await import("../lib/ats/applyPage.js");
-  const down = await findDown(index, { skip: refusedUs(failures), pauseMs: opts.pause * 1000 });
+  return withoutDown(index, await findDown(index, { skip: refusedUs(failures), pauseMs: opts.pause * 1000 }));
+}
+
+/**
+ * After a crawl, opens a posting of every board it read. A board can go on
+ * answering its API when the company has left it, with links that lead to a
+ * general page (Deutsche Telekom, 2026-12-22): those postings leave too.
+ */
+export async function onlyReal(index, opts) {
+  const { findDown, pageViewer, seePosting } = await import("../lib/ats/applyPage.js");
+  const boards = [...new Set(index.jobs.map(boardOf))].filter((key) => !index.boards.stale_since[key]);
+  if (!boards.length) return index;
+  const viewer = opts.open ? null : await pageViewer();
+  if (!viewer && !opts.open) log("  no Chromium here: pages drawn by scripts are not checked");
+  const started = Date.now();
+  const unsure = new Map();
+  const down = await findDown(index, { boards, unsure, open: opts.open ?? ((job) => seePosting(job, viewer)), workers: 40,
+    pauseMs: opts.pause * 1000, until: started + CHECK_MS }).finally(() => viewer?.close());
+  const refused = [...unsure.values()].filter((result) => !result.answered).length;
+  log(`${boards.length} boards checked on a posting each in ${Math.round((Date.now() - started) / 1000)}s: ${down.size} lead ` +
+      `nowhere, ${refused} would not let us look, ${unsure.size - refused} did not name the posting`);
+  for (const [key, { why, answered }] of unsure) if (answered) log(`  posting not named on its page: ${key} (${why})`);
+  // So many at once is this machine's network or a mistake here, not the boards.
+  if (down.size > Math.max(5, boards.length * MAX_DOWN)) {
+    process.stderr.write(`::warning::${down.size} boards look down at once, so none is left out\n`);
+    return index;
+  }
+  return withoutDown(index, down);
+}
+
+function withoutDown(index, down) {
   for (const [key, why] of down) {
     const gone = index.jobs.filter((job) => job.id.startsWith(`${key}:`));
     log(`  application site down, ${gone.length} postings left out: ` +
@@ -709,7 +809,7 @@ async function main() {
     const prior = await previous(opts.previous);
     const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (reused) {
-      let kept = await onlyOpen(reused, opts);
+      let kept = await onlyOpen(withoutTests(reused), opts);
       try {
         const { companies } = JSON.parse(readFileSync(opts.boards, "utf8"));
         kept = await onlyCurrent(kept, companies, JSON.parse(readFileSync(opts.data, "utf8")), opts);
@@ -717,6 +817,13 @@ async function main() {
         log(`boards that changed not looked at: ${error.message}`);
       }
       kept = await withoutClosed(kept, REPORTED, opts);
+      try {
+        const { roles } = JSON.parse(readFileSync(opts.data, "utf8"));
+        const { endsOverseas } = await import("../lib/ats/ranking/location.js");
+        kept = relabel(kept, new Set(roles.map((role) => role.slug)), endsOverseas);
+      } catch (error) {
+        log(`labels kept as stored: ${error.message}`);
+      }
       await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);
@@ -758,6 +865,7 @@ async function main() {
         log(`failed boards not carried over; previous ${opts.previous}: ${prior}`);
       }
     }
+    index = await onlyReal(index, opts);
     index = stampSeen(index, prior);
     // An index with no board read and nothing carried over would read as "no
     // openings anywhere"; no file says the truth.

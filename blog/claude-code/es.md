@@ -47,13 +47,15 @@ Por defecto la búsqueda omite las ofertas de más de 90 días. Si quieres verla
 
 ## Dale un navegador para enviar
 
-Si tienes la extensión Claude in Chrome, ejecuta `/chrome` dentro de la sesión. Si no, añade Playwright, que abre un Chromium aparte y no toca tu pantalla:
+Lo mejor es tu propio Chrome, porque ahí ya tienes tus sesiones abiertas. Claude te pide permiso antes de usarlo y trabaja en pestañas suyas. Si tienes la extensión Claude in Chrome, ejecuta `/chrome` dentro de la sesión. Si no, instala Playwright Extension desde Chrome Web Store y añade Playwright:
 
 ```
-claude mcp add playwright -- npx @playwright/mcp@0.0.86 --headless
+claude mcp add playwright -- npx @playwright/mcp@0.0.86 --extension --background
 ```
 
-Reinicia Claude Code después. Te enseña cada candidatura completa y espera a que digas que sí.
+Reinicia Claude Code después. Al conectar, Chrome te pide que lo permitas. Si prefieres no usar tu Chrome, usa el navegador que traiga la aplicación. Si no trae, añade Playwright sin `--extension --background` y abre uno aparte, sin tus sesiones.
+
+Te enseña cada candidatura completa y espera a que digas que sí.
 
 ## Si no conecta
 
