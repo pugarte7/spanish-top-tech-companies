@@ -23,6 +23,7 @@ export const jobsResource = {
 // address listed there (/api/mcp/directory) serves the view without the Olfon
 // offer, under a URI of its own because hosts cache by URI.
 const directoryUri = uri.replace("explorer-", "explorer-directory-");
+const directoryReadable = new Set([directoryUri, "ui://jobs/explorer-directory-v12.html"]);
 export const directoryUI = template(directoryUri);
 // OpenAI wants the app's domain on a listed view. Its own key, since Claude
 // refuses a site URL in ui.domain.
@@ -31,8 +32,8 @@ export const directoryResource = { ...jobsResource, uri: directoryUri,
 
 let html, directoryHtml;
 export function readJobsApp(requestedUri = uri, directory = false) {
-  directory ||= requestedUri === directoryUri;
-  if (requestedUri !== directoryUri && !readable.has(requestedUri)) return null;
+  directory ||= directoryReadable.has(requestedUri);
+  if (!directoryReadable.has(requestedUri) && !readable.has(requestedUri)) return null;
   // No job data, session identifiers or remote dependencies in this cache.
   html ??= readFileSync(new URL("./_jobs_app.html", import.meta.url), "utf8")
     .replace("__FONT__", readFileSync(new URL("../web/fonts/InterTight-Variable.woff2", import.meta.url), "base64"))

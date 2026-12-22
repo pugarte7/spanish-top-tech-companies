@@ -316,6 +316,9 @@ report("that view carries no offer, and the one at /mcp keeps it",
   !/olfon\.com|Usar Olfon|<\/?offer>/.test(directoryDocument.text) && directoryDocument.text.includes('id="job"') &&
   appDocument.text.includes("https://olfon.com/") &&
   (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
+report("a directory's cached v12 loads the current view without the offer at either address",
+  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v12.html" }))))
+    .every(r => r.result.contents[0].text === directoryDocument.text));
 const readAt = async path => (await (await mcp.fetch(new Request("https://x" + path, { method: "POST",
   headers: h("2026-07-28", "resources/list"), body: body(modern("resources/list")) }))).json()).result.resources[0].uri;
 report("only the directories' view names its domain, in OpenAI's key", !Object.hasOwn(directoryDocument._meta.ui, "domain") &&
