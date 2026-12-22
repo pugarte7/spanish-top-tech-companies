@@ -898,6 +898,10 @@ function checks(j) {
     notes.push(t("Confirma si puedes trabajar desde España.", "Check whether you can work from Spain."));
   if (j.manual_step === "sign_in")
     notes.push(t("Tendrás que iniciar sesión en el portal.", "You’ll need to sign in on the job site."));
+  if (j.often_asks === "account")
+    notes.push(t("Este portal suele pedir una cuenta.", "This job site usually asks for an account."));
+  if (j.often_asks === "captcha")
+    notes.push(t("Al enviar suele salir un captcha.", "Sending usually brings up a CAPTCHA."));
   if (j.salary_match === "maximum")
     notes.push(t("Solo el máximo alcanza tu objetivo.", "Only the upper end meets your target."));
   if (j.salary_match === "estimate" || j.salary_basis === "estimate")

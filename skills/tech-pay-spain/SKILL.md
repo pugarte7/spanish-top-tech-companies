@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies and apply once the user says yes. Compare salaries by role or company when asked about pay. Use for ofertas de empleo en España, trabajo en remoto, aplicar a ofertas, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
-version: 1.19.1
+version: 1.20.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -100,6 +100,12 @@ the same, and set `min_salary_eur` only when the user asks for a minimum.
   the mode unknown. `check_jobs` and `job_questions` can fill a gap from the
   live description. If there is a `workplace_conflict`, verify the attendance
   requirement before promising remote work.
+  `often_asks` says what the job site usually takes from the user, going by
+  past applications: an `account` or a `captcha`. Tell them before they
+  choose, as something likely and not certain, and never leave a posting out
+  for it. For an account, propose that they sign in once on that employer's
+  site, in their own Chrome, and carry on from there. Never ask for or type a
+  password.
   With `workplace: "remote"` and a Spanish city or region, the search also
   includes nationwide remote work. Use `location_scope: "local"` to require
   that place, `"spain"` to include nationwide remote jobs alongside local
