@@ -357,7 +357,8 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - A host answering 402/403/405/429/503 or 5xx is throttling: its boards are
   retried with backoff and after five refusals in a row the host is left for
   the run. A board that still fails keeps its postings from production's
-  previous index for up to seven days (`boards.stale`). A board that
+  previous index for up to seven days (`boards.stale`), 14 for the iCIMS
+  boards last read on 17 December 2026 (`ICIMS_OUTAGE`). A board that
   answered keeps nothing: an empty list is a success and a 404 means gone.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the

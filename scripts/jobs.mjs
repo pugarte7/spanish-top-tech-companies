@@ -104,6 +104,10 @@ const MAX_TRIES = 4;
 const HOST_STRIKES = 5;
 /** Days a failing board's postings are carried over from the previous index. */
 const STALE_DAYS = 7;
+/** iCIMS took every career site offline on 17 Dec 2026 and expects them back
+ * on the 24th or 25th, when the week is up. Its boards last read that day are
+ * kept longer, whatever way they fail. Does nothing after 31 Dec: remove it then. */
+const ICIMS_OUTAGE = { ats: ["icims", "icimsclassic"], read: "2026-12-17", days: 14 };
 /** Most application forms read in one run: each is a page in the cloud browser,
  * whose minutes are billed. A posting left over is read the next day. */
 const MAX_FORM_READS = 250;
@@ -390,7 +394,8 @@ const boardKey = (failure) => `${failure.ats}:${failure.board}`;
  * those companies. Only a board that answered loses its postings: an empty
  * list is a success, and not_found (404) means the board is gone. A board
  * carried over since before `maxDays` ago is dropped: its postings may have
- * closed. `stale_since` keeps, per board, when it was last read.
+ * closed. `stale_since` keeps, per board, when it was last read. The boards of
+ * ICIMS_OUTAGE have a longer limit.
  */
 export function carryOver(index, failures, previous, now = Date.now(), maxDays = STALE_DAYS) {
   if (!isIndex(previous)) return index;
@@ -399,7 +404,9 @@ export function carryOver(index, failures, previous, now = Date.now(), maxDays =
     if (failure.code === "not_found") continue;
     const key = boardKey(failure);
     const read = previous.boards?.stale_since?.[key] ?? previous.generated_at;
-    if (now - Date.parse(read) <= maxDays * 86_400_000) since[key] = read;
+    const outage = ICIMS_OUTAGE.ats.includes(failure.ats) && read.startsWith(ICIMS_OUTAGE.read);
+    const days = outage ? Math.max(maxDays, ICIMS_OUTAGE.days) : maxDays;
+    if (now - Date.parse(read) <= days * 86_400_000) since[key] = read;
   }
   const kept = previous.jobs.filter((job) => since[job.id.split(":").slice(0, 2).join(":")]);
   const carried = Object.keys(since).filter((key) => kept.some((job) => job.id.startsWith(`${key}:`)));

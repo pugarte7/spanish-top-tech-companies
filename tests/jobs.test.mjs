@@ -311,6 +311,29 @@ const dayAfter = carryOver({ ...today, jobs: [] }, failures.slice(0, 1), merged,
 assert.deepEqual(dayAfter.boards.stale_since, { "greenhouse:cabify": "2026-11-03T04:20:00Z" });
 assert.equal(dayAfter.jobs.length, 2);
 assert.deepEqual(carryOver(today, failures, null), today, "nothing to carry without a previous index");
+// iCIMS's outage of 17 Dec 2026: its boards last read that day are kept 14 days,
+// however they fail. Any other board, or any other last read, keeps the week.
+{
+  const read = "2026-12-17T01:54:44Z";
+  const boards = [["icims", "jobs.aon.com", "source_host_not_allowed"], ["icims", "careers.axa.com", "provider_outage"],
+                  ["icimsclassic", "down.icims.com", "network_error"], ["icims", "gone.example", "not_found"],
+                  ["icims", "earlier.example", "provider_outage"], ["workday", "other", "network_error"]];
+  const failed = boards.map(([ats, board, code]) => ({ company: board, ats, board, code, message: "" }));
+  const since = Object.fromEntries(boards.map(([ats, board]) => [`${ats}:${board}`, read]));
+  since["icims:earlier.example"] = "2026-12-16T01:54:44Z";
+  const before = { ...previousIndex, generated_at: "2026-12-23T02:00:00Z",
+                   boards: { queried: 6, failed: 6, stale: 6, stale_since: since, issues: {} },
+                   jobs: Object.keys(since).map((key) => old(`${key}:1`, key, "Engineer")) };
+  const empty = { ...today, jobs: [] };
+  const on = (day, codes = failed) => Object.keys(carryOver(empty, codes, before, Date.parse(day)).boards.stale_since);
+  const affected = ["icims:careers.axa.com", "icims:jobs.aon.com", "icimsclassic:down.icims.com"];
+  assert.deepEqual(on("2026-12-24T01:00:00Z"), [...affected, "workday:other"], "within the week, all but the older read and the 404");
+  assert.deepEqual(on("2026-12-24T03:00:00Z"), affected, "past the week, only the outage's boards");
+  assert.deepEqual(on("2026-12-31T01:00:00Z"), affected);
+  assert.deepEqual(on("2026-12-31T03:00:00Z"), [], "past 14 days, none");
+  assert.deepEqual(on("2026-12-24T03:00:00Z", failed.slice(1)), affected.filter((key) => key !== "icims:jobs.aon.com"),
+                   "a board that answers again keeps nothing");
+}
 
 // --- Eightfold and Oracle -----------------------------------------------------
 
@@ -944,7 +967,7 @@ assert.match(phenomJobs[0].applyUrl, /myworkdayjobs\.com/);
     const kept = carryOver(run.index, run.failures, prior, Date.parse(prior.generated_at) + 6 * 86400_000);
     assert.equal(kept.boards.stale_since["icims:missing.example"], prior.generated_at);
     const expired = carryOver(run.index, run.failures, kept, Date.parse(prior.generated_at) + 8 * 86400_000);
-    assert.ok(!expired.jobs.some((j) => j.id === id), "an outage does not extend the seven-day limit");
+    assert.ok(!expired.jobs.some((j) => j.id === id), "another outage does not extend the seven-day limit");
 
     for (status of ["operational", "unknown"]) {
       time += 3600_000;
