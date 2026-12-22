@@ -371,7 +371,14 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   read for `keywords` and `years` and never stored. `api/_classify.js` holds
   the classification rules for both `jobs.mjs` and the server. A title that
   names a technology and no job ("Kubernetes Specialist", "SOC L2") is read
-  by the last rules, only when no other rule read it.
+  by the last rules, only when no other rule read it. Engineering that is not
+  software (`HARDWARE_ONLY`: railways, chassis, radar, commissioning) is never
+  `software-engineer` unless the title names code too. A region is read per
+  office: the town from INE's list, then the city or region named, then a code
+  such as "B" or "MD", only where the office says Spain. A country after the
+  city wins ("Córdoba, Argentina"), and a town whose name is also a city abroad
+  counts only in an office in Spain. "100% remote" in a title beats the
+  board's box, which stays in `workplace_conflict`.
 - `job_questions` reads forms only from allow-listed hosts. A board whose
   form needs an account returns `account_required`; one with no public form
   returns the description and an unread marker. Those are by design, not
@@ -419,7 +426,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   postings, and `job_changes` reports them as reopened when they return. A
   push deploy, which reuses production's index, makes the same check. It also
   makes it on boards no longer in the list: when a company's old postings do
-  not open, its current board is read alone and takes their place.
+  not open, its current board is read alone and takes their place. Last, it
+  reads the labels of title and place again (`relabel`), so a change to the
+  rules shows without a crawl; what came from the description stays as stored.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys

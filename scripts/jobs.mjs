@@ -54,7 +54,7 @@ import * as cloud from "../lib/ats/sources/browser-use.js";
 import { updateHistory } from "../api/_history.js";
 import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
-import { classify, frontline, payAsked } from "../api/_classify.js";
+import { classify, frontline, levelOfYears, payAsked, regionsOf, seniorityOf, titleRoles, workplaceEvidence } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 
 export const VERSION = 1;
@@ -249,6 +249,35 @@ export function withoutTests(index) {
   const tests = index.jobs.filter(isTest);
   for (const job of tests) log(`  a test, left out: ${job.company}: ${job.title} (${job.id})`);
   return tests.length ? { ...index, jobs: index.jobs.filter((job) => !tests.includes(job)) } : index;
+}
+
+/**
+ * For a deploy that reuses production's index: what today's rules read in each
+ * posting's title and place, so a correction to them shows without a crawl.
+ * What came from the description (years, pay, keywords, conditions, the way of
+ * working it states) stays as stored. A posting these rules would not have let
+ * in, a shop's or one overseas read as Spain, goes as it would in a crawl.
+ */
+export function relabel(index, known, endsOverseas) {
+  const changed = { roles: 0, seniority: 0, regions: 0, workplace: 0 };
+  const jobs = [];
+  for (const job of index.jobs) {
+    const { workplace, workplace_source, workplace_conflict, ...rest } = job;
+    const labels = { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(job.years),
+                     regions: regionsOf(job.location, job.location_classes) };
+    const mode = workplaceEvidence(job);
+    const overseas = job.location_classes?.includes("spain") && String(job.location).split(/\s*;\s*/).every(endsOverseas);
+    if (overseas || frontline(job.title, labels.roles)) {
+      log(`  not one to list, left out: ${job.company}: ${job.title} (${job.location})`);
+      continue;
+    }
+    for (const key of Object.keys(labels)) if (JSON.stringify(labels[key]) !== JSON.stringify(job[key])) changed[key] += 1;
+    if (mode.workplace !== workplace) changed.workplace += 1;
+    jobs.push({ ...rest, ...labels, ...mode });
+  }
+  log(`  labels read again: ${Object.entries(changed).map(([key, n]) => `${key} ${n}`).join(", ")}; ` +
+      `${index.jobs.length - jobs.length} left out`);
+  return { ...index, jobs };
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>
@@ -767,6 +796,13 @@ async function main() {
         log(`boards that changed not looked at: ${error.message}`);
       }
       kept = await withoutClosed(kept, REPORTED, opts);
+      try {
+        const { roles } = JSON.parse(readFileSync(opts.data, "utf8"));
+        const { endsOverseas } = await import("../lib/ats/ranking/location.js");
+        kept = relabel(kept, new Set(roles.map((role) => role.slug)), endsOverseas);
+      } catch (error) {
+        log(`labels kept as stored: ${error.message}`);
+      }
       await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);

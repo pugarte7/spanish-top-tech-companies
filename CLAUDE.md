@@ -120,6 +120,11 @@ pauses the refresh until its "Refresh paused" issue is closed.
   under both companies.
 - ATS adapters live in `lib/ats/`; `scripts/jobs.mjs` crawls every board
   daily into `/api/v1/jobs.json`, which the MCP's job tools search.
+- A posting's role, level, region and way of working come from its title and
+  place in `api/_classify.js`; no label is better than a wrong one. Towns come
+  from INE's list, `api/_municipalities.json`, written by
+  `scripts/fetch_municipalities.py`: never edit it by hand. A deploy that
+  reuses the index reads them again (`relabel` in `jobs.mjs`).
 - A posting is shown only while a person can open it. When a board's read
   fails, the crawl opens its newest postings (`lib/ats/applyPage.js`): three
   attempts 30 seconds apart that all find no server, a server error, a
