@@ -4,9 +4,9 @@
 //     node --test tests/apply-page.test.mjs
 import assert from "node:assert/strict";
 import { test, beforeEach, afterEach } from "node:test";
-import { findDown, openPosting } from "../lib/ats/applyPage.js";
+import { findDown, openPosting, seePosting } from "../lib/ats/applyPage.js";
 import { readFileSync } from "node:fs";
-import { carryOver, leaveOut, onlyCurrent, refusedUs, withoutClosed } from "../scripts/jobs.mjs";
+import { carryOver, leaveOut, onlyCurrent, onlyReal, refusedUs, withoutClosed } from "../scripts/jobs.mjs";
 import { updateHistory } from "../api/_history.js";
 
 const real = globalThis.fetch;
@@ -152,4 +152,48 @@ test("a posting reported closed leaves alone, and only if it is", async () => {
   const after = await withoutClosed(today, [closed.id, open.id, blocked.id, "gone:x:1"], { pause: 0 });
   assert.deepEqual(after.jobs, [open, blocked]);
   assert.equal(await withoutClosed(today, [open.id], { pause: 0 }), today);
+});
+
+test("after a crawl, a board whose links lead nowhere leaves even if its API answers", async () => {
+  const boards = ["left.example", "drawn.example", "fine.example"];
+  const jobs = boards.flatMap((b) => [1, 2, 3].map((n) => job(b, n)));
+  const today = index(jobs, {});
+  const open = async ({ company }) => ({ "left.example": { down: true, why: "sent to new.example/careers" },
+    "drawn.example": { down: false, why: "HTTP 200", shown: false }, "fine.example": { down: false, why: "HTTP 200", shown: true } })[company];
+  const after = await onlyReal(today, { pause: 0, open });
+  assert.deepEqual([...new Set(after.jobs.map((j) => j.company))], ["drawn.example", "fine.example"], "a page that does not say is no reason to hide it");
+  assert.deepEqual(after.boards.down, { "icims:left.example": today.generated_at });
+  assert.equal(after.boards.stale, 0);
+
+  const consulted = new Set(boards.map((b) => `icims:${b}`));
+  const next = { ...today, generated_at: "2026-12-23T02:42:00Z" };
+  const back = updateHistory(next, after, updateHistory(after, null, null, consulted), consulted);
+  assert.deepEqual([...new Set(back.events.map((e) => e.type))], ["reopened"], "back by itself, and not as new");
+});
+
+test("when too many boards look down at once, none is hidden", async () => {
+  const today = index(Array.from({ length: 30 }, (_, n) => job(`b${n}.example`, 1)), {});
+  const open = async ({ company }) => ({ down: Number(company.slice(1, -8)) < 8, why: "ENOTFOUND", shown: true });
+  assert.equal(await onlyReal(today, { pause: 0, open }), today);
+});
+
+test("the browser only looks at pages that answered, and a refusal stays unknown", async () => {
+  const posting = job("a.example", 1);
+  const seen = (more) => { let looks = 0; return { see: async () => { looks += 1; return { status: 200, url: posting.url, shown: false, ...more }; }, get looks() { return looks; } }; };
+  const check = async (reply, viewer) => { answers["a.example"] = reply; return seePosting(posting, viewer); };
+
+  for (const status of [401, 403, 429, 503]) {
+    const viewer = seen();
+    const result = await check(answer(status), viewer);
+    assert.deepEqual([result.down, Boolean(result.shown), viewer.looks], [false, false, 0], `${status}: not tried again with the browser`);
+  }
+  assert.equal((await check(answer(200, "<h1>Engineer 1</h1>"), seen())).shown, true);
+  const shell = answer(200, "<div id=root></div>");
+  assert.equal((await check(shell, seen({ shown: true }))).shown, true);
+  assert.equal((await check(shell, seen({ url: "https://new.example/careers?pid=77" }))).down, true, "scripts that lead to the general list");
+  assert.equal((await check(shell, seen({ status: 404 }))).down, true);
+  assert.equal((await check(shell, seen({ status: 403, url: "https://new.example/" }))).down, false);
+  const unnamed = await check(shell, seen());
+  assert.deepEqual([unnamed.down, unnamed.shown], [false, false], "its own address without its title: noted, not hidden");
+  assert.equal((await check(shell, null)).down, false, "no browser on this machine");
 });

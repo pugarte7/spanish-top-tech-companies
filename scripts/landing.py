@@ -23,7 +23,7 @@ MCP = "spanishtoptechcompanies.com/mcp"
 
 # (name, logo in web/agents/), in the order the maintainer ranks them at applying.
 AGENTS = [("Instinct", "instinct.jpg"), ("Claude Code", "claude-code.png"), ("Codex", "codex.png"),
-          ("Cursor", "cursor.png"), ("Hermes", "hermes.png"), ("Grok", "grok.jpg")]
+          ("Cursor", "cursor.png"), ("Hermes", "hermes.png"), ("Grok", "grok.jpg"), ("Muse", "muse.jpg")]
 
 GITHUB_ICON = ('<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8'
                'c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94'
@@ -67,30 +67,38 @@ TEXT = {
         "origin": "Incluir el origen de LinkedIn en el enlace para contar las consultas de esta publicación.",
         "how": ("Cómo funciona", "Tu agente hace el trabajo, tú decides."),
         "steps": (("Conéctalo", "Un enlace en tu agente. **Sin registro, sin claves y sin instalar nada.**"),
-                  ("Pídele ofertas", "Prueba con «backend en remoto desde 60.000 €». Tu agente busca ofertas "
-                                     "con ese **mínimo publicado**."),
+                  ("Pídele ofertas", "Prueba con «backend en remoto» o «data engineer en Barcelona». Tu agente te "
+                                     "enseña **las que encajan**, con el sueldo cuando la oferta lo publica."),
                   ("Aplica con tu sí", "Rellena el formulario con tu CV, te pregunta lo que no sabe y envía **solo "
                                        "cuando lo apruebas**.")),
         "faq_title": "Preguntas frecuentes",
-        "faq": (("¿Es gratis?", "Sí. No hay registro, claves ni nada que instalar: es un enlace que añades a tu agente."),
+        "faq": (("¿Es gratis?", "Sí, sin registro ni claves. Lo único que puede costarte dinero es tu propio agente."),
                 ("¿Para qué roles hay ofertas?", "Para todos los que las empresas tienen abiertos: ingeniería, datos, "
                  "producto, diseño, ventas, marketing y los demás."),
-                ("¿Qué empresas salen?", "Las que tienen posiciones para España y hemos podido encontrar en "
-                 "Levels.fyi, o que publican el salario en la oferta."),
+                ("¿Qué empresas salen?", "Las que tienen ofertas en España, o en remoto abiertas a España o Europa. "
+                 "La mayoría son tecnológicas o buscan perfiles técnicos. No hace falta que publiquen el sueldo. "
+                 "Buscamos empresas nuevas cada semana."),
+                ("¿De dónde salen las ofertas?", "De los portales de empleo de las empresas, que leemos cada día. "
+                 "Por defecto, la búsqueda omite las de más de 90 días. Si un puesto en remoto es para Europa o todo "
+                 "el mundo, confirma que puedas trabajar desde España."),
+                ("¿Sabré cuánto pagan?", "A veces. Muchas ofertas no publican el sueldo, y salen igual. Cuando hay "
+                 "datos de Levels.fyi, tu agente te da la mediana de la empresa en España como referencia. Si pides "
+                 "un sueldo mínimo, por defecto solo salen las ofertas que publican uno igual o mayor."),
                 ("¿Envía candidaturas sin preguntarme?", "No. Te enseña la candidatura completa y solo la envía "
                  "cuando dices que sí."),
-                ("¿Se inventa respuestas?", "No. Rellena con lo que dice tu CV y te pregunta lo que falta, las "
+                ("¿Cómo envía las candidaturas?", "Con su navegador, en el portal de la empresa. Si no tiene navegador "
+                 "y no puede añadir uno, te da el enlace y las respuestas para que la envíes tú. Si el portal pide "
+                 "una cuenta o un CAPTCHA, esa parte la haces tú."),
+                ("¿Se inventa respuestas?", "No. Rellena con lo que dice tu CV y te pregunta lo que falta. Las "
                  "preguntas de opinión son tuyas."),
                 ("¿Qué datos míos se guardan?", "Tu CV y tus respuestas se quedan con tu agente hasta que decidas "
                  "enviarlos a una empresa. Medimos el uso de la web y de las herramientas, algunos filtros, "
                  "las ofertas consultadas y el estado que comunica tu agente. Consulta el aviso de privacidad al pie."),
-                ("¿De dónde salen las ofertas?", "De los portales de las empresas. La portada muestra la fecha y el "
-                 "total del índice. Por defecto, la búsqueda omite ofertas de más de 90 días. En puestos remotos "
-                 "para Europa o todo el mundo, confirma que puedas trabajar desde España."),
-                ("¿Con qué agentes funciona?", "Con cualquiera que admita MCP: Claude Code, Codex, Cursor, Hermes, "
-                 "Grok, Instinct y los demás."),
-                ("No me funciona, ¿qué hago?", "En {readme} está explicado paso a paso cómo conectarlo y cómo "
-                 "usarlo bien.")),
+                ("¿Con qué agentes funciona?", "Con cualquiera que admita MCP: Claude, ChatGPT, Claude Code, Codex, "
+                 "Cursor, Hermes, Grok, Instinct, Muse y los demás. En Claude y ChatGPT las ofertas salen en tarjetas "
+                 "y eliges deslizando. Donde no hay tarjetas salen como texto en el chat, y respondes con el número."),
+                ("No me funciona, ¿qué hago?", "En {readme} está cómo conectarlo y cómo usarlo. Si sigue sin "
+                 "funcionar, abre ahí un issue y di qué agente usas.")),
         "readme": "GitHub", "legal": "Aviso legal y privacidad",
         "guides": "Guías", "market": ("Ofertas de hoy", "/es/mercado/"),
     },
@@ -113,30 +121,40 @@ TEXT = {
         "origin": "Include the LinkedIn post in the link to help count searches from this post.",
         "how": ("How it works", "Your agent does the work, you decide."),
         "steps": (("Connect it", "One link in your agent. **No sign-up, no keys, nothing to install.**"),
-                  ("Ask it for jobs", "Try “remote backend roles paying at least €60,000”. Your agent looks for "
-                                      "jobs with that **published minimum**."),
+                  ("Ask it for jobs", "Try “remote backend” or “data engineer in Barcelona”. Your agent shows you "
+                                      "**the ones that fit**, with the pay when the posting states it."),
                   ("Apply with your yes", "It fills in the form from your CV, asks you what it does not know and "
                                           "sends **only when you approve**.")),
         "faq_title": "Questions",
-        "faq": (("Is it free?", "Yes. No sign-up, no keys and nothing to install: it is a link you add to your agent."),
+        "faq": (("Is it free?", "Yes, with no sign-up and no keys. The only thing that may cost you money is "
+                 "your own agent."),
                 ("Which roles are there postings for?", "Every role the companies have open: engineering, data, "
                  "product, design, sales, marketing and the rest."),
-                ("Which companies are in it?", "Those with positions for Spain that we could find on Levels.fyi, "
-                 "or that state the salary in the posting."),
+                ("Which companies are in it?", "Those with jobs in Spain, or remote jobs open to Spain or Europe. "
+                 "Most are tech companies or hire for technical roles. They do not have to publish the pay. "
+                 "We look for new companies every week."),
+                ("Where do the postings come from?", "From the companies’ own job boards, which we read every day. "
+                 "Searches leave out postings older than 90 days by default. If a remote job is for Europe or "
+                 "the whole world, check that you can work from Spain."),
+                ("Will I know what they pay?", "Sometimes. Many postings do not state the pay, and they are listed "
+                 "all the same. When there is Levels.fyi data, your agent gives you the company’s median in Spain "
+                 "as a reference. If you ask for a minimum, by default you only get postings that state "
+                 "that much or more."),
                 ("Does it send applications without asking me?", "No. It shows you the whole application and sends "
                  "it only when you say yes."),
-                ("Does it make up answers?", "No. It fills in what your CV says and asks you for the rest, opinion "
+                ("How does it send applications?", "With its own browser, on the company’s job board. If it has no "
+                 "browser and cannot add one, it gives you the link and the answers so you can send it yourself. "
+                 "If the board asks for an account or a CAPTCHA, that part is yours."),
+                ("Does it make up answers?", "No. It fills in what your CV says and asks you for the rest. Opinion "
                  "questions are yours to answer."),
                 ("What data of mine is stored?", "Your CV and answers stay with your agent until you choose to "
                  "send them to an employer. We measure website and tool usage, some filters, postings viewed and "
                  "the outcome your agent reports. See the privacy notice below."),
-                ("Where do the postings come from?", "From employers’ job boards. The homepage shows the index date "
-                 "and total. Searches omit jobs older than 90 days by default. For Europe-wide and global remote "
-                 "jobs, check that you can work from Spain."),
-                ("Which agents does it work with?", "Any that supports MCP: Claude Code, Codex, Cursor, Hermes, "
-                 "Grok, Instinct and the rest."),
-                ("It is not working. What do I do?", "{readme} explains step by step how to connect it and how "
-                 "to use it well.")),
+                ("Which agents does it work with?", "Any that supports MCP: Claude, ChatGPT, Claude Code, Codex, "
+                 "Cursor, Hermes, Grok, Instinct, Muse and the rest. In Claude and ChatGPT the postings come as cards "
+                 "you swipe. Where there are no cards they come as text in the chat, and you answer with the number."),
+                ("It is not working. What do I do?", "{readme} explains how to connect it and how to use it. "
+                 "If it still does not work, open an issue there and say which agent you use.")),
         "readme": "GitHub", "legal": "Legal and privacy",
         "guides": "Guides", "market": ("Jobs today", "/en/market/"),
     },

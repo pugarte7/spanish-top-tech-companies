@@ -110,6 +110,10 @@ const STALE_DAYS = 7;
 // Postings found closed since the last crawl. A push deploy opens each and
 // takes out the ones that are; the next crawl no longer brings them.
 const REPORTED = ["teamtailor:avantio.teamtailor.com:8694643"];
+/** Time for opening a posting of every board after a crawl, and the share of
+ * boards that can be down at once before it is taken for a mistake. */
+const CHECK_MS = 20 * 60_000;
+const MAX_DOWN = 0.05;
 /** Most application forms read in one run: each is a page in the cloud browser,
  * whose minutes are billed. A posting left over is read the next day. */
 const MAX_FORM_READS = 250;
@@ -434,16 +438,16 @@ export const refusedUs = (failures) => new Set(failures
  * Takes out the carried postings of the boards in `down`, a map of board to
  * reason: nobody can apply there now. `boards.down` keeps when each was last
  * read, so its postings come back as reopened, not as new, on the first crawl
- * that reads it.
+ * that finds them open.
  */
 export function leaveOut(index, down) {
   if (!down.size) return index;
-  const stale = Object.entries(index.boards.stale_since);
-  const left = stale.filter(([key]) => !down.has(key));
+  const since = index.boards.stale_since;
+  const left = Object.entries(since).filter(([key]) => !down.has(key));
   return {
     ...index,
     boards: { ...index.boards, stale: left.length, stale_since: Object.fromEntries(left),
-              down: { ...index.boards.down, ...Object.fromEntries(stale.filter(([key]) => down.has(key))) } },
+              down: { ...index.boards.down, ...Object.fromEntries([...down.keys()].map((key) => [key, since[key] ?? index.generated_at])) } },
     jobs: index.jobs.filter((job) => !down.has(job.id.split(":").slice(0, 2).join(":"))),
   };
 }
@@ -452,7 +456,37 @@ export function leaveOut(index, down) {
 async function onlyOpen(index, opts, failures = []) {
   if (!index.boards.stale) return index;
   const { findDown } = await import("../lib/ats/applyPage.js");
-  const down = await findDown(index, { skip: refusedUs(failures), pauseMs: opts.pause * 1000 });
+  return withoutDown(index, await findDown(index, { skip: refusedUs(failures), pauseMs: opts.pause * 1000 }));
+}
+
+/**
+ * After a crawl, opens a posting of every board it read. A board can go on
+ * answering its API when the company has left it, with links that lead to a
+ * general page (Deutsche Telekom, 2026-12-22): those postings leave too.
+ */
+export async function onlyReal(index, opts) {
+  const { findDown, pageViewer, seePosting } = await import("../lib/ats/applyPage.js");
+  const boards = [...new Set(index.jobs.map(boardOf))].filter((key) => !index.boards.stale_since[key]);
+  if (!boards.length) return index;
+  const viewer = opts.open ? null : await pageViewer();
+  if (!viewer && !opts.open) log("  no Chromium here: pages drawn by scripts are not checked");
+  const started = Date.now();
+  const unsure = new Map();
+  const down = await findDown(index, { boards, unsure, open: opts.open ?? ((job) => seePosting(job, viewer)), workers: 40,
+    pauseMs: opts.pause * 1000, until: started + CHECK_MS }).finally(() => viewer?.close());
+  const refused = [...unsure.values()].filter((result) => !result.answered).length;
+  log(`${boards.length} boards checked on a posting each in ${Math.round((Date.now() - started) / 1000)}s: ${down.size} lead ` +
+      `nowhere, ${refused} would not let us look, ${unsure.size - refused} did not name the posting`);
+  for (const [key, { why, answered }] of unsure) if (answered) log(`  posting not named on its page: ${key} (${why})`);
+  // So many at once is this machine's network or a mistake here, not the boards.
+  if (down.size > Math.max(5, boards.length * MAX_DOWN)) {
+    process.stderr.write(`::warning::${down.size} boards look down at once, so none is left out\n`);
+    return index;
+  }
+  return withoutDown(index, down);
+}
+
+function withoutDown(index, down) {
   for (const [key, why] of down) {
     const gone = index.jobs.filter((job) => job.id.startsWith(`${key}:`));
     log(`  application site down, ${gone.length} postings left out: ` +
@@ -757,6 +791,7 @@ async function main() {
         log(`failed boards not carried over; previous ${opts.previous}: ${prior}`);
       }
     }
+    index = await onlyReal(index, opts);
     index = stampSeen(index, prior);
     // An index with no board read and nothing carried over would read as "no
     // openings anywhere"; no file says the truth.

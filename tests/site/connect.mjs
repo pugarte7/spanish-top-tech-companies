@@ -51,7 +51,7 @@ try {
       assert(await page.locator("#conectar .origin").isHidden());
       assert.equal(await copy.locator("code").textContent(), new URL(endpoint).host + "/mcp");
       assert.deepEqual(await page.locator("#conectar .logos img").evaluateAll(images => images.map(i => i.alt)),
-        ["Instinct", "Claude Code", "Codex", "Cursor", "Hermes", "Grok"]);
+        ["Instinct", "Claude Code", "Codex", "Cursor", "Hermes", "Grok", "Muse"]);
       assert.equal(await page.locator("#conectar select").count(), 0);
       if (path === "/" + lang + "/") {
         const figure = page.locator('[data-stat="calls"] b');
