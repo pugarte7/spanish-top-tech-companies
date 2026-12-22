@@ -16,7 +16,7 @@ const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ATS_HOSTS = new Set(["boards-api.greenhouse.io", "boards-api.eu.greenhouse.io",
   "jobs.deel.com", "jobs.jobvite.com", "api.gem.com",
   "api.lever.co", "api.eu.lever.co", "jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com",
-  "apply.workable.com", "jobs.bendingspoons.com", "api.rippling.com", "api.smartrecruiters.com", "www.amazon.jobs"]);
+  "apply.workable.com", "opportunities.bendingspoons.com", "api.rippling.com", "api.smartrecruiters.com", "www.amazon.jobs"]);
 
 // Workday and Recruitee give each employer its own subdomain.
 const ATS_HOST_PATTERNS = [/^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/, /^wd\d+\.myworkdaysite\.com$/,
@@ -503,7 +503,7 @@ const BENDING_SPOONS_TYPES = { pdf_upload: "file", url: "url", short_answer: "te
 
 // Bending Spoons: the posting's own page carries the form in its __NEXT_DATA__.
 async function bendingspoonsForm(env, board, external) {
-  const html = await fetchBoard(env, `https://jobs.bendingspoons.com/positions/${encodeURIComponent(external)}`, { text: true });
+  const html = await fetchBoard(env, `https://opportunities.bendingspoons.com/positions/${encodeURIComponent(external)}`, { text: true });
   const m = /<script id="__NEXT_DATA__" type="application\/json"[^>]*>([\s\S]*?)<\/script>/.exec(html);
   let job;
   try { job = m ? JSON.parse(m[1])?.props?.pageProps?.job : null; } catch { job = null; }
@@ -528,7 +528,7 @@ async function bendingspoonsForm(env, board, external) {
   const text = [job.highLevelDescription, ...(Array.isArray(job.responsibilities) ? job.responsibilities : []),
     ...titled(job.requirements), ...titled(job.sellingPoints), before]
     .map((h) => htmlText(h)).filter(Boolean).join("\n\n");
-  return { apply_url: `https://jobs.bendingspoons.com/positions/${encodeURIComponent(external)}/apply`,
+  return { apply_url: `https://opportunities.bendingspoons.com/positions/${encodeURIComponent(external)}/apply`,
            questions: [...standard, ...asked], description: text, captcha: null,
            location: labels(job.officeLocations, "title") };
 }

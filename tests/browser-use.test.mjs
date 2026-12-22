@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import * as cloud from "../lib/ats/sources/browser-use.js";
 import { logger } from "../lib/ats/util/logger.js";
@@ -60,10 +61,25 @@ function fakeBrowser() {
 const render = (work = () => "ok", browser = cloud, url = BOARD) =>
   browser.renderThroughBrowser(url, "test-agent", work);
 
+// Chromium can return its context before it writes the port on a CI runner.
+async function cdpPort(dir) {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    try {
+      const file = readFileSync(join(dir, "DevToolsActivePort"), "utf8");
+      const port = file.match(/^(\d+)\r?\n/)?.[1];
+      if (port) return port;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    await delay(25);
+  }
+  throw new Error("Chromium did not publish its CDP port within 5 seconds");
+}
+
 test("Spain, POSTs, host learning and renderer share one real CDP connection", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "stc-cdp-"));
   const local = await chromium.launchPersistentContext(dir, { args: ["--remote-debugging-port=0"] });
-  const port = readFileSync(join(dir, "DevToolsActivePort"), "utf8").split("\n")[0];
+  let port;
   const connect = chromium.connectOverCDP.bind(chromium);
   const direct = [];
   const reads = [];
@@ -85,6 +101,7 @@ test("Spain, POSTs, host learning and renderer share one real CDP connection", a
     },
   });
   try {
+    port = await cdpPort(dir);
     assert.equal((await probeJson(BOARD)).ok, false);
     assert.deepEqual(calls, [], "a slug guess never opens a paid session");
     const options = { allowedHosts: ["jobs.test"], body: { page: 1 }, headers: { tz: "Europe/Madrid" } };

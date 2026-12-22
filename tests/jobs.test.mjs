@@ -1044,13 +1044,17 @@ const spoonsList = [
     additionalRemoteWorkCountries: [{ isoCode: "US", name: "United States", enablesRemoteWork: true }] },
   { id: "aa3", status: "active", isEvent: true, jobTitle: "Hackathon", officeLocations: [office("Madrid (Spain)", "ES", "Spain")] },
 ];
-globalThis.fetch = async () => new Response(`<html><script id="__NEXT_DATA__" type="application/json">${
-  JSON.stringify({ props: { pageProps: { list: spoonsList } } })}</script></html>`, { status: 200 });
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), "https://opportunities.bendingspoons.com/");
+  assert.equal(init.redirect, "manual");
+  return new Response(`<html><script id="__NEXT_DATA__" type="application/json">${
+    JSON.stringify({ props: { pageProps: { list: spoonsList } } })}</script></html>`, { status: 200 });
+};
 const spoonsBoard = { name: "Bending Spoons", ats: "bendingspoons", board: "jobs.bendingspoons.com", tier: "A", tags: ["spain"] };
 const spoonsJobs = await spoonsAts.adapterFor("bendingspoons").listJobs(spoonsAts.CompanySchema.parse(spoonsBoard), new Date().toISOString());
 assert.deepEqual(spoonsJobs.map((j) => j.externalId), ["aa1", "aa2"], "events are not postings");
 assert.deepEqual(spoonsJobs[0].locationsRaw, ["Madrid, Spain", "Milan, Italy"]);
-assert.equal(spoonsJobs[0].url, "https://jobs.bendingspoons.com/positions/aa1");
+assert.equal(spoonsJobs[0].url, "https://opportunities.bendingspoons.com/positions/aa1");
 assert.ok(/Reasoning/.test(spoonsJobs[0].descriptionText));
 const spoonsRows = spoonsJobs.map((j) => entry(j, spoonsBoard, "bending-spoons", spoonsAts.location)).filter(Boolean);
 assert.deepEqual(spoonsRows.map((r) => r.id), ["bendingspoons:jobs.bendingspoons.com:aa1"], "only the Madrid role is open to Spain");
@@ -1060,8 +1064,11 @@ await assert.rejects(spoonsAts.adapterFor("bendingspoons").listJobs(
 const apple = spoonsAts.adapterFor("apple");
 assert.equal(apple.boardFromUrl("https://www.apple.com/careers/us/")?.board, "spain-ESPC");
 assert.equal(apple.boardFromUrl("https://www.apple.com/iphone/"), null);
-assert.equal(spoonsAts.adapterFor("bendingspoons").boardFromUrl("https://jobs.bendingspoons.com/positions/x")?.board,
-             "jobs.bendingspoons.com");
+for (const host of ["jobs.bendingspoons.com", "opportunities.bendingspoons.com"]) {
+  assert.equal(spoonsAts.adapterFor("bendingspoons").boardFromUrl(`https://${host}/positions/x`)?.board,
+               "jobs.bendingspoons.com");
+}
+assert.equal(spoonsAts.adapterFor("bendingspoons").boardFromUrl("https://other.bendingspoons.com/"), null);
 
 // --- JSON-LD career sites: a listing, then one JobPosting per page ----------
 const { jsonldAdapter, jobPostings } = await import("../lib/ats/sources/jsonld.js");
