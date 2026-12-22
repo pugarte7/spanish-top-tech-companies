@@ -661,7 +661,11 @@ def job_boards(data: dict, cells: dict) -> dict:
     for key, entry in remote.items():
         entry.update(lib.BOARD_OWNERS.get(key.lower(), {}))
         name = by_levels.get(entry.get("levels"), entry["name"])
-        if (entry["ats"], entry["board"].lower()) in boards_taken or name.casefold() in names_taken:
+        # A second board under a listed company's name is usually its old one;
+        # `second`, set by hand, says it holds other postings (Job&Talent's
+        # head office hires on BambooHR, its operations on Lever).
+        if ((entry["ats"], entry["board"].lower()) in boards_taken
+                or name.casefold() in names_taken and not entry.get("second")):
             continue
         out.append({"name": name, "ats": entry["ats"], "board": entry["board"],
                     "remote": True, "tags": ["remote"],
