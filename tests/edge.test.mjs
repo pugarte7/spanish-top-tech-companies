@@ -24,6 +24,7 @@ const to = out => (out.statusCode ? [out.statusCode, out.headers?.location?.valu
 test("each redirect is the one production gave", () => {
   for (const [address, status, location] of [
     ["/", 307, "/es/"], ["/?x=1", 307, "/es/?x=1"],
+    ["/swipe", 308, "/swipe/"], ["/swipe?via=launch", 308, "/swipe/?via=launch"],
     ["/es", 308, "/es/"], ["/en", 308, "/en/"], ["/es?x=1", 308, "/es/?x=1"],
     ["/es/legal", 308, "/es/legal/"], ["/es/legal?x=1&y=2", 308, "/es/legal/?x=1&y=2"], ["/es/a/b", 308, "/es/a/b/"],
     ["/es/salarios", 308, "/es/"], ["/es/salarios/", 308, "/es/"], ["/es/salarios/foo/bar", 308, "/es/"],
@@ -228,6 +229,7 @@ test("the swipe endpoint accepts a portable batch and rejects invalid input befo
   const encode = rows => "v1." + deflateRawSync(JSON.stringify(rows)).toString("base64url");
   const row = [job.id,0,0];
   for (const invalid of ["","v1.bad","https://example.org",encode([]),encode([row,row]),encode([["unsafe id",0,0]]),
+    ...["#", "#bad slug", "#a#b", "#a/b", "#a?", "#"+"a".repeat(200)].map(s => encode([[job.id+s,0,0]])),
     encode([[job.id,4,0]]),encode([[job.id,0,0,"link"]]),encode("x".repeat(13000)),
     encode(Array.from({length:51},(_,i)=>["ashby:test:"+i,0,0]))])
     assert.equal((await post(invalid)).statusCode,400);
@@ -259,4 +261,20 @@ test("4xx counters group a minute, never paths, request IDs, query strings or er
   assert.equal(counter("POST", "/api/swipe", 410, bad).field, "410:POST:swipe");
   for (const [code, group] of [[-32700,"mcp_json"], [-32600,"mcp_request"], [-32022,"mcp_version"], [0,"mcp"]])
     assert.equal(counter("POST", "/mcp", 400, Buffer.from(JSON.stringify({ error: { code } }))).field, "400:POST:" + group);
+});
+
+test("shared-board aliases resolve in order in short links and portable batches", async () => {
+  const aliases = [{ id:"workday:site:a#second-brand", company:"Second Brand", slug:"second-brand" }];
+  const a = { id:"workday:site:a", company:"First", title:"Developer", aliases };
+  const b = { id:"ashby:other:b", company:"Other", title:"Designer" };
+  const load = () => ({ generated_at:"2026-12-22", jobs:[a, b] });
+  const saved = new Map();
+  for (const store of [null, { set:(k,v)=>saved.set(k,v), get:k=>saved.get(k) }]) {
+    const key = new URL(await swipeUrl([aliases[0], b], store)).hash.slice(1);
+    const res = await swipeResponse(new Request("https://example.org/api/swipe", { method:"POST", body:key }), load, store);
+    assert.equal(res.status, 200);
+    const { companies } = (await res.json()).structuredContent;
+    assert.deepEqual(companies.map(c => [c.company, c.postings[0].id]),
+      [["Second Brand", aliases[0].id], ["Other", b.id]]);
+  }
 });

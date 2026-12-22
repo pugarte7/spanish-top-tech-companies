@@ -10,7 +10,8 @@ import { appToken } from "./_track.js";
 const prefix = "https://spanishtoptechcompanies.com/swipe/#";
 const cache = getCache({ namespace: "swipe-v1" });
 const ttl = 7 * 86400;
-const idPattern = /^[a-z]+:[A-Za-z0-9._~:%+@?=&/-]{1,200}$/;
+// Shared boards append one #employer-slug to the posting ID (scripts/jobs.mjs).
+const idPattern = /^[a-z]+:(?=.{1,200}$)[A-Za-z0-9._~:%+@?=&/-]+(?:#[a-z0-9][a-z0-9-]*)?$/;
 
 // Keep only public posting IDs and the warnings that depend on the search.
 // No search text, salary target, CV, session, selections or employer URLs.
