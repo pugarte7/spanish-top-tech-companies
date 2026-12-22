@@ -379,10 +379,12 @@ function resolvePlace(data, region) {
   throw unknown();
 }
 
-// A bucket, a number, or what agents write instead: "3-4", "3+", "3 years".
+// A bucket, a number, or what agents write instead: "3-4", "3+", "3 years", "más de 5".
 // A range counts by its low end, as lib.years() does: "5-10" is at least five.
+const YEARS_FILLER = /\b(?:years?|yrs?|a[nñ]os?|of|de|experience|experiencia|more than|over|at least|or more|m[aá]s|al menos|o m[aá]s|about|around|unos)\b|[~>+]/gi;
 const leadingYears = (value) => {
-  const found = String(value).trim().match(/^(\d{1,2})(?:\s*(?:[-–]|to|a)\s*(\d{1,2})|\s*\+)?(?:\s*(?:years?|yrs?|años?|anos?))?$/i);
+  const text = String(value).replace(/(\d)\s*(?:[-–]|to|a|y|and|o|or)\s*(?=\d)/gi, "$1-").replace(YEARS_FILLER, " ").trim();
+  const found = text.match(/^(\d{1,2})(?:-(\d{1,2}))?$/);
   return found ? { low: Number(found[1]), high: found[2] === undefined ? null : Number(found[2]) } : null;
 };
 function resolveYears(buckets, years) {
@@ -878,18 +880,19 @@ function resolveSeniority(value) {
   return found;
 }
 
-// The person's years of experience: a number, or a bucket read as its top.
+// The person's years of experience: a number, or a bucket read as its top. Three
+// and a half ("3,5") is three: a posting that asks for four is still too much.
 function resolveJobYears(data, value) {
   if (blank(value)) return null;
   const n = whole(value);
   if (n !== null && n >= 0) return { years: n, read: String(n) };
-  const bucket = String(value).trim();
+  const bucket = (Array.isArray(value) ? value.join("-") : String(value)).trim().replace(/(\d)[.,]\d+/g, "$1");
   const range = data.years.includes(bucket) ? null : leadingYears(bucket);
   if (range) return { years: range.high ?? range.low, read: String(range.high ?? range.low) };
   if (n === null && data.years.includes(bucket))
     return { years: bucket.endsWith("+") ? Infinity : Number(bucket.split("-")[1]), read: bucket };
   throw invalid("years", "years is the person's years of experience: a number such as 3, or one of " +
-    data.years.join(", "));
+    data.years.join(", ") + ". A level such as senior goes in seniority");
 }
 
 function resolveMinSalary(value) {
