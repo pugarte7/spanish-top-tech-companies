@@ -175,7 +175,7 @@
   "dentsu-group": {"ats":"workday","board":"dentsuaegis/wd3/DAN_GLOBAL","query":"Spain"},
   "derivco": {"ats":"workable","board":"derivco"},
   "deutsche-bank": {"ats":"workday","board":"db/wd3/dbwebsite","query":"Spain"},
-  "deutsche-telekom": {"ats":"eightfold","board":"telekom.eightfold.ai/telekom.com"},
+  "deutsche-telekom": {"ats":"eightfold","board":"growthhub.telekom.com/telekom-growthhub.com"},
   "devo": {"ats":"rippling","board":"devo"},
   "devoteam": {"ats":"smartrecruiters","board":"Devoteam","country":"es"},
   "dhl": {"ats":"phenom","board":"careers.dhl.com/DPDHGLOBAL/global/en"},
