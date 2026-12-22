@@ -6,6 +6,8 @@
 // orders. An assistant takes an order in a page for an injection, and one refused
 // the tool for it. Every address is written out as well as linked, because some
 // readers drop the links of a page and others open only the ones they have seen.
+import { createHash } from "node:crypto";
+
 const SITE = "https://spanishtoptechcompanies.com";
 const NAME = "tech-pay-spain";
 
@@ -22,9 +24,19 @@ h1{font-size:clamp(28px,5vw,40px);margin:0 0 20px}h2{font-size:22px;margin:48px 
 p,ul,pre{margin:0 0 14px}ul{padding-left:20px}li{margin-bottom:6px}a{color:#0000f2;text-underline-offset:3px}
 pre{padding:12px 14px;border:1px solid #e6e6e6;border-radius:10px;white-space:pre-wrap;font-size:14px;line-height:1.5}section+section{margin-top:64px;padding-top:16px;border-top:1px solid #e6e6e6}`;
 
+// The top of /mcp, for whoever taps the link on a phone. The copy button is the home page's (web/landing.css).
+const PEOPLE_CSS = `
+.people p{color:#6b6b6b}.people a{display:inline-block;padding:10px 0;touch-action:manipulation}
+.copy{display:inline-flex;align-items:center;gap:12px;max-width:100%;margin:10px 0 14px;padding:12px 12px 12px 18px;border:1px solid #e6e6e6;border-radius:10px;background:none;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.copy:active{transform:scale(.98)}.copy code{font:500 16px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;min-width:0;overflow-wrap:anywhere}
+.copy span{min-width:66px;padding:10px;border-radius:6px;background:#0a0a0a;color:#fff;font:600 13px/1 InterTight,system-ui,sans-serif}
+.manual{margin:0 0 14px;color:#6b6b6b;font-size:14px}.manual textarea{display:block;width:100%;margin-top:10px;padding:10px;border:1px solid #e6e6e6;border-radius:8px;background:none;color:#0a0a0a;font:16px/1.4 ui-monospace,monospace;resize:none}
+@media(max-width:540px){.copy{display:flex;flex-direction:column;width:100%;padding:14px 12px 12px}.copy code{font-size:clamp(13px,4vw,16px)}.copy span{width:100%;padding:14px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){.copy{transition:none}}`;
+
 // `private, no-store`: CloudFront's key for these addresses leaves the query out
 // (ops/aws/edge.tf), so a stored answer would be another person's search.
-export function page({ title, body, lang = "es", index = false }) {
+export function page({ title, body, lang = "es", index = false, css = "", script = "" }) {
   return new Response(`<!doctype html>
 <html lang="${lang}">
 <head>
@@ -32,7 +44,7 @@ export function page({ title, body, lang = "es", index = false }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <link rel="icon" href="/favicon.svg">
-<style>${CSS}</style>
+<style>${CSS}${css}</style>
 </head>
 <body><main>
 ${body}
@@ -41,7 +53,8 @@ ${body}
 `, { headers: {
     "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store",
     "Access-Control-Allow-Origin": "*", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'",
+    "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'" +
+      (script && `; script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`),
     ...(index ? {} : { "X-Robots-Tag": "noindex" }),
   } });
 }
@@ -128,11 +141,75 @@ const TEXT = {
 
 export const applying = TEXT.es.applyText;
 
+// --- The top of /mcp, for a person ----------------------------------------------------
+
+const PEOPLE = {
+  es: {
+    title: "Pega este enlace y tu CV en Claude, ChatGPT o el agente que uses",
+    what: "Tu agente te enseña las ofertas de tech que encajan contigo, en España o en remoto. Es gratis y sin registro.",
+    cards: "Prefiero ver las ofertas en tarjetas",
+    copy: "Copiar", copied: "Copiado", address: "Enlace completo",
+    manual: "No se pudo copiar. Mantén pulsado el enlace o selecciónalo y elige Copiar.",
+  },
+  en: {
+    title: "Paste this link and your CV into Claude, ChatGPT or the agent you use",
+    what: "Your agent shows you the tech jobs that fit you, in Spain or remote. It is free, with no sign-up.",
+    cards: "I would rather see the jobs as cards",
+    copy: "Copy", copied: "Copied", address: "Full link",
+    manual: "Couldn’t copy automatically. Press and hold the link or select it, then choose Copy.",
+  },
+};
+
+// Runs in the browser, sent as its own source. The language is chosen there because
+// CloudFront does not pass Accept-Language on, and before the first paint, since the
+// script follows the text it changes. English only for a browser in English, as /swipe/.
+function people(words) {
+  const box = document.querySelector(".people"), button = box.querySelector("button"), label = button.querySelector("span");
+  const lang = navigator.language.toLowerCase().startsWith("en") ? "en" : "es", t = words[lang], url = button.dataset.copy;
+  box.lang = lang;
+  for (const el of box.querySelectorAll("[data-t]")) el.textContent = t[el.dataset.t];
+  let timer;
+  button.onclick = async () => {
+    clearTimeout(timer);
+    box.querySelector(".manual")?.remove();
+    try {
+      await navigator.clipboard.writeText(url);
+      label.textContent = t.copied;
+      timer = setTimeout(() => { label.textContent = t.copy; }, 1600);
+    } catch {
+      label.textContent = t.copy;
+      const manual = document.createElement("div"), field = document.createElement("textarea");
+      manual.className = "manual";
+      manual.setAttribute("role", "status");
+      field.readOnly = true;
+      field.rows = 2;
+      field.value = url;
+      field.setAttribute("aria-label", t.address);
+      manual.append(t.manual, field);
+      button.after(manual);
+      field.focus();
+      field.select();
+    }
+  };
+}
+const PEOPLE_JS = `(${people})(${JSON.stringify(PEOPLE)})`;
+
+const forPeople = (origin) => {
+  const t = PEOPLE.es, server = guideUrl(SITE);
+  return `<section class="people" lang="es">
+<h1 data-t="title">${t.title}</h1>
+<p data-t="what">${t.what}</p>
+<button class="copy" type="button" data-copy="${server}"><code>${server.replace("https://", "")}</code><span aria-live="polite" data-t="copy">${t.copy}</span></button>
+<div><a href="${esc(cardsUrl(origin, {}))}" data-t="cards">${t.cards}</a></div>
+<script>${PEOPLE_JS}</script>
+</section>`;
+};
+
 function section(lang, origin, directory) {
   const t = TEXT[lang], server = guideUrl(origin, directory), example = { q: "backend", lugar: "madrid", directory };
   const call = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call",
     params: { name: "find_jobs", arguments: { query: "backend", region: "madrid" } } });
-  const heading = lang === "es" ? "h1" : "h2";
+  const heading = lang === "es" && directory ? "h1" : "h2";
   return `<section lang="${lang}">
 <${heading}>${t.title}</${heading}>
 <p>${t.what}</p>
@@ -162,8 +239,11 @@ ${directory ? "" : `<h3>${t.cards}</h3>
 </section>`;
 }
 
-export const guidePage = (origin, directory = false) => page({ title: TEXT.es.title, index: !directory, body:
-  `${section("es", origin, directory)}
+// The directories' address stays as it was: people do not arrive there, and the cards page offers Olfon.
+export const guidePage = (origin, directory = false) => page({ title: TEXT.es.title, index: !directory,
+  ...(directory ? {} : { css: PEOPLE_CSS, script: PEOPLE_JS }), body:
+  `${directory ? "" : forPeople(origin)}
+${section("es", origin, directory)}
 ${section("en", origin, directory)}
 <section>
 <h2>${TEXT.es.searches} / ${TEXT.en.searches}</h2>

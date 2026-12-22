@@ -1,6 +1,7 @@
 // What someone gets who opens the link instead of connecting to it: the page of
 // /mcp and the searches of /api/jobs, through the function's own routes.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { answer } from "../ops/aws/handler.mjs";
@@ -25,9 +26,26 @@ test("whoever opens the link gets a page that says how to use it, and no stored 
       "no se envía hasta que dice que sí", "not sent until they say yes"]) assert(text.includes(part), part);
     assert.equal(text.includes(`https://${HOST}/swipe/?q=backend`), ad);
     assert.equal(text.includes("from=directory"), !ad);
-    assert.doesNotMatch(text, /olfon|<script|display:\s*none|<!--/i);
+    assert.doesNotMatch(text, /olfon|display:\s*none|<!--/i);
+    // The directories' page has no script. /mcp has one, and its policy lets no other run.
+    const scripts = [...text.matchAll(/<script>([^]*?)<\/script>/g)].map(m => m[1]);
+    assert.equal(scripts.length, ad ? 1 : 0);
+    assert.equal(text.match(/<script/g)?.length ?? 0, scripts.length);
+    assert.equal(/script-src ([^;]*)/.exec(out.headers["content-security-policy"])?.[1],
+      ad ? `'sha256-${createHash("sha256").update(scripts[0]).digest("base64")}'` : undefined);
   }
   assert.equal((await answer(event("HEAD", "/mcp"), env)).body.length, 0);
+});
+
+test("/mcp opens with what a person has to do, before the text for agents", async () => {
+  const text = String((await answer(event("GET", "/mcp"), env)).body);
+  const [first] = text.split("Esta dirección es un servidor MCP");
+  assert.match(first, /<h1[^>]*>Pega este enlace y tu CV en Claude, ChatGPT o el agente que uses<\/h1>/);
+  assert(first.includes(`data-copy="https://${HOST}/mcp"`));
+  assert(first.includes(`<a href="https://${HOST}/swipe/"`));
+  assert.doesNotMatch(first, /conector|connector|servidor|mcp add/i);
+  assert.equal(text.match(/<h1/g).length, 1);
+  assert.doesNotMatch(String((await answer(event("GET", "/api/mcp/directory"), env)).body), /class="people"|\/swipe\//);
 });
 
 test("/api/jobs gives a search as a page of text, five at a time, with the next link", async t => {
