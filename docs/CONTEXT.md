@@ -328,7 +328,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   and salary_benchmark. The privacy notice covers earlier events too.
   A posting's description is
   read for `keywords` and `years` and never stored. `api/_classify.js` holds
-  the classification rules for both `jobs.mjs` and the server.
+  the classification rules for both `jobs.mjs` and the server. A title that
+  names a technology and no job ("Kubernetes Specialist", "SOC L2") is read
+  by the last rules, only when no other rule read it.
 - `job_questions` reads forms only from allow-listed hosts. A board whose
   form needs an account returns `account_required`; one with no public form
   returns the description and an unread marker. Those are by design, not
@@ -373,6 +375,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   `entry()`): an office in Spain or remote work naming Spain or Europe,
   never a bare "Remote". Its pay is read as the crawl reads it, from the
   board's fields or the description.
+- Lever refuses Common Crawl's robot, so its boards come from the older
+  indexes in `OLDER`; Ashby's and Greenhouse's are read there too. The European
+  Greenhouse answers at the same API; Lever's is asked when the other says 404.
 - `remote_levels.py` keeps a candidate that states pay without asking
   Levels.fyi, and asks about the rest: `MIN_GLOBAL` submissions anywhere and
   one in Spain, what the listed companies are asked. A candidate with a

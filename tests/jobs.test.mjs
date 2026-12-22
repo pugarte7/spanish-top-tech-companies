@@ -1115,6 +1115,7 @@ const inText = judge([posting("8", ["Valencia, Spain"], { descriptionPlain: "Sal
 assert.deepEqual([inText.open, inText.paid], [2, 1], "pay in the description counts where the crawl reads it: in Spain or remote from it");
 assert.deepEqual(judge([posting("10", ["Berlin, Germany"], pay)], asRemote).hosts, [], "nothing open to Spain, nothing to ask about");
 assert.equal(boardOf("com,ashbyhq,jobs)/linear/abc 2026", "com,ashbyhq,jobs)/", "path"), "linear");
+assert.equal(boardOf("io,greenhouse,eu,job-boards)/proton/jobs/1", "io,greenhouse,eu,job-boards)/", "path"), "proton");
 assert.equal(boardOf("com,ashbyhq,jobs)/api/x", "com,ashbyhq,jobs)/", "path"), null);
 assert.equal(boardOf("com,teamtailor,acme)/jobs", "com,teamtailor,", "host"), "acme");
 assert.equal(boardOf("com,teamtailor,www)/", "com,teamtailor,", "host"), null);
@@ -1320,6 +1321,31 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     "VENDEDOR/A - MÁLAGA": undefined,
   };
   assert.deepEqual(Object.keys(roles).map((t) => titleRoles(t, known)[0]), Object.values(roles));
+}
+
+// --- Titles that name the technology and not the job --------------------------------
+{
+  const { CLASSIFIED, titleRoles } = await import("../api/_classify.js");
+  const titles = {
+    "Kubernetes Containers Specialist": "software-engineer",
+    "Member of Technical Staff, Search": "software-engineer",
+    "¡Únete a nuestro equipo de Java!": "software-engineer",
+    "Head of AI": "software-engineering-manager,data-science-manager",
+    "Rust Engineering Lead - Linux and Open Source": "software-engineering-manager",
+    "Chief Technology Officer (CTO)": "software-engineering-manager",
+    "SOC L2": "security-analyst", "Infraestructura de Clave Pública (PKI)": "security-analyst",
+    "Técnico/a CyberArk": "security-analyst",
+    "DBA SQL Server": "information-technologist", "TÉCNICO/A JUNIOR DE NETWORKING": "information-technologist",
+    "Experto/a en Gobierno del dato": "data-analyst", "PowerBI Specialist": "data-analyst",
+    "ML Researcher": "data-scientist", "Ingenieri@s FPGA": "hardware-engineer",
+    // The technology is where the job is, or what it sells or teaches.
+    "Project Controls Manager - Data Centres": "", "Python Teacher": "", "AI Trainers Network - Greek": "",
+    "Vigilantes Seguridad Monistrol": "", "Clinical Data Coordinator": "", "Head of AI Expansion": "",
+    "Experto de Códigos de Red y Sistemas Eléctricos de Potencia": "",
+    // A title an earlier rule reads keeps its roles.
+    "Kubernetes Engineer": "software-engineer", "Java Project Manager": "project-manager",
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(titles).map((t) => [t, titleRoles(t, CLASSIFIED).join()])), titles);
 }
 
 // --- Pay in the description, and postings that are not office work -----------------
