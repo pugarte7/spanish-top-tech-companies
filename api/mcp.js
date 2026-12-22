@@ -40,7 +40,7 @@ const TTL_MS = 3_600_000;
 // These three tools return the same ranked company/posting shape. Keep
 // view discovery and the links for compact results in sync.
 const JOB_SEARCHES = new Set(["find_jobs", "match_jobs", "similar_jobs"]);
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.13.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.13.1" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -63,73 +63,13 @@ const SELECTION = {
 // All three hints on every tool, false included: ChatGPT's plugin review wants each one stated.
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
-// Every tool once: what tools/list shows of it, and what a call runs. `run` gets
+// Every tool once, finding a job and applying first and pay last, the order clients
+// list them in: what tools/list shows of it, and what a call runs. `run` gets
 // the data, the arguments and `env`: where the job index comes from and how
 // many live form reads this request has left. It may return a promise.
 // `measure`, when there is one, gives PostHog what an answer found, from the
 // answer itself: counts and public facts about a posting, never a person.
 const TOOLS = {
-  salary_stats: {
-    define: (data) => ({ title: "Salary statistics",
-      description: "Use this when estimating pay across companies in Spain by role, region or experience. " +
-                   "Returns median base, the middle half " +
-                   "(p25-p75), median total compensation (base plus bonus and stock) and the share " +
-                   "of people at 60,000 EUR base or more, in euros per year, with how many people " +
-                   "the figures come from. Every argument is optional and narrows the selection " +
-                   "(role, region, years of experience); none gives all of Spain. A figure comes " +
-                   `only from ${data.min_group} or more people: a selection with fewer returns no ` +
-                   "result and wider_selections, the same selection without years and then " +
-                   "without region, to quote instead. For one company use company_salaries, and " +
-                   "to rank companies use top_companies. Call list_filters when unsure how a role " +
-                   "or region is named.",
-      inputSchema: { type: "object", properties: SELECTION } }),
-    run: (data, args) => stats(data, args),
-    measure: (out) => ({ result_count: out.result ? 1 : 0,
-                         ...(out.wider_selections ? { suggested: out.wider_selections.length } : {}) }),
-  },
-  top_companies: {
-    define: (data) => ({ title: "Best-paying companies",
-      description: "Every company the site's companies table lists for a selection, by median " +
-                   "base, highest first, down to one salary; companies with fewer than " +
-                   `${data.min_ranked ?? 3} salaries in the selection come after the rest. ` +
-                   "Single reports appear last, alphabetically, for reference only. Each says " +
-                   `how many people its figures come from, and few: true marks fewer than ${data.min_group}. ` +
-                   "Use search to look one company up within the selection.",
-      inputSchema: { type: "object", properties: {
-        ...SELECTION,
-        search: { type: "string", description: "Filter companies by name." },
-        limit: { type: "integer", minimum: 1, maximum: 200, default: 20 } } } }),
-    run: (data, args, env) => topCompanies(data, args, env),
-    measure: (out) => ({ result_count: out.companies_listed ?? 0 }),
-  },
-  company_salaries: {
-    define: (data) => ({ title: "One company's salaries",
-      description: "One company in Spain, any the site lists, down to one salary: overall, and " +
-                   "by role, region or experience wherever it has salaries. Each figure says how " +
-                   `many people it comes from, and few: true marks fewer than ${data.min_group}. Give ` +
-                   "a role, region or years to see the groups within it, combinations included. " +
-                   "A company the site knows only by its job board has no salaries here, and the answer says so. " +
-                   "A name the site does not list gets close names to try. Companies listed apart under a " +
-                   "name that starts like it (BBVA and BBVA Technology) come back in related_companies.",
-      inputSchema: { type: "object", required: ["name"], properties: {
-        name: { type: "string", description: "Company name, e.g. Glovo." },
-        ...SELECTION } } }),
-    // Callers guess "company" (find_jobs' word for it); a directory sweep on 2026-11-14 recorded the refusal.
-    run: (data, args, env) => company(data, args.name ?? args.company, args, env),
-  },
-  list_filters: {
-    define: () => ({ title: "Roles, regions and experience buckets",
-      description: "The values the other tools take, read from the data: every role slug with its " +
-                   "name, every Spanish region code with its name and the experience buckets " +
-                   "(0-1, 2-4, 5-7...) that have salaries, with the date the salaries were last " +
-                   "refreshed and the minimum number of people a figure needs. It takes no " +
-                   "arguments and returns no salaries. Call it once, before salary_stats, " +
-                   "top_companies, company_salaries or find_jobs, when unsure how a role or region " +
-                   "is named or which exist; skip it when you already have a slug or code, since " +
-                   "those tools also take common names such as Madrid or Data Scientist.",
-      inputSchema: { type: "object", properties: {} } }),
-    run: (data) => filters(data),
-  },
   find_jobs: {
     define: (data) => ({ title: "Open job postings",
       description: "Use this when looking for job openings in Spain or remote work open to Spain. " +
@@ -149,8 +89,8 @@ const TOOLS = {
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
                    "read from the posting, its keywords (skills, tools, industries and spoken languages " +
                    "read from the description), and " +
-                   "the company's median base for the posting's role in Spain, as the " +
-                   "site's companies table shows it, with how many people it comes from " +
+                   "the company's median base for the posting's role in Spain, " +
+                   "with how many people it comes from " +
                    `(few: true under ${data.min_group}); where nobody reports that role there, the ` +
                    "company's median over its other roles, marked for_this_role: false: what the " +
                    "company pays, not what the job pays, given only for a technical posting at a " +
@@ -293,6 +233,67 @@ const TOOLS = {
   },
   ...historyTools(jobIndex, resolveRole),
   ...shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection: SELECTION, findJobs, annotations: READ_ONLY }),
+  salary_stats: {
+    define: (data) => ({ title: "Salary statistics",
+      description: "Use this when estimating pay across companies in Spain by role, region or experience. " +
+                   "Returns median base, the middle half " +
+                   "(p25-p75), median total compensation (base plus bonus and stock) and the share " +
+                   "of people at 60,000 EUR base or more, in euros per year, with how many people " +
+                   "the figures come from. Every argument is optional and narrows the selection " +
+                   "(role, region, years of experience); none gives all of Spain. A figure comes " +
+                   `only from ${data.min_group} or more people: a selection with fewer returns no ` +
+                   "result and wider_selections, the same selection without years and then " +
+                   "without region, to quote instead. For one company use company_salaries, and " +
+                   "to rank companies use top_companies. Call list_filters when unsure how a role " +
+                   "or region is named.",
+      inputSchema: { type: "object", properties: SELECTION } }),
+    run: (data, args) => stats(data, args),
+    measure: (out) => ({ result_count: out.result ? 1 : 0,
+                         ...(out.wider_selections ? { suggested: out.wider_selections.length } : {}) }),
+  },
+  top_companies: {
+    define: (data) => ({ title: "Best-paying companies",
+      description: "Every company with salaries in Spain for a selection, by median " +
+                   "base, highest first, down to one salary; companies with fewer than " +
+                   `${data.min_ranked ?? 3} salaries in the selection come after the rest. ` +
+                   "Single reports appear last, alphabetically, for reference only. Each says " +
+                   `how many people its figures come from, and few: true marks fewer than ${data.min_group}. ` +
+                   "Use search to look one company up within the selection.",
+      inputSchema: { type: "object", properties: {
+        ...SELECTION,
+        search: { type: "string", description: "Filter companies by name." },
+        limit: { type: "integer", minimum: 1, maximum: 200, default: 20 } } } }),
+    run: (data, args, env) => topCompanies(data, args, env),
+    measure: (out) => ({ result_count: out.companies_listed ?? 0 }),
+  },
+  company_salaries: {
+    define: (data) => ({ title: "One company's salaries",
+      description: "One company in Spain, any the site lists, down to one salary: overall, and " +
+                   "by role, region or experience wherever it has salaries. Each figure says how " +
+                   `many people it comes from, and few: true marks fewer than ${data.min_group}. Give ` +
+                   "a role, region or years to see the groups within it, combinations included. " +
+                   "A company the site knows only by its job board has no salaries here, and the answer says so. " +
+                   "A name the site does not list gets close names to try. Companies listed apart under a " +
+                   "name that starts like it (BBVA and BBVA Technology) come back in related_companies.",
+      inputSchema: { type: "object", required: ["name"], properties: {
+        name: { type: "string", description: "Company name, e.g. Glovo." },
+        ...SELECTION } } }),
+    // Callers guess "company" (find_jobs' word for it); a directory sweep on 2026-11-14 recorded the refusal.
+    run: (data, args, env) => company(data, args.name ?? args.company, args, env),
+  },
+  list_filters: {
+    define: () => ({ title: "Roles, regions and experience buckets",
+      description: "The values the other tools take, read from the data: every role slug with its " +
+                   "name, every Spanish region code with its name and the experience buckets " +
+                   "(0-1, 2-4, 5-7...) that have salaries, with the date the salaries were last " +
+                   "refreshed and the minimum number of people a figure needs. It takes no " +
+                   "arguments and returns no salaries. Call it once, before salary_stats, " +
+                   "top_companies, company_salaries or find_jobs, when unsure how a role or region " +
+                   "is named or which exist; skip it when you already have a slug or code, since " +
+                   "those tools also take common names such as Madrid or Data Scientist.",
+      inputSchema: { type: "object", properties: {} } }),
+    run: (data) => filters(data),
+  },
 };
 // Keep accepting legacy context. Only an internal check can use it.
 const CONTEXT = { type: "string", description: "Optional legacy field. Omit it and keep personal information with your agent." };
@@ -538,7 +539,7 @@ export const flatJobs = (out) => (out?.companies ?? []).flatMap(({ postings, ...
 const companyFigures = (data, a) => ({ ...figures(a), few: a.n < data.min_group });
 
 const fewNote = (data) => `few: true marks a figure from fewer than ${data.min_group} people, ` +
-  "which only the site's companies table shows; from one person it is that person's salary, " +
+  "which only one company's own figures go down to; from one person it is that person's salary, " +
   `rounded to the nearest ${data.round_eur ?? 1000} EUR. Never recommend a company or job based on one report. p25 and p75 ` +
   `come only from ${data.quartile_min ?? data.min_group} or more people.`;
 
@@ -1566,7 +1567,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "the threshold if its maximum reaches it; without a comparable range, the company's median for " +
       "the role is an estimate only with at least two reports. A single report is for reference only. " +
       "Never use it to recommend a job. salary_match says minimum, maximum or estimate. salary_context is the company's " +
-      "median base in Spain as the site's companies table shows it (Levels.fyi data), its median total " +
+      "median base in Spain (Levels.fyi data), its median total " +
       "compensation (base plus bonus and stock, never checked against min_salary_eur), and how many " +
       `people it comes from; few: true marks fewer than ${data.min_group}, and from one person it is ` +
       "that person's salary, rounded. for_this_role: true when it is the median for the posting's " +

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spanish-top-tech-companies",
-  "version": "1.13.0",
-  "description": "Find tech jobs in Spain, remote roles open to Spain and salary benchmarks by company. Busca ofertas de empleo en España, trabajo en remoto y sueldos por puesto. Review applications before sending.",
+  "version": "1.14.0",
+  "description": "Find tech jobs in Spain or remote roles open to Spain and have your agent apply once you say yes, with salaries when they are known. Busca ofertas de empleo en España o en remoto y aplica con tu sí, con sueldos cuando se saben.",
   "author": {
     "name": "pugarte7",
     "url": "https://github.com/pugarte7"
@@ -16,7 +16,7 @@
       "interface": {
         "displayName": "Spanish Top Tech Companies",
         "shortDescription": "Tech jobs and pay in Spain",
-        "longDescription": "Search the open tech postings at companies in Spain, and remote roles open to Spain or Europe, read every day from the companies' own job boards. Each posting comes with the company's median base salary for the role, from salaries people reported on Levels.fyi for jobs in Spain.\n\nCompare annual pay in euros by role, region, experience and company. A figure across companies comes from 5 or more people, and every figure is rounded to 1,000 EUR.\n\nSearch by role, skills, location, work mode, experience or salary. In clients that support MCP Apps, results open as interactive cards. Select jobs to compare or prepare applications. If the chat cannot display cards, the matches arrive as a short numbered text with direct links.\n\nReview the application form. Each question shows whether you need to answer it or the assistant can draft a reply from your CV. You see the full application first, and nothing is sent without your yes.\n\nNo account or sign-in required. Keep your CV and answers in the conversation. The server counts calls for anonymous usage statistics.\n\nThis independent project has no affiliation with Levels.fyi or the companies listed. The salary figures are estimates.",
+        "longDescription": "Search the open tech postings at companies in Spain, and remote roles open to Spain or Europe, read every day from the companies' own job boards. Search by role, skills, location, work mode, experience or salary. In clients that support MCP Apps, results open as interactive cards. Select jobs to compare or prepare applications. If the chat cannot display cards, the matches arrive as a short numbered text with direct links.\n\nReview the application form. Each question shows whether you need to answer it or the assistant can draft a reply from your CV. You see the full application first, and nothing is sent without your yes.\n\nPay is shown when it is known: what the posting states and, for many companies, the median base salary people reported on Levels.fyi for jobs in Spain. You can also compare annual pay in euros by role, region, experience and company. A figure across companies comes from 5 or more people, and every figure is rounded to 1,000 EUR.\n\nNo account or sign-in required. Keep your CV and answers in the conversation. The server counts calls for anonymous usage statistics.\n\nThis independent project has no affiliation with Levels.fyi or the companies listed. The salary figures are estimates.",
         "developerName": "Pablo Ugarte",
         "category": "Productivity",
         "capabilities": [

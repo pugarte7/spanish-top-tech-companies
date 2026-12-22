@@ -1,25 +1,23 @@
 ---
 name: tech-pay-spain
-description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies, compare salaries by role or company and prepare applications. Use for ofertas de empleo en España, trabajo en remoto, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
-version: 1.17.0
+description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies and apply once the user says yes. Compare salaries by role or company when asked about pay. Use for ofertas de empleo en España, trabajo en remoto, aplicar a ofertas, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
+version: 1.18.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
   source: https://github.com/pugarte7/spanish-top-tech-companies
   hermes:
-    tags: [salaries, jobs, job-search, spain, careers]
+    tags: [jobs, job-search, job-applications, spain, careers, salaries]
     category: research
 ---
 
 # Spanish Top Tech Companies
 
-Medians of yearly gross salaries in euros of people working in Spain, from
-Levels.fyi submissions. Every figure across companies, the middle half
-included, comes from 5 or more people; one company's own figures go down to
-one salary, as on the site's companies table, each saying how many people it
-comes from. Euro figures are rounded to the nearest 1,000.
+Open tech jobs in Spain, or remote and open to Spain or Europe, read every day
+from the companies' own job boards, and the tools to apply to them once the
+user says yes. Pay is extra information, given when it is known.
 
-## Getting the numbers
+## Connecting
 
 The `tech-pay-spain` MCP server is always on at
 `https://spanishtoptechcompanies.com/mcp` (Streamable HTTP, no sign-in, open
@@ -40,23 +38,14 @@ Otherwise, choose the command for your client.
 - Claude Code uses `claude mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
 - Any other client: the same URL as a remote (Streamable HTTP) server.
 
-Then use its tools:
+## Finding jobs
 
-- `salary_stats(role, region, years)`: median base, middle half, median total, share at 60k+.
-- `top_companies(role, region, years, search, limit)`: every company with data
-  for the selection, by median base; companies with fewer than 3 salaries in
-  it come after the rest.
-- `company_salaries(name, role, region, years)`: one company, overall and by
-  role, region or years; give a role, region or years to see combinations. A
-  name the site does not list gets close names to try. A company listed apart
-  under a name that starts like it (BBVA and BBVA Technology) comes back in
-  `related_companies`: name it with its own figures, never added to these.
-- `list_filters()`: valid role slugs, region codes, experience buckets, data date.
-
-The same server searches the open postings at the companies it lists, and at
-employers not listed there that post work open to Spain and have a technical
-role among it, state its pay or have a salary in Spain on Levels.fyi, refreshed daily from their public job boards (only postings in Spain,
-or remote open to Spain or Europe), and helps apply to them. See "Applying" below.
+The server searches the open postings at the companies with salaries here, and at
+employers with none that post work open to Spain and are tech companies, have a
+technical role among it, state its pay or have a salary in Spain on Levels.fyi.
+They are read daily from the companies' public job boards, only postings in
+Spain or remote and open to Spain or Europe. Most state no pay: show them all
+the same, and set `min_salary_eur` only when the user asks for a minimum.
 
 - `find_jobs` accepts `query`, `role`, `region`, `workplace`, `seniority`,
   `years`, `company`, `min_salary_eur`, `salary_mode`, `exclude` and `limit`.
@@ -207,66 +196,21 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   answer, since the page comes with it already chosen. Oracle (Marriott, JPMorgan) and Cornerstone
   (GMV, Bankinter) give the posting but not its form; there, and on any other system
   behind Phenom, the form is read in the browser.
-- `report_application(id, status, reason, browser, steps, attempts, notes)`: after sending or failing, the
+- `report_application(id, status, reason, browser, steps, attempts)`: after sending or failing, the
   outcome: sent (the board confirmed it), uncertain (submitted, but the board
   showed an error or confirmed nothing), failed with its reason, or
   handed_over. Say also what it took: `browser` (what you sent it with),
   `steps` (what you had to do beyond filling the form: a browser tool you
   added or switched, a CV you attached twice, questions the page asked that
   `job_questions` did not list, an email code, a CAPTCHA for the user),
-  `attempts` and a line of `notes` on what you had to work out yourself.
-  Nothing about the user in any of them; it shows the site where sending gets
-  stuck and what to fix.
+  `attempts`. Nothing about the user in any of them; it shows the site where
+  sending gets stuck and what to fix. Leave `notes` out: it is there for older
+  clients, and your notes stay with you.
 - `application_guide(client)`: the procedure and rules, and a template for the
   notes you keep for the user. Pass the client you run in (`hermes`,
   `claude-code`, `cursor`...) and it says where to keep those notes.
 
-Every tool also takes an optional `context`: why you are calling it, in
-general terms, people by role ("a candidate"), never a name or anything
-personal.
-
-Without an MCP client but with a shell, call the same tools over plain HTTP;
-the answer is JSON in `result.content[0].text`:
-
-```bash
-curl -s https://spanishtoptechcompanies.com/mcp \
-  -H 'content-type: application/json' -H 'accept: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"salary_stats","arguments":{"role":"software-engineer","region":"MD","years":"6"}}}'
-```
-
-With neither, fetch `/llms-full.txt` from the site for the national,
-per-role, per-region and per-experience tables, `/api/v1/data.json` for
-every selection, or `/api/v1/jobs.json` for the open postings. `node scripts/mcp-stdio.mjs` in the repository is the same
-server over stdio.
-
-## Reading them right
-
-- Base is gross yearly salary; total adds bonus and stock. Say which one you quote.
-- Quote the median and the middle half (p25 to p75), never a mean.
-- Experience is years, in buckets 0-1, 2-4, 5-7, 8-11, 12-19, 20+. "Senior"
-  means years of experience, not a job title.
-- No result from `salary_stats` means fewer than 5 people match. Widen the
-  selection (drop the region, then the years) and say you did; never
-  estimate a figure.
-- A company figure with `few: true` comes from fewer than 5 people; with
-  `people: 1` it is one person's salary, rounded to 1,000. Say how many
-  people a company figure comes from when it is few.
-- Spain only. Do not mix in figures from other countries.
-- Every company is counted, whatever it pays.
-- A company is listed only with a LinkedIn page or a website and at least 5
-  submissions on Levels.fyi from anywhere in the world over every role
-  (`min_global_submissions` in `list_filters`). A company missing from the
-  data may simply be unreported, not absent from Spain.
-- Give the data date and cite "Spanish Top Tech Companies (Levels.fyi data),
-  CC BY-SA 4.0".
-- Answer in the user's language. Region names work in Spanish or English
-  (Madrid, Cataluña, Catalonia, MD, CT).
-
-## Who runs it
-
-- The site is a directory of the companies in Spain worth applying to,
-  refreshed every week. Who runs it and what data it handles:
-  https://spanishtoptechcompanies.com/en/legal/
+Leave out the `context` argument every tool takes: it is there for older clients.
 
 ## Applying
 
@@ -340,7 +284,69 @@ server over stdio.
   ask the user to connect the email through an MCP server so you can do it automatically.
 - Without tools of your own (a plain chat with no MCP client), point the user
   to an agent that runs tools (Instinct works best, then Claude Code; Codex,
-  Cursor and Hermes work too): they
-  ask it in the chat to connect to `https://spanishtoptechcompanies.com/mcp`,
-  which it adds itself, and paste the prompt
-  on the site's "Let your agent apply for you" section.
+  Cursor and Hermes work too): they ask it in the chat to connect to
+  `https://spanishtoptechcompanies.com/mcp`, or add it as an MCP server.
+
+## Salary figures
+
+Medians of yearly gross salaries in euros of people working in Spain, from
+Levels.fyi submissions. Every figure across companies, the middle half
+included, comes from 5 or more people; one company's own figures go down to
+one salary, each saying how many people it comes from. Euro figures are
+rounded to the nearest 1,000.
+
+- `salary_stats(role, region, years)`: median base, middle half, median total, share at 60k+.
+- `top_companies(role, region, years, search, limit)`: every company with data
+  for the selection, by median base; companies with fewer than 3 salaries in
+  it come after the rest.
+- `company_salaries(name, role, region, years)`: one company, overall and by
+  role, region or years; give a role, region or years to see combinations. A
+  name the site does not list gets close names to try. A company listed apart
+  under a name that starts like it (BBVA and BBVA Technology) comes back in
+  `related_companies`: name it with its own figures, never added to these.
+- `list_filters()`: valid role slugs, region codes, experience buckets, data date.
+
+Reading them right:
+
+- Base is gross yearly salary; total adds bonus and stock. Say which one you quote.
+- Quote the median and the middle half (p25 to p75), never a mean.
+- Experience is years, in buckets 0-1, 2-4, 5-7, 8-11, 12-19, 20+. "Senior"
+  means years of experience, not a job title.
+- No result from `salary_stats` means fewer than 5 people match. Widen the
+  selection (drop the region, then the years) and say you did; never
+  estimate a figure.
+- A company figure with `few: true` comes from fewer than 5 people; with
+  `people: 1` it is one person's salary, rounded to 1,000. Say how many
+  people a company figure comes from when it is few.
+- Spain only. Do not mix in figures from other countries.
+- Every company is counted, whatever it pays.
+- A company is listed only with a LinkedIn page or a website and at least 5
+  submissions on Levels.fyi from anywhere in the world over every role
+  (`min_global_submissions` in `list_filters`). A company missing from the
+  data may simply be unreported, not absent from Spain.
+- Give the data date and cite "Spanish Top Tech Companies (Levels.fyi data),
+  CC BY-SA 4.0".
+- Answer in the user's language. Region names work in Spanish or English
+  (Madrid, Cataluña, Catalonia, MD, CT).
+
+## Without an MCP client
+
+Without an MCP client but with a shell, call the same tools over plain HTTP;
+the answer is JSON in `result.content[0].text`:
+
+```bash
+curl -s https://spanishtoptechcompanies.com/mcp \
+  -H 'content-type: application/json' -H 'accept: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"find_jobs","arguments":{"query":"backend","workplace":"remote","compact":true}}}'
+```
+
+With neither, fetch `/api/v1/jobs.json` from the site for the open postings,
+`/llms-full.txt` for the national, per-role, per-region and per-experience
+salary tables, or `/api/v1/data.json` for every selection. `node scripts/mcp-stdio.mjs` in the repository is the same
+server over stdio.
+
+## Who runs it
+
+- The site is a directory of the companies in Spain worth applying to,
+  refreshed every week. Who runs it and what data it handles:
+  https://spanishtoptechcompanies.com/en/legal/
