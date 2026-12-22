@@ -28,6 +28,17 @@ jobs:
       - name: Guides and market page
         run: python3 tests/test_blog.py
 
+      - name: Guides are written and published by the rules
+        run: python3 tests/test_guides.py
+
+      # Opens the guide's links, so only on a guide's own branch.
+      - name: The new guide follows the brief
+        if: startsWith(github.head_ref || github.ref_name, 'guide')
+        run: |
+          git fetch -q --depth 1 origin main
+          git diff --name-only --diff-filter=A FETCH_HEAD -- 'blog/*/es.md' | cut -d/ -f2 |
+            while read -r guide; do python3 scripts/guide_check.py "$guide"; done
+
       - name: Run history lines
         run: python3 tests/test_run_summary.py
 
