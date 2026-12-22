@@ -80,6 +80,11 @@ export function regionsOf(location) {
 const PHYSICAL = /\b(aerospace|aeronaut\w*|aerodynamics?|aircraft|airframe|landing gear|propulsion|avionics|flight|stress|structures?|structural|estructur\w*|mechanical|mecanic\w*|manufactur\w*|industri\w*|process|procesos|production|produccion|maintenance|mantenimiento|chemical|quimic\w*|civil|electric\w*|hvac|climatiz\w*|installation|instalacion\w*|field service|quality|calidad|materials?|materiales|thermal|piping|plant|planta|construction|construccion|obra|mining|petroleum|naval|nuclear|automotive|automocion|rail|ferroviari\w*|telecom\w*|rf|hardware|electronic\w*|optical|photonics|biomedical|clinical|energ\w*|renovables|solar|eolic\w*|subestacion\w*|alta tension|aeropuertos?)\b/;
 const SOFTWARE = /\b(software|backend|frontend|front end|back end|full ?stack|web|mobile|ios|android|data|ml|machine learning|ai|cloud|devops|sre|platform|infrastructure|security|qa|test automation|automation|sdet|api|java|python|golang|go|javascript|typescript|react|node|kotlin|scala|ruby|php|net|c\+\+|c#|rust|firmware|embedded|site reliability|systems?|network|database|salesforce|sap|integration|solutions?|applications?|computer vision|llm|genai|analytics|bi|developer|deployed)\b/;
 
+const AI_LEAD = /\b(head|director|vp|vice president|chief) (of )?(applied |agentic |generative |gen )?(ai|genai|artificial intelligence)( officer)?$|^((tech|technical|senior|applied|agentic|generative) )*(ai|genai) (team )?(lead|leader|director|manager)$|\bresponsable de (ia|inteligencia artificial)$/;
+const AI_NOT_BUILT = /\b(sales|marketing|legal|governance|procurement|trainer)\b/;
+// A technology in the title of someone who sells, teaches, buys, guards or
+// builds the place it runs in is not the job.
+const NOT_BUILDING = /\b(trainers?|training|docente|profesor\w*|clases|curso|teacher|tutor|academy|buyer|procurement|compras|alliances?|partners?|partnerships?|channel|gtm|bdm|account specialist|presales|preventa|community manager|writer|journalist|vigilantes?|guard|loss prevention|real estate|building|obra|construction|site supervisor|electric\w*|mecanic\w*|mechanical|clinical|clinic[oa]s?|biostatistic\w*|ensayos|laborator\w+|co founder|legal|abogad\w+|social media|ads)\b/;
 const NOT_SOFTWARE = { test: (t) => PHYSICAL.test(t) && !SOFTWARE.test(t) };
 
 // A posting's roles, from its title, in data.json's role vocabulary. Every
@@ -91,6 +96,9 @@ export const ROLE_TITLES = [
   ["software-engineering-manager", /\bengineering (manager|director|head)\b|\bmanager (i{1,3} )?(of )?(software |machine learning |ml |data |platform |backend |frontend |mobile |infrastructure )?engineering\b|\b(head|director|vp|vice president) (of )?(software |platform )?engineering\b|\bjefe de (desarrollo|ingenieria)\b/,
     /\b(sales|solutions?|pre ?sales|customer|field|manufacturing|process|quality) engineering\b/],
   ["data-science-manager", /\b(data science|machine learning|ml|analytics) (manager|director|head)\b|\b(head|director) of (data science|machine learning|analytics)\b/],
+  // Whoever leads AI leads both the people who build it and the data scientists.
+  ["software-engineering-manager", AI_LEAD, AI_NOT_BUILT],
+  ["data-science-manager", AI_LEAD, AI_NOT_BUILT],
   ["technical-program-manager", /\btechnical program(me)? manager\b|\btpm\b/],
   ["program-manager", /\bprogram(me)? (manager|lead|specialist|management)\b/],
   ["project-manager", /\bproject (manager|lead|coordinator)\b|\bscrum master\b|\bdelivery (manager|lead)\b|\bjefe de proyecto|\bproject (management|specialist|officer|controller|leader)\b|\bpmo\b|\b(gestor|responsable|director) de proyecto/],
@@ -136,6 +144,17 @@ export const ROLE_TITLES = [
   ["business-analyst", /\banalyst\b|\banalista\b/, /\b(laboratorio|laboratory|lab)\b/],
   ["marketing", /\bgrowth\b|\bcomunicacion\b/],
   ["product-designer", /\b(ux|ui)\b/],
+  // Technical titles that name the technology and not the job: "Kubernetes
+  // Containers Specialist", "SOC L2", "DBA SQL Server", "Member of Technical Staff".
+  ["hardware-engineer", /\b(fpga|asic|rtl|(design|digital|soc) verification)\b/, NOT_BUILDING],
+  ["security-analyst", /\b(siem|csirt|dfir|edr|xdr|iam|pki|ciso|cyberark|malware|threat (intelligence|hunting|detection)|soc (l ?[123]|l[123]|technician|manager|lead|operator|specialist|transformation)|incident (response|handler)|respuesta ante incidentes|ciber\w+|cyber\w+|gestion de identidades|identity (and )?access|clave publica|(network|product|ai|cloud|data|platform|it|application) security|seguridad (cloud|de red(es)?|perimetral)|security (architecture|administrator|engineering))\b|\bservicio soc\b/, NOT_BUILDING],
+  ["solution-architect", /\b(software|cloud|solutions?|enterprise|data|it|technical) architecture\b|\barquitectura (de )?(software|cloud|soluciones|datos|sistemas|ti|it)\b/, NOT_BUILDING],
+  ["software-engineering-manager", /\b(cto|chief technology officer|chief technology and product officer)\b|\b(software|systems) development (manager|director|lead)\b|\bsoftware (team )?(manager|lead|leader|director)\b|\b(software|platform|product|backend|frontend|data|cloud|ubuntu|rust|technical|qa) engineering (lead|manager|director)\b|\bsquad lead\b/, NOT_BUILDING],
+  ["information-technologist", /\b(dba|sys ?admin|servicenow|networking|vmware|unix|active directory|intune|sccm|citrix|exadata|sharepoint)\b|\b(linux|windows|microsoft 365|m365|o365|storage|mainframe|cloud|web|network|security|systems?|hybrid) (administrat\w+|admin|operator|technician)\b|\b(administracion|administrador|operador|especialista|tecnico)( superior| senior| junior)?( en| de)?( administracion de)? (sistemas|redes|networking)\b(?! (electri|mecanic|de gestion|de defensa|audiovisual))|\b(desktop|endpoint|workplace) (support|management|engineering)\b|\bdigital workplace\b|\bcloud (infrastructure|integration|operations|specialist|services)\b|\bespecialista (network|cloud)\b|\bit (director|lead|area lead|coordinator|change|infrastructure|technology|manager|intern|internship|trainee|assurance)\b|\b(head|director) of (enterprise )?it\b|\bservicios it\b|\bcareers it\b|\binternship it\b|\bpracticas it\b/, NOT_BUILDING],
+  ["software-engineer", /\b(kubernetes|openshift|docker|terraform|devsecops|full ?stack|back ?end|front ?end|microservici\w+|microservices|cobol|abap|spring boot|sde|sdes|qas|big data|data ?pipeline|power platform|rpa|developers|on board sw)\b|\bmember of technical staff\b|\b(java|python|net|scala|golang|php|rust|kotlin|typescript|javascript|angular|react|android|ios|c\+\+|c#)\b|\b(calidad|ingenieria|desarrollo|development|testing) (y calidad )?(de |of )?(software|sw|mobile|apps?)\b|\bsoftware (development|testing|quality|specialist|intern|internship|trainee)\b|\bsw testing\b|\bsalesforce (developers|technical)\b|\bprogramacion (python|java|web)\b/, NOT_BUILDING],
+  ["data-scientist", /\b(ai|ml|machine learning|deep learning|computer vision|nlp) (research|researcher|modeling)\b|\bmachine learning\b|\b(ia|ai) (generativa|agentica)\b|\bexpert\w* ia\b|\blider tecnico ia\b|\bdesarrollo de ia\b|\bciencia de datos\b|\bdecision intelligence\b|\bapplied ai\b/, NOT_BUILDING],
+  ["data-analyst", /\b(power ?bi|business intelligence|data (analytics|modeler|modeller|governance|steward\w*|quality)|data (and )?bi|(advanced|product|people|business|web|digital) analytics|data (and )?(ai|analytics) (intern|trainee|junior)|(ai|analytics) (and )?data (intern|trainee)|gobierno del dato|calidad del dato|analisis de datos|analitica)\b/, NOT_BUILDING],
+  ["information-technologist", /\b(salesforce|dynamics|odoo|business central|genesys|dynatrace|splunk)\b/, /\b(sales|presales|gtm|account|marketing|alliance|docente|profesor|trainer|administrativ[oa]|compras)\b/],
 ];
 // Entries from the first catch-all on count only when nothing before them did.
 const CATCH_FROM = ROLE_TITLES.findIndex(([slug, pattern]) => slug === "software-engineer" && /developer/.test(pattern.source));

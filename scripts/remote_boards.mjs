@@ -43,9 +43,10 @@ const UA = "spanishtoptechcompanies-boards/1 (+https://spanishtoptechcompanies.c
 /** ATS -> the SURT prefixes its boards live under, and where the board is:
  * the first path segment, or the host's first label. */
 export const SOURCES = {
-  greenhouse: { prefixes: ["io,greenhouse,boards)/", "io,greenhouse,job-boards)/"], in: "path" },
-  ashby: { prefixes: ["com,ashbyhq,jobs)/"], in: "path" },
-  lever: { prefixes: ["co,lever,jobs)/"], in: "path" },
+  greenhouse: { prefixes: ["io,greenhouse,boards)/", "io,greenhouse,job-boards)/",
+                            "io,greenhouse,eu,boards)/", "io,greenhouse,eu,job-boards)/"], in: "path", older: true },
+  ashby: { prefixes: ["com,ashbyhq,jobs)/"], in: "path", older: true },
+  lever: { prefixes: ["co,lever,jobs)/", "co,lever,eu,jobs)/"], in: "path", older: true },
   teamtailor: { prefixes: ["com,teamtailor,"], in: "host", board: (slug) => `${slug}.teamtailor.com` },
   smartrecruiters: { prefixes: ["com,smartrecruiters,jobs)/", "com,smartrecruiters,careers)/"], in: "path" },
   recruitee: { prefixes: ["com,recruitee,"], in: "host" },
@@ -56,6 +57,10 @@ export const SOURCES = {
   gem: { prefixes: ["com,gem,jobs)/"], in: "path" },
   factorial: { prefixes: ["com,factorial,", "es,factorial,"], in: "host", board: (slug) => `${slug}.factorial.com` },
 };
+/** Indexes read too for the ATS marked `older`. Lever refuses Common Crawl's
+ * robot and Ashby's pages are crawled less than they were, so the newest
+ * indexes name few or none of their boards. */
+export const OLDER = ["CC-MAIN-2026-34", "CC-MAIN-2025-26", "CC-MAIN-2024-51", "CC-MAIN-2024-26"];
 const NOT_A_BOARD = new Set(["embed", "api", "v1", "jobs", "job_app", "job_board", "boards", "careers", "www", "j",
                              "robots.txt", "favicon.ico", "sitemap.xml", "app", "assets", "static"]);
 /** Refusals in a row after which an ATS is left for the next run. */
@@ -273,10 +278,13 @@ async function main() {
   const collections = (await (await fetchRetry("https://index.commoncrawl.org/collinfo.json")).json())
     .slice(0, Number(values.indexes)).map((c) => c.id);
   const boards = Object.fromEntries(kinds.map((kind) => [kind, new Set()]));
-  for (const collection of collections) {
-    const found = await boardsIn(collection, kinds, values.cache);
-    for (const kind of kinds) for (const board of found[kind]) boards[kind].add(board);
-    log(`${collection}: ${kinds.map((kind) => `${kind} ${found[kind].size}`).join(", ")}`);
+  const older = kinds.filter((kind) => SOURCES[kind].older);
+  const reads = [...collections.map((collection) => [collection, kinds]),
+                 ...(older.length ? OLDER.filter((c) => !collections.includes(c)).map((c) => [c, older]) : [])];
+  for (const [collection, asked] of reads) {
+    const found = await boardsIn(collection, asked, values.cache);
+    for (const kind of asked) for (const board of found[kind]) boards[kind].add(board);
+    log(`${collection}: ${asked.map((kind) => `${kind} ${found[kind].size}`).join(", ")}`);
   }
   // The site's own boards are crawled already; the ones on file, kept or
   // turned down, are read again whether or not this index saw them, so a
@@ -310,7 +318,7 @@ async function main() {
   }));
   const out = {
     generated: new Date().toISOString().slice(0, 10),
-    indexes: collections,
+    indexes: reads.map(([collection]) => collection),
     // An ATS cut short, or a trial run, says nothing about the boards it did
     // not reach: remote_levels.py ages nobody out on it.
     incomplete: results.filter((r) => !r.complete || values.limit).map((r) => r.kind),
