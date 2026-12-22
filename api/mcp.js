@@ -2431,6 +2431,11 @@ const MAINTAINER = /\bmaintainer\b/i;
 const internalRequest = (headers) => Boolean(String(headers["x-stc-internal"] ?? "").trim()) ||
   INTERNAL_AGENTS.test(String(headers["user-agent"] ?? ""));
 
+// The name /swipe/ gives when a person searches there (web/swipe.js). Its calls
+// go to PostHog as web_job_search: they are nobody's agent, and the home page
+// counts every $mcp_tool_call as one (api/calls.js).
+const WEB_CLIENT = "stc-web";
+
 // Send only recognized structured outcomes. Older clients put free text in
 // reason, browser and steps too, so never copy these from the request.
 function trackedArguments(name, args, out, declared) {
@@ -2524,7 +2529,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null, vi
         for (const kind of ["minimum", "maximum", "estimate"])
           measured["salary_match_" + kind] = rows.filter(j => j.salary_match === kind).length;
       }
-      events.push(event("$mcp_tool_call", {
+      events.push(event(client.name === WEB_CLIENT ? "web_job_search" : "$mcp_tool_call", {
         ...common, $mcp_tool_name: params.name, $mcp_resource_name: params.name,
         $mcp_tool_description: defined.description,
         $mcp_is_error: failed, $mcp_duration_ms: TOOL_MS.get(reply) ?? duration,
