@@ -1370,9 +1370,16 @@ them the steps under Tools. The code is open at {REPO}.
 - [Web page, Spanish]({SITE}/es/)
 - [Web page, English]({SITE}/en/)
 - [Open postings today, counted by role, skill, region and level]({SITE}/en/market/)
-- [Guides: job search with Claude, Claude Code, Codex and Gmail]({SITE}/en/blog/)
+- [Guides to a job search with an agent]({SITE}/en/blog/)
+{_guide_links()}
 - [Methodology]({REPO}/blob/{BRANCH}/METHODOLOGY.md#the-website-and-the-mcp-server)
 """
+
+
+def _guide_links() -> str:
+    """Every guide for llms.txt, so an agent finds one without opening the list."""
+    return "\n".join(f"- [{g['en']['title']}]({SITE}{blog.paths(g)['en']}), in Spanish "
+                     f"[{g['es']['title']}]({SITE}{blog.paths(g)['es']}): {g['en']['description']}" for g in blog.guides())
 
 
 def _reported(data: dict) -> str:
