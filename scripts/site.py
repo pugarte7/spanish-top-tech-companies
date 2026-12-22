@@ -1093,6 +1093,8 @@ def write_swipe_page() -> None:
 <link rel="icon" href="/favicon.svg">""")
     page = page.replace("__LICENSE__", "Inter Tight – /fonts/OFL-InterTight.txt")
     page = page.replace("data:font/woff2;base64,__FONT__", "/fonts/InterTight-Variable.woff2")
+    page = page.replace("__DM_LICENSE__", "DM Sans – /fonts/OFL-DMSans.txt")
+    page = page.replace("data:font/woff2;base64,__DM_FONT__", "/fonts/dm-sans-latin.woff2")
     page = page.replace("data:image/svg+xml;base64,__MASCOT__", "/favicon.svg")
     page = page.replace("data:image/svg+xml;base64,__OLFON__", "/swipe/olfon.svg")
     adapter = (WEB / "swipe.js").read_text(encoding="utf-8")
