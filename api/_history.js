@@ -1,10 +1,15 @@
 // Public, bounded observations of the job index. A change describes what
 // appeared in a crawl. No candidate records, application events or CVs.
-import { words, plainWords } from "./_classify.js";
+import { plainWords, technical, words } from "./_classify.js";
 import { QueryError, annualBase, pageOf } from "./_search.js";
 
 const DAY = 86400000;
 const MAX_CHANGES = 20000;
+// What the index lists. Counts and changes from before it listed technical
+// postings only are of another set: they would read as thousands of closings.
+const SCOPE = "technical";
+const inScope = prior => !prior || prior.scope === SCOPE ? prior
+  : { ...prior, scope: SCOPE, daily: [], events: (prior.events ?? []).filter(e => technical(e.title)) };
 const flat = name => plainWords(name).replace(/ /g, "");
 const boardKey = id => id.split(":").slice(0, 2).join(":");
 const brands = job => [job.company, ...(job.aliases ?? []).map(a => a.company)];
@@ -38,7 +43,8 @@ function change(at, type, job, before) {
 
 // Record at most one aggregate per UTC day. Reusing an index is a no-op.
 // Suppress removals when a board failed or was removed from the configured list.
-export function updateHistory(index, previous, prior, consulted, failures = []) {
+export function updateHistory(index, previous, stored, consulted, failures = []) {
+  const prior = inScope(stored);
   const at = index.generated_at, now = Date.parse(at);
   if (!Number.isFinite(now)) throw new Error("Missing crawl timestamp");
   if (prior?.as_of === at) {
@@ -88,7 +94,7 @@ export function updateHistory(index, previous, prior, consulted, failures = []) 
     events.splice(0, events.length - MAX_CHANGES);
   }
   since = new Date(Math.max(Date.parse(since), now - 30 * DAY)).toISOString();
-  return { version: 1, as_of: at, since, daily, events };
+  return { version: 1, scope: SCOPE, as_of: at, since, daily, events };
 }
 
 const day = { type: "string", description: "UTC date YYYY-MM-DD or ISO timestamp with time zone. Lower bound is exclusive." };

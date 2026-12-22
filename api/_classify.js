@@ -493,16 +493,33 @@ export function payAsked(text) {
   return { min, max, currency: "EUR", period, source: "description", ...(variable ? { variable_included: true } : {}) };
 }
 
-// --- Postings that are not office work -------------------------------------------------
+// --- Technical postings ----------------------------------------------------------------
 
-// Shop, warehouse, hospitality, guarding, driving and site trades: postings a
-// directory of tech employers does not list (Mango's shops, Prosegur's guards).
-// Only a title that reads as no role: an engineer on a building site has one.
-const FRONTLINE = /\b(vendedor|vendedora|dependient[ea]|store (manager|associate|assistant)|shop assistant|sales assistant|tienda|almacen|warehouse|mozo|carretiller[oa]|conductor|chofer|driver|camarer[oa]|cociner[oa]|chef|runner|housekeeping|recepcionista|limpieza|cleaner|vigilante|security guard|guarda|operari[oa]|operaris|peon|repartidor|cajer[oa]|soldador|electricista|fontaner[oa]|encargad[oa] de obra|jefe de obra|azafat[oa]|teleoperador|agente de alquiler|rental agent|socorrista|reponedor)\b/;
-const NOT_FRONTLINE = /\b(engineer|ingenier[oa]|developer|desarrollador|analyst|analista|data|software|it|sistemas|systems|digital|ecommerce|e commerce|supply chain|logistica|logistics)\b/;
-export function frontline(title, roles = []) {
+// The index lists technical postings only (maintainer's call). These roles
+// always are; the ones in MIXED when the title names a technology or the text
+// asks for a stack: an SAP consultant is, a strategy consultant is not.
+export const TECHNICAL = new Set(["software-engineer", "software-engineering-manager", "data-scientist", "data-science-manager",
+  "data-analyst", "solution-architect", "security-analyst", "information-technologist", "hardware-engineer",
+  "technical-program-manager", "sales-engineer", "product-manager", "product-designer", "ux-researcher",
+  "aerospace-engineer", "mechanical-engineer", "electrical-engineer", "civil-engineer"]);
+export const MIXED = new Set(["management-consultant", "business-analyst", "project-manager", "program-manager", "customer-service"]);
+const TECH_TITLE = /\b(it|ti|software|sw|cloud|data|datos|dato|database|sap|abap|salesforce|dynamics|servicenow|oracle|odoo|erp|crm|plm|devops|cyber\w*|ciber\w*|ai|ia|genai|llm|machine learning|bi|power ?bi|tableau|celonis|cobol|java|python|pyspark|net|web|api|apis|kubernetes|network\w*|redes|sistemas|systems|platform|plataforma|automation|automatizacion|technology|technologies|tecnologia|tecnologias|tech|technical|informatic\w*|aplicaciones|applications?|funcional(es)?|scrum|agile|qa|appian|pega|low code|pki|lims|desarrollo seguro|support engineer|testing|blockchain|robotics|information security|digital transformation|microsoft|azure|aws|gcp)\b/;
+const STACK = new Set(["python", "java", "kotlin", "scala", "javascript", "typescript", "golang", "rust", "cpp", "csharp", "dotnet",
+  "php", "ruby", "swift", "bash", "sql", "nosql", "postgresql", "mysql", "mongodb", "redis", "elasticsearch", "kafka", "spark",
+  "airflow", "dbt", "snowflake", "databricks", "etl", "data-warehouse", "aws", "azure", "gcp", "kubernetes", "docker", "terraform",
+  "ansible", "linux", "ci-cd", "devops", "sre", "observability", "microservices", "distributed-systems", "react", "angular", "vue",
+  "nodejs", "spring", "django", "machine-learning", "mlops", "networking", "servicenow", "abap", "cobol", "embedded", "pentesting"]);
+const OTHER_DESIGN = /\b(interior|interiores|fashion|moda|graphic|grafic[oa]|instructional|textile|jewell?ery|floral|packaging|store|retail space|cableado)\b/;
+/** Whether the index lists a posting with this title and keywords. */
+export function technical(title, keywords = []) {
+  const roles = titleRoles(title, CLASSIFIED);
+  if (roles[0] === "product-designer" && OTHER_DESIGN.test(words(title))) return false;
+  if (roles.some((r) => TECHNICAL.has(r))) return true;
+  if (roles.length && !roles.some((r) => MIXED.has(r))) return false;
   const t = words(title);
-  return roles.length === 0 && FRONTLINE.test(t) && !NOT_FRONTLINE.test(t);
+  if (NOT_BUILDING.test(t) || /\b(customer (service|care)|atencion al cliente)\b/.test(t)) return false;
+  const stack = keywords.filter((k) => STACK.has(k)).length;
+  return roles.length ? TECH_TITLE.test(t) || stack >= 3 : TECH_TITLE.test(t) && stack >= 2;
 }
 
 // --- Skills and topics ---------------------------------------------------------------
@@ -778,3 +795,9 @@ export function classify(job, description, known) {
            ...workplaceEvidence(job, description, true),
            keywords: keywordsOf(job.title, description) };
 }
+
+/** An index's technical postings, with the roles their titles read as now:
+ * for one built before a rule changed. */
+export const technicalJobs = (jobs, known) => jobs
+  .map((job) => job.roles?.length ? job : { ...job, roles: titleRoles(job.title, known) })
+  .filter((job) => technical(job.title, job.keywords));

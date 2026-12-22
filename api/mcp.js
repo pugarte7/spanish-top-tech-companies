@@ -26,7 +26,7 @@ import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness
 import { accountStep, byPostingId, successor, uniqueIndex } from "./_postings.js";
 import { after, appToken, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
-import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
+import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, MIXED, PLACES, QUERY_KEYWORD, SENIORITIES, TECHNICAL, keywordsOf, levelAndRest, levelOfYears, norm,
   officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, workplaceEvidence, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
@@ -36,7 +36,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.11.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.12.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -127,7 +127,8 @@ const TOOLS = {
   },
   find_jobs: {
     define: (data) => ({ title: "Open job postings", _meta: jobsUI,
-      description: "Open postings at the companies on this site, and at employers with no salaries here " +
+      description: "Open technical postings (software, data, IT, security, hardware, product, design, technology " +
+                   "consulting; no sales, marketing, finance, legal or HR) at the companies on this site, and at employers with no salaries here " +
                    "that post work open to Spain and have a technical role among it, state its pay or have a " +
                    "salary in Spain on Levels.fyi, " +
                    "from their public job boards " +
@@ -1578,6 +1579,10 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // posting that violates a required skill, visa condition or exclusion.
   if (response.no_match && !seen && !older) {
     const advice = response.no_match;
+    if (classified && !TECHNICAL.has(roleSlug) && !MIXED.has(roleSlug)) {
+      advice.not_listed = roleSlug;
+      advice.reason = `This index lists technical postings only; ${roleSlug} is not one of its roles.`;
+    }
     const missing = Object.keys(quality.known).filter(k => args[k] != null && !quality.known[k] &&
       !(k === "min_salary_eur" && salaryMode === "compatible"));
     if (args.posted_within_days && !quality.known.posted_at && !(args.include_first_seen && quality.known.first_seen))
