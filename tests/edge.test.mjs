@@ -124,7 +124,7 @@ test("/mcp answers a POST, compressed for a client that takes it, and says 405 t
   t.mock.method(globalThis, "fetch", async url => { asked.push(String(url)); return new Response(data); });
   const post = (path, headers = {}) => answer(event("POST", path, { headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), env);
-  for (const path of ["/mcp", "/mcp/", "/api/mcp"]) {
+  for (const path of ["/mcp", "/mcp/", "/api/mcp", "/api/mcp/directory", "/api/mcp/directory/"]) {
     const out = await post(path);
     assert.equal(out.statusCode, 200, path);
     assert.equal(out.headers["content-encoding"], undefined);

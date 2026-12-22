@@ -1,7 +1,7 @@
 // Anonymous counters for Lambda's 4xx responses. A fixed vocabulary matters:
 // an unknown URL, method or JSON-RPC error must never become a stored string.
 function category(path, status, bytes) {
-  if (/^\/(?:api\/)?mcp\/?$/.test(path)) {
+  if (/^\/(?:(?:api\/)?mcp|api\/mcp\/directory)\/?$/.test(path)) {
     if (status === 400) {
       // Only map codes emitted by api/mcp.js. Never persist an id or message.
       try {

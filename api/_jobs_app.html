@@ -771,13 +771,15 @@ document.addEventListener("keydown",event=>{
   }
 });
 function betaOffer(n) {
-  if (n<2 || pendingBatch) return "";
-  return `<aside class="offer"><img alt="" src="data:image/svg+xml;base64,__OLFON__">
+  // <offer> _jobs_app.js leaves this out of the directories' copy.
+  if (n>1 && !pendingBatch) return `<aside class="offer"><img alt="" src="data:image/svg+xml;base64,__OLFON__">
     <div><strong>${t("¿Prefieres apagar el portátil y que nos encarguemos nosotros?","Want to turn off your laptop and leave it to us?")}</strong>
     <p>${t("Tú apruebas las candidaturas desde el móvil. Olfon las envía por ti.",
       "You approve applications on your phone. Olfon sends them for you.")}</p></div>
     <a class="link" id="beta" href="https://olfon.com/${measuring()?"?utm_source=stc_mcp_app":""}" target="_blank" rel="noopener noreferrer">${t("Usar Olfon","Use Olfon")}${icon("open")}</a>
   </aside>`;
+  // </offer>
+  return "";
 }
 
 const pageSize = 4;
