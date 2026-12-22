@@ -225,4 +225,20 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
   assert.deepEqual(allLocationClasses(["Port of Spain, Trinidad and Tobago"]).includes("spain"), false, "Trinidad's capital is not Spain");
 }
 
+// --- Automattic's embedded openings -------------------------------------------
+{
+  const read = (page) => stubbed(() => new Response(page), () => adapterFor("jsonapi").listJobs(company("jsonapi", "automattic"), AT));
+  const html = (rows) => `<script>\nconst ghJobsData = ${JSON.stringify(rows)}\n//# sourceURL=script.js\n</script>`;
+  const job = { type: "job", id: 900002, title: "Test Engineer", href: "https://automattic.com/work-with-us/job/test-engineer/",
+                content: "&lt;p&gt;Design &amp; test&lt;/p&gt;" };
+  const { result, asked } = await read(html([job, { type: "community" }]));
+  assert.deepEqual(asked.map((item) => item.url), ["https://automattic.com/work-with-us/jobs/"]);
+  assert.deepEqual(result.map((j) => [j.externalId, j.workplaceType, j.url, j.descriptionText]),
+    [["900002", "remote", job.href, "Design & test"]]);
+  assert.deepEqual((await read(html([]))).result, []);
+  await assert.rejects(read("<html></html>"), /no ghJobsData/);
+  await assert.rejects(read("const ghJobsData = [invalid]"), /not JSON/);
+  await assert.rejects(read(html([{ ...job, href: "https://other.example/job/1/" }])), /schema mismatch/);
+}
+
 console.log("readers: ok");

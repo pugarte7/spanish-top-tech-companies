@@ -297,6 +297,19 @@ function stateOf(form) {
   // Employers' own sites (jsonapi), by board: the site's own form, another system's, an account, or a page built in the browser.
   const ja = (board, external, url) => posting("jsonapi", `jsonapi:${board}:${external}`, url);
   const ld = (text) => `<script type="application/ld+json">${JSON.stringify({ "@type": "JobPosting", title: "Puesto", description: text })}</script>`;
+  const autoUrl = "https://automattic.com/work-with-us/job/test-engineer/";
+  const autoPage = `<div class="wp-block-automattic-2011-job-description"><p>Design and test.</p></div>
+    <form id="application_form"><label for="location">Location</label><select name="location" id="location" class="required"></select>
+    <label for="resume">CV</label><input id="resume" name="resume" type="file" class="required">
+    <input type="text" name="wwu_hp_ref"><input type="hidden" name="job_id" value="900002"></form>`;
+  const auto = await readForm(ja("automattic", "900002", autoUrl), answer({ [autoUrl]: autoPage }));
+  assert.deepEqual(auto.form.questions.map((q) => [q.key, q.type, q.required]), [["location", "location", true], ["resume", "file", true]]);
+  assert.equal(auto.form.description, "Design and test.");
+  assert.equal((await readForm(ja("automattic", "900003", autoUrl), answer({ [autoUrl]: autoPage }))).outcome, "failed");
+  const wrongHost = answer({});
+  assert.equal((await readForm(ja("automattic", "900002", "https://other.example/job/1/"), wrongHost)).outcome, "failed");
+  assert.deepEqual(wrongHost.seen, []);
+  ok("Automattic: posting ID and host checked, required fields and city search read");
   // Gravity Forms: a rule on the visit's hidden referrer leaves agencies' fields out; one on a visible answer is shown_if.
   const tpUrl = "https://jobs.teleperformance.es/job/agente-inventado/";
   const gfield = (id, type, body, req = false) => `<li id='field_5_${id}' class='gfield gfield--type-${type}${req ? " gfield_contains_required" : ""}'>${body}</li>`;

@@ -2425,11 +2425,21 @@ const JSONAPI = {
     return { apply_url: job.url, captcha: pageCaptcha(form), description: null, questions: htmlFormQuestions(form),
              source: "Plexus Tech's posting page and its own form, read now" };
   } },
-  // Personio's own careers pages sit behind Vercel's challenge (429 to this server on 2026-12-04).
-  personio: { hosts: ["www.personio.com"], read: async (env, external, job) => {
+  automattic: { hosts: ["automattic.com"], read: async (env, external, job) => {
     const { page, refused } = await ownPage(env, job.url);
-    return refused ?? browserForm(job.url, "www.personio.com", "The application form on Personio's careers page",
-      "Personio's careers page answered, but its form is built in the browser", { description: pageText(page) });
+    if (refused) return refused;
+    const form = formAround(page, /<form\b[^>]*id="application_form"/);
+    if (!form || /name="job_id"\s+value="(\d+)"/.exec(form)?.[1] !== external)
+      throw new BoardError("Automattic's application form does not match this posting");
+    // Its empty location select becomes a city search in the browser.
+    const fields = form.replace(/<select\b([^>]*\bname="location"[^>]*)>\s*<\/select>/i, "<input$1>");
+    const questions = formFields(K, fields, { requiredClass: "required" })
+      .filter(([key]) => key !== "wwu_hp_ref")
+      .map(fieldQuestion)
+      .map((q) => ["location", "email"].includes(q.key) ? { ...q, type: q.key } : q);
+    const at = page.indexOf('class="wp-block-automattic-2011-job-description"');
+    return { apply_url: job.url, captcha: pageCaptcha(form), description: at < 0 ? null : htmlText(elementAt(page, at)),
+             questions, source: "Automattic's posting and application form, read now" };
   } },
   "united-nations-es": { hosts: ["careers.un.org"], read: async (env, external, job) =>
     browserForm(job.url, "careers.un.org", "The posting and its application on UN Careers (careers.un.org)",

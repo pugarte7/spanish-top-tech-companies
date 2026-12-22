@@ -716,9 +716,6 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   const { jobLocationClasses } = await import("../lib/ats/ranking/location.js");
   const posted = [];
   const API = {
-    "https://cg-jobstream-api.azurewebsites.net/api/job-search": { count: 1, data: [
-      { id: "1-es_ES_SAPBTP", title: "Senior Data Engineer", location: "Valencia", country_code: "es-es",
-        description: "<p>Data</p>", apply_job_url: "https://careers.capgemini.com/job/1/", indexed_at: "2026-10-28T17:11:57.000Z" }] },
     "https://www.sage.com/api/sagedotcom/careersearch/getcareersearchdata/": { vacancies: { TotalSize: 2, Records: [
       { Id: "VN1", Name: "Director of Engineering", Url: "https://sagehr.example/apply?vacancyNo=VN1",
         OfficeLocation: "Barcelona", Country: "Spain", ActiveDate: "2026-11-05", Description: "x" },
@@ -757,9 +754,6 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   const read = (name, ats, board) =>
     adapterFor(ats).listJobs(CompanySchema.parse({ name, ats, board }), "2026-11-09T00:00:00Z");
   const inSpain = (jobs) => jobs.filter((j) => jobLocationClasses(j).some((c) => ["spain", "remote-spain", "remote-europe"].includes(c)));
-  const cap = await read("Capgemini", "jsonapi", "capgemini-es");
-  assert.deepEqual(cap.map((j) => [j.title, j.locationsRaw, j.url]),
-                   [["Senior Data Engineer", ["Valencia, Spain"], "https://careers.capgemini.com/job/1/"]]);
   const sage = await read("Sage", "jsonapi", "sage");
   assert.deepEqual(inSpain(sage).map((j) => j.externalId), ["VN1"], "Sage lists every country; Spain is filtered after");
   const sd = await read("Schwarz Digits", "jsonapi", "schwarz-digits");
@@ -820,6 +814,26 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200 });
 };
 const sfCompany = (name, board) => ({ name, ats: "successfactors", board, query: "", tier: "B", tags: [] });
+// Capgemini splits its Spain results by posting locale. A vacancy in two lists is one job.
+{
+  const { adapterFor } = await import("../lib/ats/sources/registry.js");
+  const board = { name: "Capgemini", ats: "jsonapi", board: "capgemini-es" };
+  const host = "https://careers.capgemini.com";
+  const list = (locale) => `${host}/search/?q=&locationsearch=Spain&locale=${locale}&sortColumn=sort_title&sortDirection=asc`;
+  for (const [locale, id] of [["es_ES", "100001"], ["en_US", "200002"], ["en_GB", "300003"]]) {
+    SF[list(locale)] = `Resultados <b>1 – 1</b> de <b>1</b>${sfRow(id, "Data Engineer", "Valencia, ES")}`;
+    SF[`${host}/job/Madrid-${id}/${id}/`] = `<script data-company-job-code="${id.slice(0, 3)}-${locale}"></script>
+      <span itemprop="description">Build pipelines.</span>`;
+  }
+  SF[list("en_US")] = SF[list("en_US")].replace("de <b>1", "de <b>2") + sfRow("100001", "Data Engineer", "Valencia, ES");
+  const jobs = await adapterFor(board.ats).listJobs(board, "2026-12-22T00:00:00Z");
+  assert.deepEqual(jobs.map((j) => [j.ats, j.board, j.externalId]), [
+    ["jsonapi", "capgemini-es", "100-es_ES_SAPBTP"], ["jsonapi", "capgemini-es", "200-en_US_SAPBTP"],
+    ["jsonapi", "capgemini-es", "300-en_GB_SAPBTP"]], "keep the old job IDs and all three locales");
+  assert.deepEqual([jobs[0].title, jobs[0].locationsRaw, jobs[0].url, jobs[0].descriptionText],
+                   ["Data Engineer", ["Valencia, Spain"], `${host}/job/Madrid-100001/100001/`, "Build pipelines."]);
+  assert.ok(sfSeen.every(([url]) => new URL(url).origin === host));
+}
 // Only the first posting page is read; the others keep what the table says.
 process.env.ATS_SUCCESSFACTORS_MAX_DETAILS = "1";
 const sfJobs = await sf.successfactorsAdapter.listJobs(sfCompany("Acme", "careers.acme.example"), "2026-11-09T00:00:00Z");
