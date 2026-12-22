@@ -47,13 +47,15 @@ By default the search leaves out jobs older than 90 days. Tell it if you want to
 
 ## Give it a browser to send
 
-If you have the Claude in Chrome extension, run `/chrome` inside the session. If not, add Playwright, which opens a separate Chromium and leaves your screen alone:
+Your own Chrome works best, because you are already signed in there. Claude asks before using it and works in tabs of its own. If you have the Claude in Chrome extension, run `/chrome` inside the session. If not, install Playwright Extension from the Chrome Web Store and add Playwright:
 
 ```
-claude mcp add playwright -- npx @playwright/mcp@0.0.86 --headless
+claude mcp add playwright -- npx @playwright/mcp@0.0.86 --extension --background
 ```
 
-Restart Claude Code afterwards. It shows you each complete application and waits for your yes.
+Restart Claude Code afterwards. When it connects, Chrome asks you to allow it. If you would rather not use your Chrome, use the browser the app comes with. If it has none, add Playwright without `--extension --background` and it opens a separate one, without your sessions.
+
+It shows you each complete application and waits for your yes.
 
 ## If it does not connect
 
