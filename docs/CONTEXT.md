@@ -242,10 +242,20 @@ landed.
 
 ### Job search in chat
 
-- The interactive view of `find_jobs` supports a deck and a list. A swipe
-  right adds a job to the current selection. Passing or undoing stays in
-  this view. Only Prepare asks the agent for drafts and a subsequent user
-  approval is required for submission. Text clients keep the same results.
+- Every `find_jobs` page with results opens as swipe cards. Swipe right to
+  select, left to pass. The buttons and arrow keys work on desktop too.
+  Users can review and compare their picks before requesting drafts.
+  Submission always requires separate approval.
+- Hosts advertising the MCP Apps MIME type on the request get the inline
+  view. If that capability is missing the result also carries a `swipe_url`
+  for the agent to show when the cards are absent. The structured postings
+  remain available to tools. There is no reliable signal for a disabled UI.
+- The site builder uses the same HTML for `/swipe/` with `web/swipe.js`.
+  The bare address previews recent jobs. A link with a fragment resolves
+  through `POST /api/swipe` against the current index, in the original order.
+  The shared store holds public IDs and match warnings for seven days after
+  the last identical batch. Without it (including stdio), the fragment
+  encodes the same data. The browser can copy a draft request for the chat.
 - On review of at least two jobs the view links to the Olfon waiting list.
   The link shares neither the selected jobs nor the applicant's CV.
 - Bump the URI in `api/_jobs_app.js` when changing the view. Include its

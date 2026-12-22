@@ -18,6 +18,7 @@
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
 import { jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
+import { swipeUrl } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
@@ -35,7 +36,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.10.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.11.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -134,7 +135,8 @@ const TOOLS = {
                    "role, region or remote, workplace, level, the person's years of experience, company " +
                    "and minimum salary. Searches omit postings older than 90 days unless include_older or an explicit date window is supplied. " +
                    "Unknown or conflicting filters return an error. Read rank for global order. " +
-                   "Start with compact: true. Ask get_jobs for the full details of shortlisted IDs. " +
+                   "Start with compact: true. Present results as swipe cards only. Follow show_as. " +
+                   "Ask get_jobs for the full details of shortlisted IDs. " +
                    "Flag manual_step before collecting answers. application_requirements can check up to five forms. " +
                    "The answer groups jobs by employer, with its median base " +
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
@@ -497,14 +499,12 @@ function companyRoles(data, table) {
 
 const rowOf = (table, r) => Object.fromEntries(table.fields.map((f, k) => [f, r[k]]));
 
-// How an agent is asked to show find_jobs' results: in the answer's own
-// shape, one block per company.
-const SHOW_AS = "Show each entry of companies as one block: the company's name in bold and its median base " +
-  "(salary_context: the figure and how many people it comes from; when it is not for the posting's role, " +
-  "say for which roles), joined by a middle dot, then a table of its postings: position, place (location " +
-  "and workplace), level and experience (seniority and years_asked), posted (posted_at or first_seen); add " +
-  "a salary column when a posting states one, and a median column when the postings of a company carry " +
-  "their own salary_context. Write 'not stated' for what a posting does not say.";
+// Hosts may omit their UI capabilities even when they render cards. A
+// missing declaration cannot tell us whether the user disabled a setting.
+const SWIPE_INLINE = "Use the inline swipe cards to choose jobs. Do not repeat the postings as text or a table.";
+const SWIPE_WEB = "Use the inline swipe cards if displayed. Otherwise show only one Markdown link to swipe_url, copied exactly, " +
+  "labelled 'Abrir ofertas en modo swipe' in the user's language. Never list the postings or ask which view to use.";
+
 // find_jobs' results by company, each company once with its postings under
 // it: the flat list repeated the company in every posting. Companies keep the
 // order of their best posting. salary_context goes up to the company when its
@@ -1572,7 +1572,6 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "present it as the job's pay. null when the site has no salaries for the company" +
       (table ? "" : ", and this time for every posting: the companies table could not be read") +
       ". It describes the company, not this posting.",
-    ...(jobs.length ? { show_as: SHOW_AS } : {}),
     companies: byCompany(jobs),
   };
   // Count what each extra constraint rules out without recommending a
@@ -1623,7 +1622,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   if (shown.some(j => j.manual_step))
     response.application_note = "For manual_step=sign_in, open the posting URL and let the person sign in before collecting answers. Never request credentials. Check the actual form and wait for approval before submitting.";
   if (args.compact || advanced.fields.length) {
-    for (const k of ["order", "classification_note", "salary_note", "show_as", "grouped", "unmatched_note"]) delete response[k];
+    for (const k of ["order", "classification_note", "salary_note", "grouped", "unmatched_note"]) delete response[k];
     delete response.filters.query_rule;
     if ((minSalary !== null && salaryMode === "compatible") || advanced.sort === "salary" ||
         (advanced.fields.includes("salary_context") && shown.some(j => j.salary_context?.people === 1)))
@@ -2012,8 +2011,7 @@ export function applicationGuide(args = {}, env = {}) {
         "Check the Applications table first. Flag closed, previously sent or uncertain applications without resubmitting " +
         "or replacing them. A selection asks for drafts, never permission to submit.",
       "For a new search call find_jobs with their preferences, and pass every job id in the Applications table in exclude.",
-      "Show the shortlist as find_jobs' show_as says: one block per company (its name and median), then a " +
-        "table of its postings. Let the person choose. " +
+      "Follow find_jobs' show_as. Let the person choose by swiping in the chat or at the swipe_url. " +
         "Record the ones they turn down too, so they are excluded next time.",
       "Call job_questions once for each chosen posting. Show conditions and flag any posting you cannot verify.",
       "Gather the who=person questions of all chosen postings that the state document does not " +
@@ -2232,9 +2230,15 @@ async function callTool(data, id, params, extra, env) {
     const toolEnv = name === "find_jobs" ? { ...env, onCompactPage(jobs) {
       extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])) };
     } } : env;
-    const out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), toolEnv);
-    if (name === "find_jobs" && env.appToken && out.returned && !(typeof context === "string" && MAINTAINER.test(context))) {
-      extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
+    let out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), toolEnv);
+    if (name === "find_jobs" && out.returned) {
+      const ui = params._meta?.[META + "clientCapabilities"]?.extensions?.[META + "ui"];
+      const inline = Array.isArray(ui?.mimeTypes) && ui.mimeTypes.includes(jobsResource.mimeType);
+      // Some hosts truncate large tool results. Put the entry point first.
+      out = inline ? { show_as: SWIPE_INLINE, ...out }
+        : { show_as: SWIPE_WEB, swipe_url: await swipeUrl(flatJobs(out).sort((a, b) => a.rank - b.rank)), ...out };
+      if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
+        extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }
     result = { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out };
   } catch (e) {
@@ -2524,7 +2528,7 @@ async function loadCompanies(url) {
 // failed read is not kept, and a stale copy beats none.
 const JOBS_TTL_MS = 3_600_000;
 let JOBS = null, JOBS_AT = 0;
-async function loadJobs(url) {
+export async function loadJobs(url) {
   if (JOBS && Date.now() - JOBS_AT < JOBS_TTL_MS) return JOBS;
   try {
     const answer = await fetch(new URL("/api/v1/jobs.json", url));

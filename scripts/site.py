@@ -904,12 +904,15 @@ LEGAL = {
              "When enabled, it uses a code derived from the IP address and client software for up to six "
              "hours and ten minutes after the last update. The MCP server does not send the IP address or this "
              "code to PostHog."),
-            ("Interactive job search", "When your chat displays the search, you can turn off usage "
+            ("Interactive job search", "Swipe links use public posting IDs and match warnings. Short links "
+             "resolve for seven days after the last identical batch. They contain no search text, CV or selection. "
+             "In chat and on the swipe page you can turn off usage "
              "statistics in that view. With statistics on, PostHog counts selection, review, "
              "requests to prepare drafts, the chat's response status and clicks to learn about Olfon. "
              "A random code groups these steps for one view. These events include the number of "
              "jobs selected, never their details, your CV or your messages. Opening the Olfon beta "
-             "shares only a campaign label with Olfon if statistics are on. Your selection stays in the chat."),
+             "shares only a campaign label with Olfon if statistics are on. In the browser, you can copy "
+             "a message with your selected IDs to paste into your chat."),
             ("Applying with your agent", "The server searches the index and reads public application forms. "
              "Keep your CV, answers and application documents with your agent. Its own privacy settings "
              "apply. Sign in to the employer’s portal yourself if needed. Review the full application and "
@@ -980,13 +983,15 @@ LEGAL = {
              "servidor está desactivado por defecto. Si se activa, usa un código derivado de la IP y del "
              "programa cliente durante un máximo de seis horas y diez minutos desde la última actualización. "
              "El servidor MCP no envía a PostHog ni la IP ni ese código."),
-            ("Buscador interactivo", "Puedes desactivar las estadísticas de uso en el buscador de tu "
-             "chat. Si están activadas, PostHog cuenta la selección, la revisión, las peticiones de "
+            ("Buscador interactivo", "Los enlaces de swipe usan identificadores públicos de ofertas y avisos "
+             "de coincidencia. Los enlaces cortos funcionan durante siete días desde la última tanda idéntica. "
+             "No incluyen el texto de la búsqueda, tu CV ni tu selección. Puedes desactivar las estadísticas "
+             "de uso en el chat y en la página de swipe. Si están activadas, PostHog cuenta la selección, la revisión, las peticiones de "
              "borradores, si el chat las recibe y los clics para conocer Olfon. Un código aleatorio "
              "agrupa los pasos de una misma vista. Estos eventos incluyen el número de ofertas "
              "marcadas, nunca sus datos, tu CV ni tus mensajes. Al abrir la beta de Olfon, el enlace "
-             "solo incluye una etiqueta de campaña si las estadísticas están activadas. La selección "
-             "se queda en el chat."),
+             "solo incluye una etiqueta de campaña si las estadísticas están activadas. En el navegador "
+             "puedes copiar un mensaje con los identificadores elegidos para pegarlo en tu chat."),
             ("Aplicar con tu agente", "El servidor busca en el índice y lee formularios públicos. Conserva "
              "el CV, las respuestas y las candidaturas con tu agente. Se aplican sus ajustes de privacidad. "
              "Si el portal de la empresa exige iniciar sesión, hazlo tú. Revisa la candidatura completa y "
@@ -1074,6 +1079,27 @@ def aggregates(refresh: bool) -> tuple[dict, dict]:
     return read(AGGREGATES / "data.json"), read(AGGREGATES / "company-cells.json")
 
 
+def write_swipe_page() -> None:
+    """Use the chat's swipe view, with local assets and no site analytics script."""
+    dest = OUT / "swipe"
+    dest.mkdir()
+    api = lib.ROOT / "api"
+    shutil.copy(api / "_olfon.svg", dest / "olfon.svg")
+    page = (api / "_jobs_app.html").read_text(encoding="utf-8")
+    page = page.replace('<html lang="es">', '<html lang="es" data-swipe>')
+    page = page.replace("<head>", """<head>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.svg">""")
+    page = page.replace("__LICENSE__", "Inter Tight – /fonts/OFL-InterTight.txt")
+    page = page.replace("data:font/woff2;base64,__FONT__", "/fonts/InterTight-Variable.woff2")
+    page = page.replace("data:image/svg+xml;base64,__MASCOT__", "/favicon.svg")
+    page = page.replace("data:image/svg+xml;base64,__OLFON__", "/swipe/olfon.svg")
+    adapter = (WEB / "swipe.js").read_text(encoding="utf-8")
+    page = page.replace("</body>", f"<script>\n{adapter}</script>\n</body>")
+    (dest / "index.html").write_text(page, encoding="utf-8")
+
+
 def main(argv: list[str]) -> int:
     if "--companies" in argv:
         return write_company_pages()
@@ -1118,6 +1144,7 @@ def main(argv: list[str]) -> int:
         shutil.copy(WEB / name, OUT / name)
     shutil.copytree(WEB / "fonts", OUT / "fonts")
     shutil.copytree(WEB / "agents", OUT / "agents")
+    write_swipe_page()
 
     for name, text in files.items():
         path = OUT / "api" / "v1" / name
