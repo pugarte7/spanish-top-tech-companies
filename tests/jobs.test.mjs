@@ -1616,3 +1616,20 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
   assert.deepEqual(Object.keys(front).map((t) => frontline(t)), Object.values(front));
   assert.equal(frontline("Store Manager", ["sales"]), false, "a title with a role is kept");
 }
+
+// An employer's trial of its own system is not a job, and jobs about tests are.
+{
+  const { entry, isTest, withoutTests } = await import("../scripts/jobs.mjs");
+  const at = (title, company = "Acme", board = "acme") => ({ id: `smartrecruiters:${board}:1`, title, company });
+  for (const title of ["My Test Job for SHRS Spain - 26.06.2024", "PRUEBA 2 ESTHER", "Prueba Encuesta", "Copy of TPL_SHRS_SPAIN_ES",
+    "Experto 3D Experience - Prueba", "Programador/a java prueba", "Template Job Description 1 1", "Test", "Backend Engineer - do not apply"]) assert.ok(isTest(at(title)), title);
+  for (const title of ["Test Lead Sap", "Software Engineer in Test", "Test Manager", "Ingeniero/a Test", "Engineering Manager, Sandbox", "Test Scheduling Engineer",
+    "Dummy Preparation  Technician- Passive Safety", "Ingeniero/a RF y Bancos de Prueba", "Desarrollador/a LabVIEW para Bancos de Prueba",
+    "Profesionales de pruebas de Radiofrecuencia", "Copy of English Teacher", "Test Bench Technician", "Prueba de Concepto Engineer"]) assert.ok(!isTest(at(title)), title);
+  assert.ok(isTest(at("Programador", "SopraSteriaSandbox", "soprasteria2")));
+  assert.ok(isTest(at("Dev Back-End H/F", "Rhaegal", "rhaegalsandbox")));
+  for (const [company, board] of [["SandboxAQ", "sandboxaq"], ["The Sandbox", "thesandbox"], ["Sandbox", "sandbox"]]) assert.ok(!isTest(at("Engineer", company, board)), company);
+  const kept = withoutTests({ jobs: [at("Prueba salario"), at("Test Manager")], boards: {} });
+  assert.deepEqual(kept.jobs.map((job) => job.title), ["Test Manager"]);
+  assert.equal(entry({ ats: "smartrecruiters", board: "rhaegalsandbox", title: "Dev" }, { name: "Rhaegal" }, null, null), null, "discovery finds nothing in it");
+}
