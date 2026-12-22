@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 import { appToken } from "./_track.js";
 
-const uri = "ui://jobs/explorer-v9.html";
+const uri = "ui://jobs/explorer-v11.html";
 // Existing conversations and cached tool lists may still request a previous URI.
-const readable = new Set([uri, "ui://jobs/explorer-v8.html", "ui://jobs/explorer-v7.html"]);
+const readable = new Set([uri, "ui://jobs/explorer-v9.html", "ui://jobs/explorer-v8.html", "ui://jobs/explorer-v7.html"]);
 const analyticsOrigin = "https://spanishtoptechcompanies.com";
 const mimeType = "text/html;profile=mcp-app";
 export const jobsUI = { ui: { resourceUri: uri }, "openai/outputTemplate": uri };

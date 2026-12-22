@@ -587,7 +587,8 @@ const pageSize = 4;
 // host to start a turn. Acknowledgement means delivery to chat, never a submission.
 const selected = new Set(), handedOff = new Set();
 let reviewing = false, reviewPage = 0, hasResult = false, batchStatus = "", pendingBatch;
-const validId = id => typeof id === "string" && /^[a-z]+:[A-Za-z0-9._~:%+@?=&/-]{1,200}$/.test(id);
+// Shared boards append one #employer-slug to the posting ID (scripts/jobs.mjs).
+const validId = id => typeof id === "string" && /^[a-z]+:(?=.{1,200}$)[A-Za-z0-9._~:%+@?=&/-]+(?:#[a-z0-9][a-z0-9-]*)?$/.test(id);
 const picks = () => [...selected].map(id => jobs.find(j => j.id === id)).filter(Boolean);
 let context = {}, output, jobs = [], mode = "all", order = "rank", expanded = null, comparing = false;
 let es = true, paidOnly = false;

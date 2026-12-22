@@ -291,7 +291,7 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-const previousUri = "ui://jobs/explorer-v8.html";
+const previousUri = "ui://jobs/explorer-v9.html";
 const olderApp = (await appReply("resources/read", { uri: "ui://jobs/explorer-v7.html" })).result.contents[0];
 const previousApp = (await appReply("resources/read", { uri: previousUri })).result.contents[0];
 report("cached tool lists get the fixed metadata at the previous URI",

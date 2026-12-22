@@ -13,7 +13,7 @@ const sample = { matches:110, generated_at:"2026-09-24", filters:{ query:"backen
   { company:"Acme", salary_context:{ median:350000 }, postings:[
     { id:"ashby:test:a", rank:1, title:"Engineer", workplace:"remote", salary:yearly(42000,58000), posted_at:"2026-03-20" },
     { id:"ashby:test:b", rank:4, title:"Architect", workplace:"onsite", salary:yearly(null,98000), url },
-    { id:"ashby:test:c", rank:5, title:"Team lead", workplace:"hybrid", salary:{ ...yearly(97000,110000), variable_included:true } },
+    { id:"ashby:test:c#shared-brand", rank:5, title:"Team lead", workplace:"hybrid", salary:{ ...yearly(97000,110000), variable_included:true } },
   ] },
   { company:"Other", postings:[
     { id:"ashby:test:d", rank:2, title:'<img src=x onerror="alert(1)">', workplace:"remote", workplace_conflict:{ workplace:"hybrid" },
@@ -162,7 +162,7 @@ try {
   const [batch] = await messages();
   assert.equal(batch.params.role,"user");
   const prompt = batch.params.content[0].text;
-  assert.deepEqual(JSON.parse(prompt.split("\n").at(-1)),["ashby:test:a","ashby:test:b","ashby:test:c","ashby:test:d"]);
+  assert.deepEqual(JSON.parse(prompt.split("\n").at(-1)),["ashby:test:a","ashby:test:b","ashby:test:c#shared-brand","ashby:test:d"]);
   assert.match(prompt,/application_guide.*job_questions.*explicit approval/);
   assert.doesNotMatch(prompt,/alert|<img|https|Acme|350000/);
   await send({id:batch.id,result:{}});
