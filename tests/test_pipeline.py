@@ -1022,6 +1022,7 @@ def test_job_boards_follow_the_ranking() -> None:
                 "ashby:delta": {"name": "Delta", "ats": "ashby", "board": "delta", "via": "pay"},
                 "ashby:gamma-hq": {"name": "GAMMA Inc", "ats": "ashby", "board": "gamma-hq", "levels": "gamma"},
                 "ashby:beta": {"name": "Beta", "ats": "ashby", "board": "beta", "levels": "beta"},
+                "lever:epsilon": {"name": "Epsilon", "ats": "lever", "board": "epsilon", "region": "eu", "web": "https://epsilon.es"},
                 "greenhouse:acme": {"name": "Acme Corp", "ats": "greenhouse", "board": "acme"}}))
             with_remote = site_build.job_boards(data, site_build.company_cells(tables))
             # A redirect from an acquired employer must not claim another
@@ -1038,6 +1039,7 @@ def test_job_boards_follow_the_ranking() -> None:
     check("remote boards join untiered, under the site's name, behind a company's own board",
           [c for c in with_remote["companies"] if c.get("remote")],
           [{"name": "Delta", "ats": "ashby", "board": "delta", "remote": True, "tags": ["remote"]},
+           {"name": "Epsilon", "ats": "lever", "board": "epsilon", "remote": True, "tags": ["remote"], "region": "eu"},
            {"name": "Gamma", "ats": "ashby", "board": "gamma-hq", "remote": True, "tags": ["remote"]}])
     check("and change nothing else", [c for c in with_remote["companies"] if not c.get("remote")],
           boards["companies"])
@@ -1203,6 +1205,29 @@ def test_remote_boards_need_levels_or_pay() -> None:
     check("nobody stating pay or asked about lately is asked, nor anyone after a refusal", asked,
           ["known", "nobody", "unread", "long-ago", "refused"])
     check("and the run says it was refused", (report["blocked"], report["unread"]), (True, 3))
+    kept, none = {}, {}
+    rl.decide({"boards": [
+        board("shown", name="Shown", web="https://shown.com", vetted=True, **{"from": "soti"}),
+        board("market", name="Market", web="https://market.es", paid=1, **{"from": "soti"}),
+        board("cook", name="Cook", web="https://cook.es", paid=2, **{"from": "radar"}),
+        board("code", name="Code, S.L.", web="https://code.es", tech=1, query="Spain", **{"from": "radar"}),
+        board("parent-co", tech=1, **{"from": "radar"})]}, kept, none, "2026-12-22", lambda c: {})
+    check("a vetted tech company needs only a posting, the rest of a directory a technical one, and both keep what their board needs",
+          (kept, none),
+          ({"ashby:shown": board("shown", name="Shown", web="https://shown.com", via="vetted", seen="2026-12-22"),
+            "ashby:code": board("code", name="Code", web="https://code.es", query="Spain", via="tech", seen="2026-12-22"),
+            "ashby:parent-co": board("parent-co", name="Parent Co", via="tech", seen="2026-12-22")},
+           {"ashby:cook": "2026-12-22", "ashby:market": "2026-12-22"}))
+    check("a vetted company keeps the name picked by hand, with no request",
+          rl.published_name(board("x", name="Shown", vetted=True)), "Shown")
+    check("the word a website goes by", [rl.domain_word(w) for w in ("https://www.acme.com/es", "https://acme.co.uk", None)],
+          ["acme", "acme", ""])
+    check("a board with no page at its ATS is read at its own site",
+          [lib.board_address(e) for e in ({"ats": "bizneo", "board": "a.bizneo.com"},
+                                          {"ats": "jsonld", "board": "a.viterbit.site/sitemap.xml"},
+                                          {"ats": "talentclue", "board": "a/b", "web": "https://a.es"},
+                                          {"ats": "talentclue", "board": "a/b"})],
+          ["https://a.bizneo.com", "https://a.viterbit.site", "https://a.es", None])
     check("a board's page names its employer under the ATS's wrapping",
           [rl.title_name(page) for page in (
               "<title>Jobs at Alpaca</title>", "<title>Trading212 Jobs</title>", "<title>Jobgether</title>",

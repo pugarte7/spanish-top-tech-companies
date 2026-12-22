@@ -533,7 +533,7 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
 <filter7><label>Country</label><value>Germany</value></filter7><filter8><label>Internal Posting Location</label><value>Walldorf</value></filter8>
 <filter10><label>Additional Locations</label><value>Virtual - Germany</value></filter10></Job>
 </Job-Listing>`,
-    "https://jobs.acme.es/jobs": (url) => new URL(url).searchParams.get("page") === "2" ? `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/dev-2"><div class="title">Developer</div><div class="details"><span>Teletrabajo/Remoto</span></div></a>` : `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/qa-1"><div class="title">QA Senior</div><div class="details"><span>Madrid</span><span>Híbrido</span></div></a><a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/trabaja-con-nosotros"><div class="title">Trabaja con nosotros</div><div class="details"><span>Presencial</span></div></a><a rel="next" class="next" href="/jobs?page=2">Siguiente</a>`,
+    "https://jobs.acme.es/jobs": (url) => new URL(url).searchParams.get("page") === "2" ? `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/dev-2"><div class="title">Developer</div><div class="details"><span>Teletrabajo/Remoto</span></div></a>` : `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/qa-1"><div class="title">QA Senior</div><div class="details"><span class="aggregation">Tecnología</span><span>Madrid</span><span>Híbrido (Oficina y remoto)</span></div></a><a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/trabaja-con-nosotros"><div class="title">Trabaja con nosotros</div><div class="details"><span>Presencial</span></div></a><a rel="next" class="next" href="/jobs?page=2">Siguiente</a>`,
     "https://api-prod.letsdeel.com/deelapi/guest/ats/organizations/11111111-1111-4111-8111-111111111111/job_boards/22222222-2222-4222-8222-222222222222/job_postings": JSON.stringify([
       { id: "33333333-3333-4333-8333-333333333333", title: "Product Manager", richtextDescription: "<p>Ship.</p>", createdAt: "2026-10-22T15:37:26.054Z",
         isCompensationVisible: true, job: { workArrangementEnum: "REMOTE",
@@ -1189,6 +1189,55 @@ assert.equal(boardOf("com,workable,apply)/j/ABC123", "com,workable,apply)/", "pa
 assert.deepEqual(rotated(["a", "b", "c"], 1), ["c", "a", "b"]);
 assert.deepEqual([rotated([], 5), rotated(["a", "b", "c"], 3)], [[], ["a", "b", "c"]]);
 assert.equal(boardOf("com,ashbyhq,jobs)/%zz", "com,ashbyhq,jobs)/", "path"), null);
+
+// --- Boards read off employers' own websites --------------------------------
+{
+  const sites = await import("../scripts/employer_sites.mjs");
+  const push = (data) => `<script>self.__next_f.push([1,${JSON.stringify(data)}])</script>`;
+  const map = (country) => push('5:["$",{"companies":[{"name":"Acme (antes Foo)","website":"http://www.acme.com/es","group":"AI","summary":"a [b] \\"c\\""},')
+    + push(`{"name":"Den","website":"https://den.vc","group":"Hub"},{"name":"Shop","website":"https://shop.es","group":"Commerce & Retail"},{"name":"No site","group":"AI"}],"places":[{"id":"x","country":"${country}"}]}]`);
+  assert.deepEqual(sites.sotiEmployers(map("es")), [{ name: "Acme", web: "https://www.acme.com/es", careers: null, vetted: true },
+                                                    { name: "Shop", web: "https://shop.es", careers: null, vetted: false }],
+                   "a map's companies, the shops not vouched for, without its hubs and the ones with no website");
+  assert.deepEqual(sites.sotiEmployers(map("pt")), [], "a map of another country gives none");
+  assert.deepEqual(sites.sotiEmployers("<html></html>"), []);
+  assert.deepEqual(sites.radarEmployers([{ nombre: "Beta", dominio: "beta.es", tipo: "producto", enlaces: { empleo: "http://beta.es/jobs" } },
+                                         { nombre: "Shop", dominio: "shop.es", tipo: "no_tech" }]),
+                   [{ name: "Beta", web: "https://beta.es", careers: "https://beta.es/jobs" }]);
+  const named = (name, web) => ({ name, web });
+  assert.deepEqual(sites.notCrawled(
+    [named("Acme", "https://acme.com"), named("Beta", "https://www.beta.es"), named("Beta Spain", "https://beta.es/es"),
+     named("Gamma", "https://gamma.io"), named("Delta", "https://delta.io"), named("Boardless", "https://boardless.com")],
+    { companies: [{ name: "Acme Corp", web: "https://www.acme.com", levels: "acme" }, { name: "Boardless", web: null, levels: "boardless" }] },
+    { acme: {} }, { a: { name: "Gamma Inc", board: "gamma.teamtailor.com" }, b: { name: "D", board: "x", web: "https://delta.io/" } }).map((e) => e.name),
+    ["Beta", "Boardless"], "one per website, but not the ones whose board is crawled already");
+  assert.deepEqual(sites.careersLinks('<a href="/es/unete">Go</a><a href="/team">Trabaja con nosotros</a><a href="/blog">Blog</a>'
+    + '<a href="http://careers.acme.com/x">C</a><a href="https://other.com/jobs">Jobs</a><a href="/jobs.pdf">Jobs</a>', "https://www.acme.com/"),
+    ["https://www.acme.com/es/unete", "https://www.acme.com/team", "https://careers.acme.com/x"]);
+  const pages = { "https://acme.com": '<a href="/empleo">Empleo</a>', "https://acme.com/empleo": '<a href="https://acme.factorialhr.es/">Ofertas</a>',
+                  "https://fund.vc": ["a", "b", "c"].map((s) => `<a href="https://${s}.teamtailor.com/jobs">`).join("") };
+  const read = [];
+  const deps = { ...spain, fetchPage: async (url) => { read.push(url); return pages[url] ?? null; } };
+  assert.deepEqual(await sites.siteBoards(named("Acme", "https://acme.com"), deps), [{ ats: "factorial", board: "acme.factorial.com", region: "global" }],
+                   "the careers page's board, on the one host Factorial's boards share");
+  assert.deepEqual(read, ["https://acme.com", "https://acme.com/empleo"]);
+  assert.deepEqual(await sites.siteBoards(named("Fund", "https://fund.vc"), deps), [], "a portfolio's boards are not its own");
+  assert.deepEqual(await sites.siteBoards({ ...named("Beta", "https://beta.es"), careers: "https://beta.viterbit.site/" }, deps),
+                   [{ ats: "jsonld", board: "beta.viterbit.site/sitemap.xml", region: "global", query: "sitemap;match=^/[^/]+/$" }]);
+  assert.equal(sites.belongs(named("Acme", "https://acme.com"), "jobs.acme.com"), true);
+  assert.equal(sites.belongs(named("Acme", "https://acme.com"), "parent", [{ title: "Engineer", descriptionText: "Join Acme, a Parent company" }]), true);
+  assert.equal(sites.belongs(named("Acme", "https://acme.com"), "parent", [{ title: "Engineer", descriptionText: "Acmeology" }]), false);
+  assert.deepEqual(spain.pageBoards("https://empleo.acme.es/", '<script src="https://assets.viterbit.com/a.js">').map((b) => b.board),
+                   ["empleo.acme.es/sitemap.xml"], "Viterbit on the employer's own domain");
+  for (const home of ["https://www.acme.es/", "https://acme.es/"]) {
+    assert.deepEqual(spain.pageBoards(home, '<script src="https://assets.viterbit.com/a.js"></script><img src="https://assets.bizneo.com/a.png">'), [],
+                     "a widget on the main site is not a board");
+  }
+  assert.deepEqual(spain.pageBoards("https://empleo.acme.com/jobs", '<script src="https://assets.bizneo.com/a.js">').map((b) => `${b.ats}:${b.board}`), ["bizneo:empleo.acme.com"]);
+  assert.deepEqual(spain.pageBoards("https://acme.com/careers", '<iframe src="https://ats.rippling.com/embed/acme/jobs?s=x">').map((b) => `${b.ats}:${b.board}`), ["rippling:acme"]);
+  assert.deepEqual(spain.boardsLinkedFrom('{"url":"https:\\/\\/acme.na.teamtailor.com\\/jobs"}').map((b) => b.board), ["acme.na.teamtailor.com"],
+                   "a link inside a script's JSON");
+}
 
 console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs.length}, fallbacks ok`);
 
