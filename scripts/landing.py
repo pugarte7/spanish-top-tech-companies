@@ -73,10 +73,10 @@ TEXT = {
                                        "cuando lo apruebas**.")),
         "faq_title": "Preguntas frecuentes",
         "faq": (("¿Es gratis?", "Sí. No hay registro, claves ni nada que instalar: es un enlace que añades a tu agente."),
-                ("¿Para qué roles hay ofertas?", "Para los técnicos: software, datos, sistemas, seguridad, hardware, "
-                 "producto, diseño y consultoría tecnológica."),
-                ("¿Qué empresas salen?", "Las que tienen alguna oferta técnica para España en su portal de "
-                 "empleo y hemos podido encontrar."),
+                ("¿Para qué roles hay ofertas?", "Para todos los que las empresas tienen abiertos: ingeniería, datos, "
+                 "producto, diseño, ventas, marketing y los demás."),
+                ("¿Qué empresas salen?", "Las que tienen posiciones para España y hemos podido encontrar en "
+                 "Levels.fyi, o que publican el salario en la oferta."),
                 ("¿Envía candidaturas sin preguntarme?", "No. Te enseña la candidatura completa y solo la envía "
                  "cuando dices que sí."),
                 ("¿Se inventa respuestas?", "No. Rellena con lo que dice tu CV y te pregunta lo que falta, las "
@@ -119,10 +119,10 @@ TEXT = {
                                           "sends **only when you approve**.")),
         "faq_title": "Questions",
         "faq": (("Is it free?", "Yes. No sign-up, no keys and nothing to install: it is a link you add to your agent."),
-                ("Which roles are there postings for?", "The technical ones: software, data, IT, security, hardware, "
-                 "product, design and technology consulting."),
-                ("Which companies are in it?", "Those with a technical posting for Spain on their job board that we "
-                 "could find."),
+                ("Which roles are there postings for?", "Every role the companies have open: engineering, data, "
+                 "product, design, sales, marketing and the rest."),
+                ("Which companies are in it?", "Those with positions for Spain that we could find on Levels.fyi, "
+                 "or that state the salary in the posting."),
                 ("Does it send applications without asking me?", "No. It shows you the whole application and sends "
                  "it only when you say yes."),
                 ("Does it make up answers?", "No. It fills in what your CV says and asks you for the rest, opinion "

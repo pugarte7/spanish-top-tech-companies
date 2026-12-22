@@ -51,7 +51,7 @@ Sí. No hay registro, claves ni nada que instalar: es un enlace que añades a tu
 <details>
 <summary>¿Para qué roles hay ofertas?</summary>
 
-Para los técnicos: software, datos, sistemas, seguridad, hardware, producto, diseño y consultoría tecnológica.
+Para todos los que las empresas tienen abiertos: ingeniería, datos, producto, diseño, ventas, marketing y los demás.
 </details>
 
 <details>

@@ -327,7 +327,7 @@ Object.assign(BOARDS, {
     jobDescription: "<p>You have 4+ years of experience with Spark.</p>" } },
   // An older tenant: the new API is not found, the old one carries the description.
   "https://old.eightfold.ai/api/apply/v2/jobs": { count: 1, positions: [
-    { id: 790, name: "SAP Consultant, Spain", location: "Madrid, Spain", locations: ["Madrid, Spain", "Barcelona, Spain"],
+    { id: 790, name: "Consultant, Spain", location: "Madrid, Spain", locations: ["Madrid, Spain", "Barcelona, Spain"],
       t_create: 1781170380, work_location_option: "onsite", job_description: "Strategy work.",
       canonicalPositionUrl: "https://talent.example.com/careers/job/790" },
   ] },
@@ -1165,7 +1165,7 @@ const withRoles = (job) => entry(job, remoteBoard, null, spoonsAts.location, new
 assert.equal(judge(farJobs, withRoles).tech, 3, "and so are its technical postings, which let a board in with no pay stated");
 const untechnical = judge([posting("11", ["Madrid, Spain"], { title: "Events Project Manager" }), posting("12", ["Madrid, Spain"], { title: "Interior Designer" }),
                            posting("13", ["Berlin, Germany"])], withRoles);
-assert.deepEqual([untechnical.open, untechnical.tech], [0, 0], "a project manager or a designer does not make a board technical, nor an engineer elsewhere");
+assert.deepEqual([untechnical.open, untechnical.tech], [2, 0], "a project manager or a designer does not make a board technical, nor an engineer elsewhere");
 assert.deepEqual([{ roles: ["sales", "data-analyst"] }, { roles: ["product-manager"] }, {}].map(technical), [true, false, false]);
 assert.ok(verdict.hosts.includes("far.dev") && verdict.hosts.includes("jobs.ashbyhq.com"));
 assert.deepEqual(hostsIn([{ descriptionText: "v1.2 and e.g. nothing", url: "https://www.acme.com/x" }]), ["acme.com"]);
@@ -1413,7 +1413,7 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
 
 // --- Pay in the description, and postings that are not office work -----------------
 {
-  const { payAsked } = await import("../api/_classify.js");
+  const { payAsked, frontline } = await import("../api/_classify.js");
   const eur = (min, max, extra = {}) => ({ min, max, currency: "EUR", period: "year", source: "description", ...extra });
   const month = (min, max) => eur(min, max, { period: "month" }), hour = (min, max) => eur(min, max, { period: "hour" });
   const pay = [
@@ -1447,14 +1447,10 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["Vigilante en comercio con plus 650 euros al mes", null],
   ];
   assert.deepEqual(pay.map(([text]) => payAsked(text)), pay.map(([, want]) => want));
-  const { classify, technical } = await import("../api/_classify.js");
-  const known = new Set(JSON.parse(readFileSync("data/data.json", "utf8")).roles.map((r) => r.slug));
-  const listed = (title, text = "") => { const read = classify({ title, location: "Madrid" }, text, known); return technical(title, read.keywords); };
-  const front = { "Backend Engineer": true, "Head of AI": true, "Product Manager": true, "SAP FI/CO Consultant": true,
-    "Scrum Master": true, "Analista Funcional Java": true, "Technical Support Engineer": true,
-    "VENDEDOR/A - MÁLAGA CAMPAÑA BLACK FRIDAY": false, "English Teacher": false, "Account Executive": false,
-    "Growth Strategy Manager": false, "Construction Project Manager": false, "AI Trainers Network - Greek": false,
-    "Auxiliar de Atención al Cliente (Cajas)": false, "Legal Counsel": false, "Recruiter, IT": false };
-  assert.deepEqual(Object.fromEntries(Object.keys(front).map((t) => [t, listed(t)])), front);
-  assert.equal(listed("Consultant", "Python, AWS and Kubernetes"), true, "the stack asked for");
+  const front = { "VENDEDOR/A - MÁLAGA CAMPAÑA BLACK FRIDAY": true, "STORE MANAGER - ALMERÍA": true,
+    "Vigilante de Seguridad - León": true, "Carretillero/a - Mozo/a Almacén - Palencia": true, "Housekeeping Manager": true,
+    "Ingeniero/a junior Obra Civil": false, "Supply Chain Manager - Driver & Carrier Experience": false,
+    "Data Analyst - Retail stores": false };
+  assert.deepEqual(Object.keys(front).map((t) => frontline(t)), Object.values(front));
+  assert.equal(frontline("Store Manager", ["sales"]), false, "a title with a role is kept");
 }
