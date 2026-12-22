@@ -1763,8 +1763,8 @@ function whatIsLeft(job, person, form) {
       ask,
       "Show the person the complete application and wait for their yes.",
       "Send it at apply_url from the person's own Chrome if they let you, since their sessions are open there; else " +
-        "from the browser you have. application_guide says how in your client. A CAPTCHA or an account is the person's: " +
-        "leave the form filled and the tab open, and they finish it and submit. Giving them the answers to paste is the last resort.",
+        "from the browser you have. application_guide says how in your client. The person signs in where the board asks for " +
+        "an account. At a CAPTCHA, leave the form filled and the tab open, and they do it and submit. Giving them the answers to paste is the last resort.",
       "Report how it went with report_application, once per application: also when it failed, and when the " +
         "person sends it themselves (handed_over)."],
     report_application: { id: job.id, status: REPORT_STATUS.join(" | "),
