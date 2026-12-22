@@ -112,13 +112,13 @@ for files in ([], two[:1], [*two, {"filename": "scripts/lib.py", "status": "modi
     assert guide_merge.guide_of(files) is None, files
 
 
-def publish(*, change=(), files=two, wrong=(), ci=("success",), week=0, dry=False) -> list[tuple]:
+def publish(*, change=(), files=two, wrong=(), ci=("success",), week=0, dry=False, waiting=1) -> list[tuple]:
     """The commands guide_merge would send that change something."""
     sent = []
 
     def run(*command):
         if command[:3] == ("gh", "pr", "list"):
-            return json.dumps([{**pr, **dict(change)}] if "open" in command else [{"title": "Guide: y"}] * week)
+            return json.dumps([{**pr, "number": 7 + i, **dict(change)} for i in range(waiting)] if "open" in command else [{"title": "Guide: y"}] * week)
         if command[:2] == ("gh", "api"):
             return json.dumps(files)
         if command[:3] == ("gh", "run", "list"):
@@ -142,7 +142,21 @@ for held in ({"files": two[:1]}, {"wrong": ["a dead link"]}, {"ci": ("failure",)
     assert publish(**held) == [("pr", "comment", "7")], held
 # Left for the next run, or never looked at.
 assert publish(ci=("",)) == [] and publish(week=2) == [] and publish(dry=True) == [] and publish(ci=(), dry=True) == []
-assert publish(ci=()) == [("workflow", "run", "ci.yml")]
+assert publish(ci=()) == publish(ci=("cancelled",)) == [("workflow", "run", "ci.yml")]
+assert publish(ci=("cancelled", "success"))[0][1:3] == ("pr", "merge")
+# Two a week, also when three wait in the same run.
+assert [command[1:4] for command in publish(waiting=3)] == [("pr", "merge", "7"), ("pr", "merge", "8"), ("workflow", "run", "deploy.yml")]
 assert publish(change={"isDraft": True}) == [] and publish(change={"isCrossRepository": True}) == []
+
+# Reading a pull request's files never cuts the history of a full clone.
+for shallow in ("true", "false"):
+    asked, real = [], guide_merge.run
+    guide_merge.run = lambda *command: asked.append(command) or (shallow if "rev-parse" in command else "")
+    try:
+        assert guide_merge.wrong_with("not-a-guide", "abc") == ["blog/not-a-guide/ does not hold two plain files"]
+    finally:
+        guide_merge.run = real
+    fetch = next(command for command in asked if "fetch" in command)
+    assert ("--depth" in fetch) == (shallow == "true"), fetch
 
 print("the guides are written, checked and published by the rules")

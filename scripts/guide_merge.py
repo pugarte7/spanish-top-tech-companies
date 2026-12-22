@@ -52,7 +52,10 @@ def wrong_with(guide: str, commit: str) -> list[str]:
     folder = blog.SOURCE / guide
     if folder.exists():
         return [f"blog/{guide}/ is already on main"]
-    run("git", "fetch", "-q", "--depth", "1", "origin", commit)
+    # Only where the checkout is shallow already, as in Actions: in a full clone
+    # --depth cuts its history, and every worktree's with it.
+    shallow = run("git", "rev-parse", "--is-shallow-repository").strip() == "true"
+    run("git", "fetch", "-q", *(("--depth", "1") if shallow else ()), "origin", commit)
     listed = run("git", "ls-tree", commit, f"blog/{guide}/").splitlines()
     if len(listed) != 2 or any(not line.startswith("100644 blob ") for line in listed):
         return [f"blog/{guide}/ does not hold two plain files"]
@@ -71,9 +74,10 @@ def tested(pr: dict, dry: bool) -> bool | None:
     """Whether CI passed on this very commit; None while there is no answer. Actions' own pull requests start none."""
     runs = json.loads(run("gh", "run", "list", "-R", REPO, "--workflow", "ci.yml", "--commit", pr["headRefOid"],
                           "--json", "status,conclusion"))
+    runs = [each for each in runs if each["conclusion"] != "cancelled"]
     if not runs and not dry:
         run("gh", "workflow", "run", "ci.yml", "-R", REPO, "--ref", pr["headRefName"])
-    done = [each["conclusion"] for each in runs if each["status"] == "completed" and each["conclusion"] != "cancelled"]
+    done = [each["conclusion"] for each in runs if each["status"] == "completed"]
     return None if not done else "success" in done
 
 
@@ -84,8 +88,8 @@ def published_this_week() -> int:
     return sum(pr["title"].startswith("Guide:") for pr in merged)
 
 
-def decide(pr: dict, dry: bool) -> tuple[str, list[str]]:
-    """merge, wait or hold, and why."""
+def decide(pr: dict, published: int, dry: bool) -> tuple[str, list[str]]:
+    """merge, wait or hold, and why. `published` is how many went out in the last seven days."""
     files = json.loads(run("gh", "api", f"repos/{REPO}/pulls/{pr['number']}/files?per_page=100"))
     guide = guide_of(files)
     if not guide:
@@ -99,7 +103,7 @@ def decide(pr: dict, dry: bool) -> tuple[str, list[str]]:
         return "wait", ["CI has not finished"]
     if not passed:
         return "hold", ["CI failed"]
-    if published_this_week() >= A_WEEK:
+    if published >= A_WEEK:
         return "wait", [f"{A_WEEK} guides were published in the last seven days"]
     return "merge", []
 
@@ -107,8 +111,10 @@ def decide(pr: dict, dry: bool) -> tuple[str, list[str]]:
 def main(argv: list[str]) -> int:
     dry, merged = "--dry-run" in argv, 0
     waiting = json.loads(run("gh", "pr", "list", "-R", REPO, "--state", "open", "--limit", "200", "--json", FIELDS))
+    # Counted once: GitHub's search takes a while to list what this run merges.
+    published = published_this_week()
     for pr in sorted(filter(ours, waiting), key=lambda pr: pr["number"]):
-        verdict, why = decide(pr, dry)
+        verdict, why = decide(pr, published + merged, dry)
         print(f"#{pr['number']}: {verdict}", *why, sep="\n- ", flush=True)
         if dry:
             continue
