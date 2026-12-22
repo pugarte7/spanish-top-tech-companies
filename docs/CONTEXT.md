@@ -228,8 +228,8 @@ log means a write failed. The response still goes through.
 
 Compare these best-effort counts with Lambda URL 4xx over the same minutes.
 CloudFront also counts cached responses, its own denials and other origins.
-The two totals need not match. GET /mcp returns 405 for clients checking
-for a server stream. POST /mcp with invalid JSON or incompatible protocol
+The two totals need not match. GET /mcp returns 405 to a client asking
+for a server stream and a page to anyone else. POST /mcp with invalid JSON or incompatible protocol
 headers returns 400. An expired swipe batch returns 410. Count errors in
 tool results separately in PostHog, since those can travel over HTTP 200.
 
@@ -288,6 +288,23 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - The page searches through `/mcp` as the client `stc-web`. Those calls are
   `web_job_search` in PostHog, never `$mcp_tool_call`, so the home page's
   count of agents' calls leaves them out.
+- Pasting `/mcp` in a chat has to be enough: nobody is asked to add a
+  connector. A GET answers a page (`api/_open.js`) that tells the agent how to
+  add the server itself, how to call it with a POST, and which address to open
+  if it can only open pages. It states facts and gives no orders, since an
+  agent refused the tool once for a hidden one. A GET with
+  `Accept: text/event-stream`, or with an MCP session or version header, still
+  gets the 405 the protocol asks for.
+- `/api/jobs?q=backend&lugar=madrid` (`api/jobs.js`) is that address: five
+  jobs in the same `message` a chat without cards gets, and the link to the
+  next five. `from=directory` leaves out the ad and the cards. It is `noindex`.
+- CloudFront's key for the function leaves the query out, so an answer that
+  depends on it says `private, no-store`, and a failed search is a 200 with a
+  sentence: a 5xx would be kept ten seconds for every search. `Accept` reaches
+  the function only as the third word of `x-stc-edge`, which needs
+  `viewer-request.js` applied with Terraform.
+- PostHog gets `link_opened` for the page and `link_job_search` for a search.
+  Neither is a `$mcp_tool_call`.
 - A `/swipe/` link with a fragment is a chat's batch. It resolves
   through `POST /api/swipe` against the current index, in the original order.
   The shared store holds public IDs and match warnings for seven days after
