@@ -476,6 +476,12 @@ display. No site's cookies reach another. It is reopened if it closes, four
 times at most. The launcher's telemetry is turned off. The same per-host
 interval applies as to plain requests, and a 429 is waited out.
 
+Workday answers 429 to every plain request from some runners and none from
+others, and lets Camoufox through from the same address: its hosts stay out
+of `data/browser-hosts.json`, and a run that finds one refusing reads it
+through the browser from then on. That list is for sites that refuse every
+runner, such as Viterbit's.
+
 `node --test tests/camoufox.test.mjs` uses a stand-in for the browser.
 
 ### Browser Use Cloud
