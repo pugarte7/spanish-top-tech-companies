@@ -243,6 +243,7 @@ header { min-height:53px; padding-bottom:12px; border-bottom:1px solid var(--lin
 .job-foot .pay, .sheet-body .pay { width:auto; text-align:left; font:665 clamp(18px,5.7cqi,30px)/1.18 InterTight,system-ui,sans-serif;
   letter-spacing:-.028em; margin-top:3px; }
 .job-foot .track, .sheet-body .track { display:none; }
+.company-pay small { display:block; color:var(--grey); font:500 13px/1.35 DMSans,system-ui,sans-serif; letter-spacing:-.01em; }
 :is(#job-more,#next-more) { gap:5px; min-height:44px; padding:0; margin:-8px 0; border:none; background:none; border-radius:4px;
   font-size:14px; font-weight:600; color:var(--blue); }
 :is(#job-more,#next-more) svg { width:16px; height:16px; }
@@ -663,7 +664,7 @@ function drawJob(j, id = "job") {
         </button>
       </section>` : ""}
       ${checks(j)}
-      <div class="job-foot"><div>${unit}${pay(j.salary)}</div>
+      <div class="job-foot"><div>${unit}${payOf(j)}</div>
         <button id="${part}-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="job-extra">
           ${t("Ver más","Show more")}${icon("info")}
         </button>
@@ -710,7 +711,7 @@ function jobDetails(j) {
     <button id="job-close" aria-label="${t("Cerrar","Close")}" autofocus>${icon("close")}</button></div>
     <div class="sheet-body">
       <h2 id="job-title">${esc(j.title)}</h2>
-      ${pay(j.salary)}
+      ${payOf(j)}
       ${fieldList([
         [t("Ubicación","Location"),locationText(j,true)],
         [t("Modalidad","Work mode"),workplace(j) !== "unknown" && label(workplace(j))],
@@ -919,6 +920,14 @@ function pay(s) {
   }
   return `<div class="pay">${amount}&nbsp;${currency}${unit}${variable}${range}</div>`;
 }
+// The posting's own pay, or else what the company pays for that role, worded so that nobody
+// takes it for the job's: whose it is, from how many salaries and where they come from.
+function payOf(j) {
+  const c = j.company_pay;
+  if (published(j.salary) || !(c?.eur > 0)) return pay(j.salary);
+  return `<div class="pay company-pay"><small>${t("Mediana de la empresa en Levels.fyi","Company median on Levels.fyi")}
+    (${number(c.people)}&nbsp;${t("sueldos","salaries")})</small>${number(c.eur)}&nbsp;€</div>`;
+}
 // Compact and custom projections can omit a field. Do not infer the
 // employer's terms or the posting's availability from that absence.
 function checks(j) {
@@ -1041,7 +1050,7 @@ function row(j) {
         <div class="info"><strong>${esc(j.company)}</strong><span>${label(workplace(j))}</span>${place ? `<span>${esc(place)}</span>` : ""}</div>
         ${checks(j)}
       </div>
-      ${pay(j.salary)}${link(j)}
+      ${payOf(j)}${link(j)}
     </div>
     ${open ? `<div class="more">${details(j)}</div>` : ""}
   </article>`;
@@ -1049,7 +1058,7 @@ function row(j) {
 function card(j) {
   return `<article class="card">
     <div><div class="company">${esc(j.company)}</div><h2>${esc(j.title)}</h2>${checks(j)}</div>
-    ${pay(j.salary)}${details(j,true)}${link(j,true)}
+    ${payOf(j)}${details(j,true)}${link(j,true)}
   </article>`;
 }
 function present(result) {
@@ -1066,6 +1075,7 @@ function present(result) {
     years_asked:j.years_asked ?? facts?.[j.id]?.years_asked,
     keywords:j.keywords ?? facts?.[j.id]?.keywords,
     conditions:j.conditions ?? facts?.[j.id]?.conditions,
+    company_pay:j.company_pay ?? facts?.[j.id]?.company_pay,
   }))).filter(j => validId(j.id)).sort((a,b) => a.rank - b.rank);
   if (output?.companies.length && !jobs.length) output = null;
   jobs.forEach((j,index) => { j.index = index; });

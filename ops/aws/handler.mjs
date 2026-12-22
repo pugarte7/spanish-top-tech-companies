@@ -13,7 +13,7 @@ import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { counter, increment } from "./client-errors.mjs";
 import calls from "../../api/calls.js";
 import jobs from "../../api/jobs.js";
-import mcp, { loadJobs } from "../../api/mcp.js";
+import mcp, { load, loadCompanies, loadJobs, rolePay } from "../../api/mcp.js";
 import { swipeResponse } from "../../api/_swipe.js";
 import moved from "../../api/moved.js";
 import star from "../../api/star.js";
@@ -62,7 +62,8 @@ function route(request, url) {
   // A function's address with a slash after it is the same address.
   const api = path.startsWith("/api/") ? path.replace(/\/$/, "") : path;
   if (/^\/(?:(?:api\/)?mcp|api\/mcp\/directory)\/?$/.test(path)) return mcp.fetch(request);
-  if (api === "/api/swipe") return swipeResponse(request, () => loadJobs(url));
+  if (api === "/api/swipe") return swipeResponse(request, () => loadJobs(url), undefined,
+    async () => rolePay(await load(url), await loadCompanies(url)));
   if (api === "/api/jobs") return jobs.fetch(request);
   if (api === "/api/calls") return calls.fetch(request);
   if (api === "/api/stars") return stars.fetch(request);
