@@ -186,6 +186,8 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
       throw new Error("HTTP 403");
     return { externalId: entry.id, text: true };
   };
+  const late = await readOrCarry({ ats: "x", board: "y" }, entries, { until: Date.now() - 1 }, { ...how, limit: 3, read: refusedAt(1) });
+  assert.ok(late.length === entries.length && late.every((job) => !job.text), "out of time, no page is opened and the list's fields stand");
   const refused = await readOrCarry({ ats: "x", board: "y" }, entries, {}, { ...how, limit: 3, read: refusedAt(2) });
   assert.deepEqual(refused.map((j) => [j.externalId, j.text]), [["1", true], ["2", false], ["3", false]],
                    "a refusal stops the page reads; the rest keep the listing's fields");

@@ -132,7 +132,11 @@ pauses the refresh until its "Refresh paused" issue is closed.
   postings out that same day, and the first crawl that reads it brings them
   back. A site that only turns our reader away (401, 403, 429, a captcha, a
   silent server) works for a person: its postings stay for up to seven days.
-  Never keep postings longer because a site is down.
+  One the runner cannot connect to (a timeout, no route) may be the runner's
+  own network: its postings stay through the first failed crawl and leave once
+  the board has gone 36 hours unread. Never keep postings longer because a
+  site is down. A push deploy, which reuses the index, reads the boards in
+  `boards.down` again (`backAgain` in `jobs.mjs`).
 - After each crawl the newest posting of every board is opened too
   (`onlyReal` in `jobs.mjs`), since a board a company has left can go on
   answering its API with links that lead nowhere. An HTTP 200 proves nothing:

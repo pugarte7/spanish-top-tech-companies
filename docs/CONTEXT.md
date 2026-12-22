@@ -444,16 +444,25 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   first, 30 seconds apart; one attempt that is not a failure for everyone
   settles it. A board that answered the crawl with a 401, 403 or 429 is not
   asked again. A connection the server drops or leaves without an answer is
-  taken as a refusal, since bot walls do both. What is down goes to
+  taken as a refusal, since bot walls do both. Not connecting at all (a
+  timeout, no route, a DNS that does not answer) takes a board out only when
+  it was last read 36 hours ago or more: crawls are 24 hours apart, so 24
+  would already take it out at the first failure. On 2026-12-22 SAP's career
+  sites did not answer one runner, and 1,426 postings of 25 boards that opened
+  for anyone else were taken out. What is down goes to
   `boards.down` with the day it was last read, `job_questions` says so for its
   postings, and `job_changes` reports them as reopened when they return. A
-  push deploy, which reuses production's index, makes the same check. It also
-  makes it on boards no longer in the list: when a company's old postings do
-  not open, its current board is read alone and takes their place. Last, it
-  reads the labels of title and place again (`relabel`), so a change to the
-  rules shows without a crawl; what came from the description stays as stored.
-  A pay typed in thousands or by the wrong period is put right (`payMeant`), and
-  one that could mean two things is dropped.
+  push deploy, which reuses production's index, makes the same check. Before it,
+  `backAgain` reads the boards in `boards.down` side by side, for three
+  minutes at most, and brings back the postings of those that answer and open.
+  Postings whose page there was no time to read keep what the list says until
+  the next crawl. The deploy also makes the check on boards no longer in the
+  list: when a company's old postings do not open, its current board is read
+  alone and takes their place. Last, it reads the labels of title and place
+  again (`relabel`), so a change to the rules shows without a crawl; what came
+  from the description stays as stored. A pay typed in thousands or by the
+  wrong period is put right (`payMeant`), and one that could mean two things is
+  dropped.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys

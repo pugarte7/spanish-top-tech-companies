@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { test, beforeEach, afterEach } from "node:test";
 import { findDown, openPosting, seePosting } from "../lib/ats/applyPage.js";
 import { readFileSync } from "node:fs";
-import { carryOver, leaveOut, onlyCurrent, onlyReal, refusedUs, withoutClosed } from "../scripts/jobs.mjs";
+import { backAgain, carryOver, leaveOut, onlyCurrent, onlyReal, refusedUs, withoutClosed } from "../scripts/jobs.mjs";
 import { updateHistory } from "../api/_history.js";
 
 const real = globalThis.fetch;
@@ -71,6 +71,81 @@ test("a board is down only when every attempt fails, each on another posting", a
   assert.equal(asked.length, 1, "a refusal settles it: no more requests to that host");
 });
 
+test("not connecting proves nothing until the board has gone a day and a half unread", async () => {
+  const jobs = [1, 2, 3].map((n) => job("a.example", n));
+  const key = "icims:a.example";
+  const hoursLater = (hours) => ({ ...quick, now: Date.parse(READ) + hours * 3_600_000 });
+  for (const code of ["UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT", "ENETUNREACH", "EHOSTUNREACH", "EAI_AGAIN"]) {
+    answers["a.example"] = failing(code);
+    asked = [];
+    assert.equal((await findDown(index(jobs, { [key]: READ }), hoursLater(26))).size, 0, `${code}: the first crawl that fails`);
+    assert.equal(asked.length, 1, "settled at once");
+  }
+  assert.deepEqual([...await findDown(index(jobs, { [key]: READ }), hoursLater(48))], [[key, "EAI_AGAIN"]], "the second");
+  for (const reply of [failing("ENOTFOUND"), failing("ECONNREFUSED"), answer(404), answer(502), answer(200, "<h1>Under maintenance</h1>")]) {
+    answers["a.example"] = reply;
+    assert.equal((await findDown(index(jobs, { [key]: READ }), hoursLater(1))).size, 1, "what stops anyone still counts the same day");
+  }
+  let calls = 0;
+  answers["a.example"] = () => (++calls < 3 ? new Response("", { status: 502 }) : failing("ETIMEDOUT")());
+  assert.equal((await findDown(index(jobs, { [key]: READ }), hoursLater(1))).size, 0, "three failures, one of them no proof");
+  answers["a.example"] = failing("UND_ERR_CONNECT_TIMEOUT");
+  const today = { ...index(jobs, {}), generated_at: new Date().toISOString() };
+  assert.equal(await onlyReal(today, { pause: 0, open: openPosting }), today, "a board read today is not down for it");
+});
+
+test("a site one runner could not connect to keeps its postings that night, not the next", async () => {
+  const [cut, fine] = [job("cut.example", 1), job("fine.example", 2)];
+  const at = (day) => `2026-12-${day}T02:42:00Z`;
+  const failures = [{ company: "cut.example", ats: "icims", board: "cut.example", code: "network_error", message: "request failed" }];
+  answers = { "cut.example": failing("UND_ERR_CONNECT_TIMEOUT") };
+  const night = async (day, before) => {
+    const merged = carryOver({ ...index([fine], {}), generated_at: at(day) }, failures, before, Date.parse(at(day)));
+    return leaveOut(merged, await findDown(merged, { ...quick, now: Date.parse(at(day)) }));
+  };
+  const first = await night(21, { ...index([cut, fine], {}), generated_at: at(20) });
+  assert.deepEqual(first.jobs.map((j) => j.id).sort(), [cut.id, fine.id]);
+  assert.deepEqual([first.boards.down, first.boards.stale_since], [undefined, { "icims:cut.example": at(20) }]);
+  const second = await night(22, first);
+  assert.deepEqual(second.jobs, [fine]);
+  assert.deepEqual(second.boards.down, { "icims:cut.example": at(20) });
+});
+
+test("a push deploy brings back the boards that looked down and now answer, and no other", async () => {
+  process.env.ATS_MIN_INTERVAL_MS = "0";
+  const data = JSON.parse(readFileSync("data/data.json", "utf8"));
+  const names = ["back", "dead", "walled", "fine"];
+  const list = names.map((name) => ({ name, ats: "greenhouse", board: name, tier: "A", tags: [] }));
+  const down = Object.fromEntries(["back", "dead", "walled", "unlisted"].map((name) => [`greenhouse:${name}`, READ]));
+  const kept = job("fine.example", 4, { id: "greenhouse:fine:4", company: "fine" });
+  const today = index([kept], {});
+  today.boards.down = down;
+  const row = (name, id, title, place, more) => ({ id, title, location: { name: place }, absolute_url: `https://${name}.example/jobs/${id}`, content: "", ...more });
+  const dated = { first_published: "2026-12-01T00:00:00Z" };
+  answers = { "job-boards.greenhouse.io": (url) => new Response("", { status: String(url).includes("for=dead") ? 404 : 200 }),
+    "boards-api.greenhouse.io": (url) => {
+      const name = /boards\/(\w+)/.exec(String(url))[1];
+      return name === "walled" ? new Response("", { status: 403 }) : Response.json({ jobs: [row(name, 1, "Backend Engineer", "Valencia, Spain", dated),
+        row(name, 2, "Data Engineer", "Madrid, Spain"), row(name, 3, "Data Engineer", "Berlin, Germany", dated), row(name, 5, "TEST - do not apply", "Madrid, Spain", dated)] });
+    } };
+  const opts = { pause: 0, concurrency: 2, backoffMs: 1 };
+  const after = await backAgain(today, list, data, opts);
+  assert.deepEqual(after.jobs.map((j) => j.id).sort(), ["greenhouse:back:1", "greenhouse:back:2", kept.id], "read by the crawl's rules");
+  assert.deepEqual(after.jobs.find((j) => j.id === "greenhouse:back:1").regions, ["VC"]);
+  assert.equal(after.jobs.find((j) => j.id === "greenhouse:back:2").seen, "2026-12-22", "undated, seen from the index's day");
+  assert.deepEqual(Object.keys(after.boards.down), ["greenhouse:dead", "greenhouse:walled", "greenhouse:unlisted"],
+                   "links that lead nowhere, a refusal and a board no longer listed stay out");
+  assert.equal(after.generated_at, today.generated_at);
+  assert.ok(!asked.some((u) => String(u).includes("/fine")), "a board that is not down is not read");
+
+  today.boards.down = { "greenhouse:back": READ };
+  assert.equal("down" in (await backAgain(today, list, data, opts)).boards, false);
+  asked = [];
+  const none = index([kept], {});
+  assert.equal(await backAgain(none, list, data, opts), none);
+  assert.equal(asked.length, 0);
+});
+
 test("a board that already refused the crawl is not asked again", async () => {
   const failures = [
     { ats: "workday", board: "a/wd1/x", code: "retryable_http", message: "HTTP 429 from a.wd1.myworkdayjobs.com" },
@@ -94,7 +169,7 @@ test("down, refused and back: what each crawl shows", async () => {
     const merged = carryOver(today, failures, before, Date.parse(today.generated_at));
     return leaveOut(merged, await findDown(merged, quick));
   };
-  answers = { "down.example": failing("UND_ERR_CONNECT_TIMEOUT"), "walled.example": answer(403), "fine.example": answer(200) };
+  answers = { "down.example": failing("ENOTFOUND"), "walled.example": answer(403), "fine.example": answer(200) };
   const first = crawl(20, [down, walled, fine]);
   const failures = [failure("down.example"), failure("walled.example")];
 
