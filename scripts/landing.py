@@ -86,9 +86,9 @@ TEXT = {
                  "un sueldo mínimo, por defecto solo salen las ofertas que publican uno igual o mayor."),
                 ("¿Envía candidaturas sin preguntarme?", "No. Te enseña la candidatura completa y solo la envía "
                  "cuando dices que sí."),
-                ("¿Cómo envía las candidaturas?", "Con su navegador, en el portal de la empresa. Si no tiene navegador "
-                 "y no puede añadir uno, te da el enlace y las respuestas para que la envíes tú. Si el portal pide "
-                 "una cuenta o un CAPTCHA, esa parte la haces tú."),
+                ("¿Cómo envía las candidaturas?", "En el portal de la empresa. Te pide permiso para usar tu "
+                 "Chrome, donde ya tienes tus sesiones abiertas. Si prefieres que no, usa otro navegador. Si no puede "
+                 "usar ninguno, te da el enlace y las respuestas. Los CAPTCHA y los inicios de sesión los haces tú."),
                 ("¿Se inventa respuestas?", "No. Rellena con lo que dice tu CV y te pregunta lo que falta. Las "
                  "preguntas de opinión son tuyas."),
                 ("¿Qué datos míos se guardan?", "Tu CV y tus respuestas se quedan con tu agente hasta que decidas "
@@ -142,9 +142,9 @@ TEXT = {
                  "that much or more."),
                 ("Does it send applications without asking me?", "No. It shows you the whole application and sends "
                  "it only when you say yes."),
-                ("How does it send applications?", "With its own browser, on the company’s job board. If it has no "
-                 "browser and cannot add one, it gives you the link and the answers so you can send it yourself. "
-                 "If the board asks for an account or a CAPTCHA, that part is yours."),
+                ("How does it send applications?", "On the company’s job board. It asks to use your Chrome, where "
+                 "you are already signed in. If you would rather not, it uses another browser. If it cannot use any, "
+                 "it gives you the link and the answers. CAPTCHAs and sign-ins are yours to do."),
                 ("Does it make up answers?", "No. It fills in what your CV says and asks you for the rest. Opinion "
                  "questions are yours to answer."),
                 ("What data of mine is stored?", "Your CV and answers stay with your agent until you choose to "
