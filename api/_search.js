@@ -55,7 +55,7 @@ export function searchArguments(input, properties) {
 const choice = (...values) => ({ type: "string", enum: values });
 const alwaysShown = ["id", "company", "title", "rank", "older_than_90_days", "long_open", "board_last_read_at",
   "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against", "salary_sort_eur",
-  "salary_basis", "account_required", "manual_step"];
+  "salary_basis", "account_required", "manual_step", "often_asks"];
 const outputFields = [...alwaysShown, "url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
   "conditions", "conditions_source", "age_days", "age_source", "workplace_source", "ats", "department", "location_classes", "slug", "tier"];

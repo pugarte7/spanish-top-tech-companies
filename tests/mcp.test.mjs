@@ -322,7 +322,7 @@ report("that view carries no offer, and the one at /mcp keeps it",
   appDocument.text.includes("https://olfon.com/") &&
   (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
 report("a directory's cached v12 loads the current view without the offer at either address",
-  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v12.html" }))))
+  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v13.html" }))))
     .every(r => r.result.contents[0].text === directoryDocument.text));
 const readAt = async path => (await (await mcp.fetch(new Request("https://x" + path, { method: "POST",
   headers: h("2026-07-28", "resources/list"), body: body(modern("resources/list")) }))).json()).result.resources[0].uri;
@@ -483,6 +483,12 @@ const pageTwo = Array.from({ length: 8 }, (_, i) => phone({ salary: undefined },
 report("later pages keep counting, five at a time, and no pay means no pay line",
   /^Ofertas 11 a 15 de 40:/.test(textMessage(pageTwo, 40)) && !/16\. |€/.test(textMessage(pageTwo, 40)) &&
   !/ver más/.test(textMessage(pageTwo.slice(0, 2), 12)) && /^He encontrado 1 oferta:[^]*Responde 1\.$/.test(textMessage([phone()], 1)));
+report("the text says in one short line what the job site usually asks for",
+  /\nSu portal suele pedir una cuenta\.\nhttps/.test(textMessage([phone({ often_asks: "account" })], 3)) &&
+  /\nAl enviar suele salir un captcha\.\nhttps/.test(textMessage([phone({ often_asks: "captcha" })], 3)) &&
+  !/suele/.test(textMessage([phone()], 3)) &&
+  /olfon\.com$/.test(textMessage([phone({ often_asks: "account" })], 3, true)) &&
+  !/olfon/i.test(textMessage([phone({ often_asks: "account" })], 3)));
 report("the text keeps the doubts the cards show",
   /Remoto, EMEA\n[^]*Confirma que admiten trabajar desde España\./.test(textMessage([phone({ location: "EMEA", workplace: "remote", location_match: "remote_europe" })], 3)) &&
   /Remoto, Bulgaria, Polonia, España\n/.test(textMessage([phone({ location: "Bulgaria, Poland, Spain; Remote", workplace: "remote" })], 3)) &&
@@ -669,6 +675,12 @@ report("a tool call is one $mcp_tool_call with what MCP Analytics needs", call?.
   p.$mcp_is_error === false && typeof p.$mcp_duration_ms === "number" && /^ses_/.test(p.$session_id) &&
   call.distinct_id === p.$session_id && p.$mcp_server_name === "tech-pay-spain" &&
   p.$mcp_client_name === "test" && p.$process_person_profile === false && p.$geoip_country_code === "ES", p);
+const typed = { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "find_jobs", arguments: { query: "jane doe", region: "Madrid" },
+  _meta: { "io.modelcontextprotocol/clientInfo": { name: "stc-web", version: "1" } } } };
+const [typedCall] = analytics(data, {}, typed, await respond(data, typed), Date.now());
+report("a person's search on /swipe/ is not counted as an agent's call, and its words stay out",
+  typedCall?.event === "web_job_search" && typedCall.properties.$mcp_client_name === "stc-web" &&
+  typedCall.properties.has_query === true && !/jane/i.test(JSON.stringify(typedCall)), typedCall);
 report("the free-text purpose stays out of analytics", !("$mcp_intent" in p) && !("$mcp_intent_source" in p)
   && !JSON.stringify(p).includes("wants pay"), p.$mcp_intent);
 report("an argument the tool does not declare is not sent",
