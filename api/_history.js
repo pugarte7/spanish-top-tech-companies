@@ -7,6 +7,8 @@ import { whole } from "./_values.js";
 
 const DAY = 86400000;
 const MAX_CHANGES = 20000;
+// Within one crawl, what a person can still apply to goes first.
+const CHANGE_ORDER = { added: 0, reopened: 0, changed: 1, removed: 2 };
 const flat = name => plainWords(name).replace(/ /g, "");
 const boardKey = id => id.split(":").slice(0, 2).join(":");
 const brands = job => [job.company, ...(job.aliases ?? []).map(a => a.company)];
@@ -133,7 +135,8 @@ export function historyTools(jobIndex, resolveRole) {
       const role = args.role ? resolveRole(data, args.role) : null;
       const events = h.events.filter(e => Date.parse(e.at) > from && (!args.type || e.type === args.type) &&
         (!args.company || [e.company, ...(e.other_names ?? [])].some(n => flat(n) === flat(args.company))) &&
-        (!role || e.roles?.includes(role)) && (!args.workplace || args.workplace === e.workplace)).reverse();
+        (!role || e.roles?.includes(role)) && (!args.workplace || args.workplace === e.workplace)).reverse()
+        .sort((a, b) => (a.at === b.at ? CHANGE_ORDER[a.type] - CHANGE_ORDER[b.type] : a.at < b.at ? 1 : -1));
       const { page, next_cursor } = pageOf(args, h.as_of, events, limit);
       const index = await jobIndex(env);
       return { as_of: h.as_of, since: new Date(from).toISOString(), history_since: h.since, partial: from < Date.parse(h.since),
