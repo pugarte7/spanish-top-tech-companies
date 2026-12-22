@@ -3,11 +3,12 @@ name: boards
 # Finds the job boards of listed companies that have none and commits
 # data/boards.json (scripts/boards.mjs --render). It runs after each weekly
 # refresh, so a company that arrives with the feed is probed the same day, and
-# by hand. Headless Chromium reads the careers pages whose HTML links no board.
-# It touches nothing private: it reads data/data.json. With the secret
-# BROWSER_USE_API_KEY, pages and boards that refuse the runner get one more
-# try in a cloud browser, and the hosts that needed it are added to
-# data/browser-hosts.json, which the daily crawl then reads there directly.
+# by hand. Camoufox reads the careers pages whose HTML links no board, or
+# headless Chromium when it does not open.
+# It touches nothing private: it reads data/data.json. Boards that refuse a
+# plain request are read through Camoufox and, with the secret
+# BROWSER_USE_API_KEY, a cloud browser, and the hosts that needed it are added
+# to data/browser-hosts.json, which the daily crawl then reads there directly.
 # The daily deploy crawls the new boards; a push with GITHUB_TOKEN starts no
 # workflow, and nothing here needs a deploy sooner.
 
@@ -52,9 +53,11 @@ jobs:
       - name: Install Chromium
         run: npm ci -q && npx playwright install --with-deps chromium
 
-      # Pages and boards that refuse the runner are tried again in a
-      # Browser Use cloud browser, and data/browser-hosts.json goes there at
-      # once; without the secret they are left boardless, as before.
+      - name: Camoufox
+        uses: ./.github/actions/camoufox
+        timeout-minutes: 10
+        continue-on-error: true
+
       - name: Find boards
         env:
           ONLY: ${{ inputs.only }}

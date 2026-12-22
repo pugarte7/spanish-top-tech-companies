@@ -9,7 +9,7 @@ name: deploy
 # Needs repository secrets AWS_DEPLOY_ROLE, AWS_SITE_BUCKET and
 # AWS_DISTRIBUTION (ops/aws's outputs deploy_role, site_bucket and edge_id;
 # the role is taken with GitHub's own token, there is no key), optionally
-# BROWSER_USE_API_KEY (career sites that challenge the runner), and
+# BROWSER_USE_API_KEY (career sites that refuse the runner's Camoufox too), and
 # optionally the variable SITE_URL for absolute links in llms.txt. Without
 # the role it builds and tests but does not deploy.
 #
@@ -79,7 +79,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/site.py
 
-      # The ATS parsers and the Playwright CDP client, without a local browser.
+      # The ATS parsers and the browser clients, without a browser.
       - name: Install
         run: npm ci --omit=dev
 
@@ -94,6 +94,14 @@ jobs:
           OPENAI_APPS_CHALLENGE: ${{ vars.OPENAI_APPS_CHALLENGE }}
           STC_ENV: production
         run: python3 scripts/site.py
+
+      # The browser of the boards that refuse a plain request. Only a crawl
+      # opens it: a deploy that reuses the index does not wait for it.
+      - name: Camoufox
+        if: env.AWS_DEPLOY_ROLE != '' && env.JOBS_REUSE_HOURS == '0'
+        uses: ./.github/actions/camoufox
+        timeout-minutes: 10
+        continue-on-error: true
 
       # Actions signals the step's entry process on cancellation. Replace the
       # shell with Node so it can stop Browser Use before the runner exits.

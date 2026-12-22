@@ -80,12 +80,22 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install
+        if: steps.paused.outputs.skip != 'true'
+        run: npm ci --omit=dev -q
+
+      # The browser of the boards that refuse a plain request.
+      - name: Camoufox
+        if: steps.paused.outputs.skip != 'true'
+        uses: ./.github/actions/camoufox
+        timeout-minutes: 10
+        continue-on-error: true
+
       - name: Read the boards
         if: steps.paused.outputs.skip != 'true'
         env:
           ONLY_SITES: ${{ github.event.schedule == '0 2 * * 3' || inputs.only_sites }}
         run: |
-          npm ci --omit=dev -q
           node scripts/employer_sites.mjs || echo "Employers' websites not read."
           only=""
           if [ "$ONLY_SITES" = "true" ]; then only="--only-sites"; fi

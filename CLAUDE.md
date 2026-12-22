@@ -126,17 +126,25 @@ pauses the refresh until its "Refresh paused" issue is closed.
   without.
 - Sites that turn the MCP's address away (`data/browser-hosts.json`) get
   their application forms stored in jobs.json by the crawl (`forms`), read
-  once per posting through the cloud browser, never again; `job_questions`
+  once per posting through the browser, never again; `job_questions`
   serves them. Only Viterbit's page has a reader (`api/_viterbit.js`).
-- With `BROWSER_USE_API_KEY`, a host that still refuses after the retries
-  (403, 405, 429, 503, a challenge, a dropped connection) gets one more try
-  in Browser Use Cloud (`lib/ats/sources/browser-use.js`), and the
-  hosts in `data/browser-hosts.json` go there from the first request. The
-  daily crawl logs the hosts that needed it; `boards.mjs` adds them to the
-  file. Slug guesses never use the browser. The Actions secret, session ID
-  and CDP URL stay out of logs. Use the Spanish proxy and a 15-minute
-  timeout. Always stop the session through the API, including after a
-  failed CDP connection. Test a blocked site with Node's fetch.
+- A host that still refuses after the retries (403, 405, 429, 503, a
+  challenge, a dropped connection) gets one more try in a browser
+  (`lib/ats/sources/browser.js`), and the hosts in `data/browser-hosts.json`
+  go there from the first request. Camoufox comes first (`camoufox.js`; the
+  npm package is `camoucat`, its name since December 2026): it runs on the
+  runner, on with `ATS_CAMOUFOX=1`, which `.github/actions/camoufox` sets once
+  it has opened there. Browser Use Cloud (`browser-use.js`, paid) comes behind
+  it with `BROWSER_USE_API_KEY`. With neither, or when both fail, the plain
+  request stands. The daily crawl logs the hosts that needed it; `boards.mjs`
+  adds them to the file. Slug guesses never use the browser, and a captcha is
+  a failure, never solved.
+- `camoucat` needs `playwright-core` under 1.63: raise them together. It
+  changes the fingerprint, not the address: measure on an Actions runner.
+- Browser Use: the Actions secret, session ID and CDP URL stay out of logs.
+  Use the Spanish proxy and a 15-minute timeout. Always stop the session
+  through the API, including after a failed CDP connection. Test a blocked
+  site with Node's fetch.
 - `data/remote-boards.json` adds employers with no salary in Spain to that
   crawl: a board with a posting open to Spain (an office or hybrid job in
   Spain, or remote work naming Spain or Europe) is kept when one of them is

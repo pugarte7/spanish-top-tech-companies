@@ -83,9 +83,10 @@ async function fetchPage(url) {
 
 // One browser for the run, one context per page. Images, fonts and media are
 // never loaded: the board shows in the DOM and in the page's API calls.
-// A page the local browser cannot load (a bot challenge, a 403) is tried once
-// more in a Browser Use cloud browser when BROWSER_USE_API_KEY is set, and a
-// page on a host in data/browser-hosts.json goes there at once.
+// With ATS_CAMOUFOX=1 pages open in Camoufox. Without it they open in a local
+// Chromium. One that does not load (a bot challenge, a 403) is tried once more
+// in Browser Use Cloud when BROWSER_USE_API_KEY is set, and a page on a host in
+// data/browser-hosts.json skips Chromium (lib/ats/sources/browser.js).
 const CHALLENGE_TITLE = /just a moment|un momento|attention required|checking your browser/i;
 async function openBrowser() {
   const { chromium } = await import("@playwright/test");
@@ -110,13 +111,13 @@ async function openBrowser() {
     await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
     return { url: page.url(), html: await page.content(), requests: [...requests, ...page.frames().map((frame) => frame.url())] };
   };
-  const inCloud = (url) => cloud.renderThroughBrowser(url, process.env.ATS_USER_AGENT, render).catch(() => null);
+  const elsewhere = (url) => browsers.renderThroughBrowser(url, process.env.ATS_USER_AGENT, render).catch(() => null);
   return {
     async renderPage(url) {
-      const cloudFirst = cloud.browserEnabled() && cloud.readsDirectly(new URL(url).hostname);
-      if (cloudFirst) {
-        const remote = await inCloud(url);
-        if (remote || cloud.browserEnabled()) return remote;
+      const skipLocal = browsers.camoufoxEnabled() || (browsers.browserEnabled() && browsers.readsDirectly(new URL(url).hostname));
+      if (skipLocal) {
+        const remote = await elsewhere(url);
+        if (remote || browsers.browserEnabled()) return remote;
       }
       let context;
       let rendered = null;
@@ -128,9 +129,9 @@ async function openBrowser() {
       } finally {
         await context?.close().catch(() => {});
       }
-      if (rendered || cloudFirst || !cloud.browserEnabled()) return rendered;
-      const remote = await inCloud(url);
-      if (remote) cloud.noteReadThroughBrowser(new URL(url).hostname);
+      if (rendered || skipLocal || !browsers.browserEnabled()) return rendered;
+      const remote = await elsewhere(url);
+      if (remote) browsers.noteReadThroughBrowser(new URL(url).hostname);
       return remote;
     },
     close: () => local.close(),
@@ -173,12 +174,12 @@ const previous = values.resume && existsSync(values.report) ? readJson(values.re
 const reports = previous?.companies ?? [];
 const done = new Set(reports.map((report) => report.name));
 
-// Hosts known to refuse plain clients are read through the cloud browser at
-// once; any other that refuses gets one more try there (lib/ats/sources/http.js),
+// Hosts known to refuse plain clients are read through the browser at once;
+// any other that refuses gets one more try there (lib/ats/sources/http.js),
 // and the ones that answered it are added to the list at the end.
-const cloud = await import("../lib/ats/sources/browser.js");
+const browsers = await import("../lib/ats/sources/browser.js");
 const browserHosts = existsSync(values.browser) ? readJson(values.browser) : [];
-cloud.readDirectly(browserHosts);
+browsers.readDirectly(browserHosts);
 
 const capturedAt = nowIso();
 const deps = {
@@ -189,7 +190,7 @@ const deps = {
 const browser = values.render && !values["no-websites"] ? await openBrowser() : null;
 if (browser) deps.renderPage = browser.renderPage;
 
-cloud.stopOnSignals();
+browsers.stopOnSignals();
 try {
   let index = 0;
   for (const company of companies) {
@@ -210,7 +211,7 @@ try {
     process.stderr.write(`[${index}/${companies.length}] ${company.name}: ${report.candidates.length} board(s), ${kept}\n`);
   }
 } finally {
-  await Promise.all([cloud.shutdownBrowser(), browser?.close()]);
+  await Promise.all([browsers.shutdownBrowser(), browser?.close()]);
 }
 
 const preset = spain.assemblePreset(reports);
@@ -248,9 +249,9 @@ const lines = Object.keys(boards)
 writeFileSync(values.boards, `{\n${lines.join(",\n")}\n}\n`);
 const noneLines = Object.keys(none).sort().map((slug) => `  ${JSON.stringify(slug)}: ${JSON.stringify(none[slug])}`);
 writeFileSync(values.none, `{\n${noneLines.join(",\n")}\n}\n`);
-const learned = cloud.learnedBrowserHosts();
+const learned = browsers.learnedBrowserHosts();
 if (learned.length) {
   writeFileSync(values.browser, `${JSON.stringify([...new Set([...browserHosts, ...learned])].sort(), null, 2)}\n`);
-  process.stderr.write(`Hosts that needed the cloud browser, added to ${values.browser}: ${learned.join(", ")}\n`);
+  process.stderr.write(`Hosts that needed the browser, added to ${values.browser}: ${learned.join(", ")}\n`);
 }
 console.log(JSON.stringify({ dataAsOf: snapshot.rules.dataAsOf, probed: reports.length, boards: lines.length, ...spain.summarize(reports, preset) }, null, 2));
