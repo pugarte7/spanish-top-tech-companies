@@ -322,7 +322,7 @@ report("that view carries no offer, and the one at /mcp keeps it",
   appDocument.text.includes("https://olfon.com/") &&
   (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
 report("a directory's cached v12 loads the current view without the offer at either address",
-  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v12.html" }))))
+  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v13.html" }))))
     .every(r => r.result.contents[0].text === directoryDocument.text));
 const readAt = async path => (await (await mcp.fetch(new Request("https://x" + path, { method: "POST",
   headers: h("2026-07-28", "resources/list"), body: body(modern("resources/list")) }))).json()).result.resources[0].uri;
@@ -483,6 +483,12 @@ const pageTwo = Array.from({ length: 8 }, (_, i) => phone({ salary: undefined },
 report("later pages keep counting, five at a time, and no pay means no pay line",
   /^Ofertas 11 a 15 de 40:/.test(textMessage(pageTwo, 40)) && !/16\. |€/.test(textMessage(pageTwo, 40)) &&
   !/ver más/.test(textMessage(pageTwo.slice(0, 2), 12)) && /^He encontrado 1 oferta:[^]*Responde 1\.$/.test(textMessage([phone()], 1)));
+report("the text says in one short line what the job site usually asks for",
+  /\nSu portal suele pedir una cuenta\.\nhttps/.test(textMessage([phone({ often_asks: "account" })], 3)) &&
+  /\nAl enviar suele salir un captcha\.\nhttps/.test(textMessage([phone({ often_asks: "captcha" })], 3)) &&
+  !/suele/.test(textMessage([phone()], 3)) &&
+  /olfon\.com$/.test(textMessage([phone({ often_asks: "account" })], 3, true)) &&
+  !/olfon/i.test(textMessage([phone({ often_asks: "account" })], 3)));
 report("the text keeps the doubts the cards show",
   /Remoto, EMEA\n[^]*Confirma que admiten trabajar desde España\./.test(textMessage([phone({ location: "EMEA", workplace: "remote", location_match: "remote_europe" })], 3)) &&
   /Remoto, Bulgaria, Polonia, España\n/.test(textMessage([phone({ location: "Bulgaria, Poland, Spain; Remote", workplace: "remote" })], 3)) &&

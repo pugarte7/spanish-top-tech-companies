@@ -40,7 +40,7 @@ const TTL_MS = 3_600_000;
 // These three tools return the same ranked company/posting shape. Keep
 // view discovery and the links for compact results in sync.
 const JOB_SEARCHES = new Set(["find_jobs", "match_jobs", "similar_jobs"]);
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.14.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.15.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -84,7 +84,7 @@ const TOOLS = {
                    "Unknown or conflicting filters return an error. Read rank for global order. " +
                    "Start with compact: true. Follow show_as to present the results. " +
                    "Ask get_jobs for the full details of shortlisted IDs. " +
-                   "Flag manual_step before collecting answers. application_requirements can check up to five forms. " +
+                   "Flag manual_step and often_asks before they choose. application_requirements can check up to five forms. " +
                    "The answer groups jobs by employer, with its median base " +
                    "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
                    "read from the posting, its keywords (skills, tools, industries and spoken languages " +
@@ -1628,6 +1628,11 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     response.location_note = "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.";
   if (shown.some(j => j.manual_step))
     response.application_note = "For manual_step=sign_in, open the posting URL and let the person sign in before collecting answers. Never request credentials. Check the actual form and wait for approval before submitting.";
+  if (shown.some(j => j.often_asks))
+    response.often_asks_note = "often_asks is what the job site usually takes from the person, going by past applications: it may not " +
+      "this time. Say so before they choose, and never leave a posting out or move it down for it. account: once they choose, " +
+      "propose signing in once on that employer's site, in their own Chrome, and carry on from there. Never ask for or type a " +
+      "password. captcha: it comes up on Submit and is theirs to do.";
   if (jobs.length) env.onPage?.(jobs);
   if (args.compact || advanced.fields.length) {
     for (const k of ["order", "classification_note", "salary_note", "grouped", "unmatched_note"]) delete response[k];
@@ -2118,7 +2123,8 @@ export function applicationGuide(args = {}, env = {}) {
         "A CAPTCHA, or an account asked for once the form is filled: stop there with every answer in place " +
           "and the tab open, and tell the person which tab it is and what is left. They do that part and press " +
           "submit. Then ask them what the page said and report that. An account asked for before the form: " +
-          "they sign in first and you fill it afterwards.",
+          "propose that they sign in once on that employer's site, in their own Chrome, where the session stays " +
+          "open, and fill it afterwards. They type the password, never you.",
         "A code sent by email: read the newest email from the " +
           "board with the mail access they gave you; without it, ask them for the code, and suggest " +
           "they connect their email through an MCP server so you can read the next one yourself.",

@@ -1,6 +1,6 @@
 {
   "name": "spanish-top-tech-companies",
-  "version": "1.15.1",
+  "version": "1.16.0",
   "description": "Find tech jobs in Spain or remote roles open to Spain and have your agent apply once you say yes, with salaries when they are known. Busca ofertas de empleo en España o en remoto y aplica con tu sí, con sueldos cuando se saben.",
   "mcpServers": {
     "tech-pay-spain": {
