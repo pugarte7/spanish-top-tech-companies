@@ -245,8 +245,10 @@ export function freshness(job, index, at) {
   const timestamp = Date.parse(job.posted_at || job.seen || "");
   const valid = Number.isFinite(timestamp) && timestamp <= at;
   const age = valid ? at - timestamp : null;
-  const stale = index.boards?.stale_since;
-  const lastRead = stale && stale[job.id.split(":", 2).join(":")];
+  // A board the last crawl could not read, but read within a day of it, is as
+  // fresh as any other: there is nothing to warn about yet.
+  const read = index.boards?.stale_since?.[job.id.split(":", 2).join(":")];
+  const lastRead = Date.parse(index.generated_at) - Date.parse(read) <= DAY ? undefined : read;
   return {
     time: valid ? timestamp : null, ageDays: valid ? Math.floor(age / DAY) : null,
     ageSource: valid ? hasPublished ? "posted_at" : "first_seen" : "unknown",

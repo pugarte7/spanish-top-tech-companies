@@ -457,6 +457,9 @@ const observed = ranked(await call("find_jobs", { include_older: true }, ages));
 assert.deepEqual(observed.map(j => j.id), [b.id, a.id, stale.id]);
 assert(observed[1].older_than_90_days && !observed[1].long_open);
 assert.equal(observed[2].board_last_read_at, "2026-11-30T12:00:00Z");
+// A board read within a day of the crawl that failed carries no warning.
+const lately = mixed([stale], { boards: { stale_since: { "fixture:carried": new Date(Date.parse(jobs.generated_at) - 86400000).toISOString() } } });
+assert.equal("board_last_read_at" in ranked(await call("find_jobs", {}, lately))[0], false);
 assert.equal(observed[0].age_source, "first_seen");
 assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7 }, ages)), [stale.id]);
 assert.deepEqual(ids(await call("find_jobs", { posted_within_days: 7, include_first_seen: true }, ages)).sort(), [stale.id, b.id]);
