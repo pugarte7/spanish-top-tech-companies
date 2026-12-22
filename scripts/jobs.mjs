@@ -181,6 +181,18 @@ export function openToSpain(job, analyzeLocation) {
   return open ? classes : null;
 }
 
+/** "A full-time, remote role open to candidates based in Hamburg": the person
+ * has to live there, whatever office the board gives. Magnific puts its head
+ * office in Málaga on every such posting. */
+const BASED_IN = /\bremote role,? (?:open to candidates )?based in (?:the )?(\p{Lu}[^.;:()]{1,60}?)(?=\s*(?:,?\s*reporting\b|[.;:()]|$))/u;
+export function basedElsewhere(text, analyzeLocation) {
+  const named = BASED_IN.exec(String(text ?? "").replace(/\s+/g, " "))?.[1];
+  if (!named) return false;
+  const { locationClass, country } = analyzeLocation([named]);
+  return !SPAIN_CLASSES.has(locationClass) && !(locationClass === "europe" && country === "unknown") &&
+    !/\b(?:spain|espa[nñ]a|europe|emea|eu|worldwide|anywhere)\b/i.test(named);
+}
+
 /** Pay the board publishes in its own fields. lib/ats's own reading of the
  * description is left out: it read Affirm's equity grant as a salary, and a
  * multi-country posting's text often gives another country's range. The
@@ -219,7 +231,7 @@ export function payMeant(pay) {
 export function entry(job, board, slug, location, known = new Set()) {
   if (isTest({ title: job.title, company: board.name, id: `${job.ats}:${job.board}:` })) return null;
   const classes = openToSpain(job, location.analyzeLocation);
-  if (!classes) return null;
+  if (!classes || basedElsewhere(job.descriptionText, location.analyzeLocation)) return null;
   // A board that is here for its remote postings (data/remote-boards.json)
   // mostly belongs to an employer nobody reported a salary in Spain for: a
   // bare "Remote" there is usually remote in the United States, so the
