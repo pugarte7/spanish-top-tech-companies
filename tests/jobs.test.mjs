@@ -1202,7 +1202,25 @@ assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3"
   assert.deepEqual(rendered, [], "no browser when the HTML links a board");
 }
 // --- Remote boards: employers with no salary in Spain on file ---------------
-const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
+const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, probe: probeBoards, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
+// An ATS that says how long to wait is asked again after that, from the board it
+// refused; one whose wait outlasts the run stops it as any refusal does.
+{
+  const { retryAfterMs } = await import("../lib/ats/sources/http.js");
+  assert.deepEqual([retryAfterMs("502"), retryAfterMs("Thu, 01 Jan 1970 00:01:00 GMT", 0), retryAfterMs(null), retryAfterMs("soon")],
+                   [502000, 60000, undefined, undefined]);
+  const asked = [], lines = [];
+  let refusals = 1;
+  const fake = { CompanySchema: { parse: (c) => c }, adapterFor: () => ({ listJobs: async ({ board }) => {
+    asked.push(board);
+    if (board === "b" && refusals-- > 0) throw Object.assign(new Error("HTTP 429"), { code: "retryable_http", details: { status: 429, retryAfterMs: 20 } });
+    return [];
+  } }) };
+  const realTimer = globalThis.setTimeout;
+  globalThis.setTimeout = (run, ms, ...rest) => realTimer(run, Math.min(ms, 1), ...rest);
+  const run = await probeBoards("gem", ["a", "b", "c"], fake, () => null, () => true, (line) => lines.push(line), Date.now() + 60_000).finally(() => { globalThis.setTimeout = realTimer; });
+  assert.deepEqual([asked, run.read, run.complete, lines.length], [["a", "b", "b", "c"], 3, true, 1]);
+}
 assert.deepEqual([{ code: "not_found" }, { code: "timeout" }, { code: "retryable_http", details: { status: 429 } },
                   { code: "http_error", details: { status: 403 } }, new TypeError("no jobs")].map(cause),
                  ["gone", "timeout", "refused 429", "refused 403", "unread TypeError"],
