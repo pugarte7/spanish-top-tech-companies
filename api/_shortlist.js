@@ -2,6 +2,7 @@
 import { accountStep, byPostingId } from "./_postings.js";
 import { QueryError, ageFields, extraFilters, freshness, invalid, searchArguments } from "./_search.js";
 import { KEYWORD_FORMS, words } from "./_classify.js";
+import { whole } from "./_values.js";
 
 function batch(title, description, max, run) {
   return {
@@ -119,13 +120,14 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
           base_eur: { type: "integer", minimum: 1 }, ...selection,
         } } }),
       run: (data, args) => {
-        if (!Number.isSafeInteger(args.base_eur) || args.base_eur <= 0 || !words(args.role))
-          throw new QueryError("Give role and a positive annual gross base_eur integer");
+        const base = whole(args.base_eur);
+        if (!Number.isSafeInteger(base) || base <= 0) throw invalid("base_eur", "Give base_eur, the annual gross base in euros, such as 45000");
+        if (!words(args.role)) throw invalid("role", "Give the role to compare with, such as software-engineer");
         const answer = stats(data, args);
         const median = answer.result?.median_base_eur;
         if (!median) return answer;
-        return { ...answer, as_of: data.data_as_of, difference_eur: args.base_eur - median,
-          difference_pct: Math.round(1000 * (args.base_eur / median - 1)) / 10 };
+        return { ...answer, as_of: data.data_as_of, difference_eur: base - median,
+          difference_pct: Math.round(1000 * (base / median - 1)) / 10 };
       },
       measure: out => ({ result_count: out.result ? 1 : 0 }),
     },

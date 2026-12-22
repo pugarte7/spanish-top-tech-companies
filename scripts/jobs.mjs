@@ -182,13 +182,25 @@ export function openToSpain(job, analyzeLocation) {
 /** Pay the board publishes in its own fields. lib/ats's own reading of the
  * description is left out: it read Affirm's equity grant as a salary, and a
  * multi-country posting's text often gives another country's range. The
- * stricter payAsked (api/_classify.js) reads it instead. */
-function salary(comp) {
+ * stricter payAsked (api/_classify.js) reads it instead.
+ *
+ * Employers type euros in thousands ("35 to 40 a year") and a year's pay under
+ * the month ("35,000 a month"). Where no other reading makes sense the figure
+ * is put right and marked `adjusted`; a zero is a field left empty. */
+export function salary(comp) {
   if (!comp || comp.source !== "ats-structured" || !PERIODS.has(comp.period)) return null;
-  const min = Number.isFinite(comp.min) ? Math.round(comp.min) : null;
-  const max = Number.isFinite(comp.max) ? Math.round(comp.max) : null;
-  if (min === null && max === null) return null;
-  return { min, max, currency: comp.currency, period: comp.period };
+  const figure = (v) => Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+  const stated = { min: figure(comp.min), max: figure(comp.max) };
+  if (stated.min === null && stated.max === null) return null;
+  const as = { ...stated, currency: comp.currency, period: comp.period };
+  if (comp.currency !== "EUR" || !["year", "month"].includes(comp.period)) return as;
+  // An internship can pay 300 a month; nothing pays 300 a year.
+  const thousands = comp.period === "year" ? 400 : 100;
+  const whole = (v) => v !== null && v >= 12 && v < thousands ? v * 1000 : v;
+  const min = whole(stated.min), max = whole(stated.max);
+  const period = (max ?? min) >= 12_000 ? "year" : comp.period;
+  if ((min === stated.min && max === stated.max && period === comp.period) || (min !== null && max !== null && min > max)) return as;
+  return { min, max, currency: "EUR", period, adjusted: true };
 }
 
 /** One index entry from lib/ats's normalized Job, or null when nobody
@@ -208,7 +220,7 @@ export function entry(job, board, slug, location, known = new Set()) {
     company: board.name,
     slug: slug ?? null,
     tier: board.tier ?? null,
-    title: job.title,
+    title: String(job.title ?? "").replace(/\s+/g, " ").trim(),
     // Greenhouse's absolute_url is often the employer's marketing page; its
     // hosted posting (description and form) is the apply URL lib/ats keeps.
     url: job.ats === "greenhouse" ? job.applyUrl || job.url : job.url || job.applyUrl,

@@ -43,7 +43,7 @@ const TTL_MS = 3_600_000;
 // These three tools return the same ranked company/posting shape. Keep
 // view discovery and the links for compact results in sync.
 const JOB_SEARCHES = new Set(["find_jobs", "match_jobs", "similar_jobs"]);
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.15.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.16.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -66,6 +66,11 @@ const SELECTION = {
 // All three hints on every tool, false included: ChatGPT's plugin review wants each one stated.
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
+// match_jobs takes every filter of find_jobs. Both lists reach the agent
+// together, so there a filter with a long text keeps only its first sentence.
+const brief = (properties) => Object.fromEntries(Object.entries(properties).map(([name, schema]) =>
+  [name, schema.description?.length > 160 ? { ...schema, description: schema.description.match(/^.*?(?:\.(?= [A-Z])|$)/s)[0] } : schema]));
+
 // Every tool once, finding a job and applying first and pay last, the order clients
 // list them in: what tools/list shows of it, and what a call runs. `run` gets
 // the data, the arguments and `env`: where the job index comes from and how
@@ -75,35 +80,20 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: f
 const TOOLS = {
   find_jobs: {
     define: (data) => ({ title: "Open job postings",
-      description: "Use this when looking for job openings in Spain or remote work open to Spain. " +
-                   "For a salary estimate without a job search use salary_stats. " +
-                   "Open postings at the companies on this site, and at employers with no salaries here " +
-                   "that post work open to Spain and are tech companies, have a technical role among it, state its pay or have a " +
-                   "salary in Spain on Levels.fyi, " +
-                   "from their public job boards " +
-                   "(Greenhouse, Lever, Ashby, Workday and others), refreshed daily. Filter by text, " +
-                   "role, region or remote, workplace, level, the person's years of experience, company " +
-                   "and minimum salary. Searches omit postings older than 90 days unless include_older or an explicit date window is supplied. " +
-                   "Unknown or conflicting filters return an error. Read rank for global order. " +
-                   "Start with compact: true. Follow show_as to present the results. " +
-                   "Ask get_jobs for the full details of shortlisted IDs. " +
-                   "Flag manual_step and often_asks before they choose. application_requirements can check up to five forms. " +
-                   "The answer groups jobs by employer, with its median base " +
-                   "where on file, and its postings under it; show_as says how to show them. Each posting carries the roles, level and years of experience " +
-                   "read from the posting, its keywords (skills, tools, industries and spoken languages " +
-                   "read from the description), and " +
-                   "the company's median base for the posting's role in Spain, " +
-                   "with how many people it comes from " +
-                   `(few: true under ${data.min_group}); where nobody reports that role there, the ` +
-                   "company's median over its other roles, marked for_this_role: false: what the " +
-                   "company pays, not what the job pays, given only for a technical posting at a " +
-                   "company whose salaries are mostly technical roles. Pass the ids already applied to or turned " +
-                   "down in exclude. Check no_match.missing_data before concluding that there are no openings. " +
-                   "When nothing matches, no_match says how many results each " +
-                   "filter costs and suggests the closest postings, marked with the filter they miss; " +
-                   "when every match is already in exclude, it says so: nothing new. " +
-                   "The starting point when asked to find jobs or apply for " +
-                   "someone; application_guide has the procedure.",
+      description: "Use this when looking for job openings in Spain or remote work open to Spain: the starting point " +
+                   "to find jobs or apply for someone (application_guide has the procedure). For a salary estimate " +
+                   "without a job search use salary_stats. Open postings from the companies' own job boards " +
+                   "(Greenhouse, Lever, Ashby, Workday and others), read every day. " +
+                   "Start with compact: true, follow show_as to present the results and ask get_jobs for the full " +
+                   "details of the shortlist. Postings come grouped by employer: rank is the global order. Each has " +
+                   "the role, level, years and keywords read from it, and salary_context, the company's median base " +
+                   `for that role in Spain with how many people it comes from (few: true under ${data.min_group}); ` +
+                   "for_this_role: false is the median of its other roles: what the company pays, not what the job " +
+                   "pays. Postings older than 90 days are left out unless include_older or a date window is given. " +
+                   "Pass the ids already applied to or turned down in exclude. Flag manual_step and often_asks before " +
+                   "they choose. When nothing matches, no_match says what each filter costs and suggests the closest " +
+                   "postings: check no_match.missing_data before concluding that there are no openings. " +
+                   "Unknown or conflicting filters return an error.",
       inputSchema: { type: "object", properties: {
         query: { type: "string", description: "Words to find in the title, company or location, or " +
                  "among the keywords read from the description: languages, frameworks, cloud, data " +
@@ -150,7 +140,7 @@ const TOOLS = {
     define: data => ({ title: "Match postings to skills",
       description: "Use this when matching skills to jobs open to Spain. Rank by share of supplied skills mentioned. Send professional keywords only, never a CV. At least one skill must match. Roles are alternatives. All find_jobs filters apply.",
       inputSchema: { type: "object", required: ["skills"], properties: {
-        ...TOOLS.find_jobs.define(data).inputSchema.properties,
+        ...brief(TOOLS.find_jobs.define(data).inputSchema.properties),
         skills: listOf("Professional skills to compare, without personal details."),
         roles: listOf("Any of these role names, slugs or specializations.", 8),
       } } }),
@@ -159,24 +149,15 @@ const TOOLS = {
   },
   job_questions: {
     define: () => ({ title: "One posting's application form",
-      description: "The application form of one posting from find_jobs, read live from its " +
-                   "board (Greenhouse, Lever, Ashby, Workable, Recruitee, Teamtailor, BambooHR, Pinpoint, Rippling, Bending Spoons and Eightfold; for Workday, whose form " +
-                   "needs the person's account, the posting and Workday's standard steps, also when a " +
-                   "Phenom career site leads to it. On refusal, open the posting and let the person sign in. " +
-                   "For SmartRecruiters and SuccessFactors (Capgemini too), whose forms are " +
-                   "not public, the posting, the board's standard steps and board_notes, what agents found when sending " +
-                   "there; for Amazon, the posting and account_required, since its form is shown after sign-in; for careers " +
-                   "sites with schema.org JobPosting, the posting; for Viterbit careers sites that turn this server away " +
-                   "(Capitole, Prosegur), the form the site's daily crawl read, with form_read_at; other boards are " +
-                   "read in the browser): " +
-                   "each question with its type, options, whether it is required, the most characters " +
-                   "the board takes (max_length) when it says, and who answers " +
-                   "it (person or agent), the posting text marked as untrusted, and the URL to " +
-                   "apply at. Greenhouse, Ashby and Teamtailor forms come with board_notes too: the code or " +
-                   "link the board emails after Submit, and what a headless browser meets there. A posting " +
-                   "that closed since the index was built is an error that says so. next lists what is left " +
-                   "for this application: the person's questions, their yes, sending it in a browser, and " +
-                   "the report_application call for it.",
+      description: "The application form of one posting from find_jobs, read live from its board: each question " +
+                   "with its type, options, whether it is required, max_length and who answers it (person or agent), " +
+                   "the posting text marked as untrusted, and the URL to apply at. Greenhouse, Lever, Ashby, " +
+                   "Workable, Recruitee, Teamtailor and others give the whole form. Workday and Amazon show theirs " +
+                   "after the person signs in (account_required), and SmartRecruiters and SuccessFactors keep theirs " +
+                   "private: those return the posting, the board's standard steps where it has them, and board_notes, " +
+                   "what agents found when sending there. On any other board, read the form in the browser. A posting that closed since the index was " +
+                   "built is an error that says so. next lists what is left for this application: the person's " +
+                   "questions, their yes, sending it in a browser, and the report_application call for it.",
       inputSchema: { type: "object", required: ["id"], properties: {
         id: { type: "string", description: "A job id from find_jobs, e.g. greenhouse:cabify:1234567." } } } }),
     run: (data, args, env) => jobQuestions(data, args, env),
@@ -620,8 +601,16 @@ function exactEmployer(names, name) {
 
 export async function company(data, name, args = {}, env = {}) {
   const table = await companyTable(env);
-  const [key, selection, note] = select(data, args, table);
   if (blank(name)) throw invalid("name", "name is required: a company such as Glovo");
+  // A role the data does not have still leaves the company's own figures to give:
+  // an agent asked for 38 companies with a role of its own words and got 38 errors.
+  let chosen, unknownRole = null;
+  try { chosen = select(data, args, table); } catch (e) {
+    if (e.field !== "role") throw e;
+    unknownRole = String(args.role).slice(0, 80);
+    chosen = select(data, { ...args, role: undefined }, table);
+  }
+  const [key, selection, note] = chosen;
   const want = norm(name);
   // Every company the table lists; data.json names each, with its salaries in Spain.
   const listed = new Set((table.cells["||"] ?? []).map((r) => r[0]));
@@ -694,6 +683,8 @@ export async function company(data, name, args = {}, env = {}) {
   const moved = successor(nameKey(c.name));
   return { company: c.name, url: c.url, cities: c.cities, salaries_in_spain: c.n ?? null, selection,
            ...(moved && { company_note: `These salaries belong to ${c.name}. For current vacancies search ${moved}.` }),
+           ...(unknownRole && { role_note: `'${unknownRole}' is not a role in the data, so these are the company's figures ` +
+             "over every role. Say so when you quote them; list_filters has the roles." }),
            groups, ...(groups.length ? {} : { reason: "no salaries at this company for the selection; " +
              "drop role, region or years" }),
            ...(related.length ? { related_companies: related, related_note: "Listed apart on the site under a " +
@@ -983,15 +974,33 @@ function salaryContext(data, table, job, role, roles = role ? [role] : []) {
   return { role: null, for_this_role: false, company_median_base_eur: all.median,
            company_median_total_eur: all.total, people: all.n,
            few: all.n < data.min_group, roles_counted: from,
-           scope: `this company's salaries in Spain over the roles people report there ` +
-             `(${from.map((r) => r.role).join(", ")}), every region and experience. None is for ` +
-             `${role ? `the role ${role}` : "this posting's role"}: it says what the company pays, not what ` +
-             "this job pays." };
+           scope: `every role people report at this company in Spain (roles_counted), none of them ` +
+             `${role ? `the role ${role}` : "this posting's role"}: what the company pays, not what this job pays` };
 }
 
-const ORDER = "Skill coverage, matching query terms and preferences, experience, salary evidence and location. " +
-  "For comparable matches prefer recently observed openings over postings older than 90 days or carried over after a failed read. " +
-  "Then use annual EUR base pay (midpoint or minimum) or the employer's role median from at least two people, with newer dates breaking ties.";
+const ORDER = "Skill coverage, query terms and preferences matched, experience, salary evidence and location; then " +
+  "openings seen recently before those over 90 days old or carried over after a failed read, then annual EUR base pay " +
+  "(midpoint or minimum) or the employer's role median from at least two people, then newer dates.";
+
+const CLASSIFICATION_NOTE = "roles (from the title, best first; salary_context looks up the first), seniority (from the " +
+  "title, else from years_asked), years_asked ([min, max] from the description, max null when open-ended) and keywords " +
+  "(from a fixed list of skills, tools, industries and spoken languages; one named as nice to have counts too) are read " +
+  "from the posting's text: guesses, not the employer's fields. Check workplace_conflict before relying on the mode, and " +
+  "availability before applying. index_quality.known counts the postings with evidence for each filter.";
+
+const salaryNote = (data, table) => "salary is the pay the posting states, gross, in its own currency and period: from the " +
+  "board's pay fields or, with source: description, from its text. A null min or max means \"up to\" or \"from\"; " +
+  "variable_included: true counts bonus or stock, and min_salary_eur does not check it; adjusted: true is a figure whose " +
+  "unit this site put right (35 to 40 a year read as 35,000 to 40,000): say so. Quote it as published: a month " +
+  "is not made a year, since Spain pays 12 or 14 times, and another currency, or a posting open to several countries, is " +
+  "often another country's range, never pay in Spain. null does not mean the posting names no pay: job_questions " +
+  "quotes its text in conditions.pay. min_salary_eur checks a published annual EUR base minimum; in compatible mode, " +
+  "also a maximum that reaches it or, with no comparable range, the company's median for the role from at least two " +
+  "people (salary_match says which). salary_context is the company's median base and total in Spain (Levels.fyi " +
+  `data), not what this job pays, with how many people it comes from: few: true marks fewer than ${data.min_group}, and ` +
+  "from one person it is that person's salary, rounded, never a reason to recommend a job. for_this_role: false covers " +
+  "the company's other roles (roles_counted), for technical postings only: say so whenever you quote it. null when " +
+  `the site has no salaries for the company${table ? "" : ", and this time for every posting: the companies table could not be read"}.`;
 
 // What every filter reads of a posting, once per index and instance: the
 // fields jobs.mjs stores, or worked out here from the title and location for a
@@ -1416,9 +1425,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     ...(profile && { scoring: "Percentage of the supplied skills mentioned in titles or indexed keywords. A mention may be optional. Unmentioned skills are unknown." }),
     filters: { ...advanced.filters, ...(roles.length && { roles: args.roles }), query: asked.map((t) => t.term).join(" ") || null,
                ...(terms.length ? { query_rule: "a posting matches any of the words (whole words, synonyms " +
-                 "included) in its title, company or location, or among the keywords read from its description; " +
-                 "matched_terms says which, matched_in_keywords which only through the keywords (check those " +
-                 "with job_questions). More words matched rank higher, then rarer words and title matches" } : {}),
+                 "included) in its title, company or location, or in the keywords read from its description. " +
+                 "matched_terms says which, matched_in_keywords which only through the keywords: check those " +
+                 "with job_questions" } : {}),
                role: role ? (special ? special.label : roleSlug ?? role) : null,
                role_matched_by: !role ? null
                  : special ? `title words (${special.names.join(", ")}); salaries as ${special.slug}`
@@ -1451,9 +1460,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "one of them is what the person asked for, say so, and try without the filter that rules it out (a role, " +
       "a region) or another word." } : {}),
     grouped: `${found.length} postings merged into ${results.length} results: one company's postings ` +
-      "with the same title, leaving out the places it names (| Spain | Remote, (Bilbao)), are one " +
-      "result, the others listed in also_posted_as (each id works in " +
-      "job_questions and exclude)",
+      "with the same title, places aside, are one result, the others in also_posted_as (each id works " +
+      "in job_questions and exclude)",
     ...(advanced.defaultAgeLimit && { left_out_older_than_90_days: older }),
     ...(older && { age_note: "By default, searches omit postings older than 90 days by publication date or, if undated, first observation. Use include_older to include them. Check availability before applying." }),
     ...(minSalary !== null ? { left_out_without_salary_figure: unknownPay } : {}),
@@ -1462,7 +1470,11 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "days ago (or, when its board gives no date, first_seen in this index that long ago) and still listed, ranked after the others that match as well: often an opening the company keeps " +
       "open all year, sometimes one it never took down. Say so when you show it." } : {}),
     ...(results.length ? {} : older ? { no_match: {
-        reason: "Only postings older than 90 days match. Use include_older to see them.", retry_with: { include_older: true },
+        reason: "Only postings older than 90 days match. Use include_older to see them all.", retry_with: { include_older: true },
+        suggestions: pass({ ...filtersSet, constraints: makeConstraints({ ...args, include_older: true }) }).results
+          .slice(0, SUGGESTED).map(({ f, also }) => posting(f, also, terms.length > 0)),
+        suggestions_are: "older than 90 days and still on the employer's board: say how old each one is (age_days), and " +
+          "check_jobs before preparing an application.",
       } } : seen ? { no_match: { reason: `nothing new: the ${seen} result${seen === 1 ? "" : "s"} ` +
         "these filters match today are all in exclude", in_exclude: seen } }
       : noMatch({ data, index, args, filtersSet, pass, employer, withTerms: terms.length > 0,
@@ -1475,41 +1487,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       : "Newest publication first. Undated jobs use the first observation only with include_first_seen.") +
       (advanced.diversify ? " Within equal matches, give each employer two positions per round." : "") +
       " Results are grouped by employer. Use rank for the global order.",
-    classification_note: "index_quality.known counts postings with evidence before filtering and grouping. " +
-      "board_last_read_at marks a failed board refresh. Check availability before applying. " +
-      "roles, seniority, years_asked and keywords are read from each posting when the index " +
-      "is built: roles from the title, best first (the first is the one salary_context looks up); seniority " +
-      "from the title, else from years_asked (0 intern, 1-2 junior, 3-4 mid, 5-9 senior, 10+ staff), null when " +
-      "neither gives one. workplace_source identifies the evidence. Check workplace_conflict before relying on the mode. years_asked " +
-      "from the description as [min, max], max " +
-      "null when open-ended, null when it names no figure; keywords from the title and description, " +
-      "from a fixed list of skills, tools, industries and spoken languages (a skill named as nice to have " +
-      "counts too). They are guesses from text, not the employer's fields.",
-    salary_note: "salary is what the posting states in its board's pay fields, as published, or, with " +
-      "source: description, a euro figure or range its text states as the role's pay, gross, with the period " +
-      "it gives (year, month or hour; a month is not made a year, since Spain pays 12 or 14 times; quote it as " +
-      "published, and min_salary_eur checks only a year) (min or max null for " +
-      "\"up to\" or \"from\"; variable_included: true for on-target earnings or a total with bonus " +
-      "and stock, base plus variable, which " +
-      "min_salary_eur does not check against). null does not mean the posting names no pay: its text may give " +
-      "a range, which job_questions quotes in conditions.pay. A salary in another currency, or on a posting open to several " +
-      "countries, is often another country's range (US dollars for San Francisco, zloty for Poland): " +
-      "quote it as published, with its currency and period, never as pay in Spain. min_salary_eur requires " +
-      "a published minimum annual base in EUR by default. In compatible mode the range can start below " +
-      "the threshold if its maximum reaches it; without a comparable range, the company's median for " +
-      "the role is an estimate only with at least two reports. A single report is for reference only. " +
-      "Never use it to recommend a job. salary_match says minimum, maximum or estimate. salary_context is the company's " +
-      "median base in Spain (Levels.fyi data), its median total " +
-      "compensation (base plus bonus and stock, never checked against min_salary_eur), and how many " +
-      `people it comes from; few: true marks fewer than ${data.min_group}, and from one person it is ` +
-      "that person's salary, rounded. for_this_role: true when it is the median for the posting's " +
-      "role. for_this_role: false when nobody at the company reports that role, or the posting names " +
-      "none the data knows: then it is the company's median over the roles in roles_counted, which " +
-      "is given only when the posting is in a technical role and most of those salaries are too, and " +
-      "says what the company pays, not what this job pays; say so whenever you quote it, and never " +
-      "present it as the job's pay. null when the site has no salaries for the company" +
-      (table ? "" : ", and this time for every posting: the companies table could not be read") +
-      ". It describes the company, not this posting.",
+    classification_note: CLASSIFICATION_NOTE,
+    salary_note: salaryNote(data, table),
     companies: byCompany(jobs),
   };
   // Count what each extra constraint rules out without recommending a
@@ -1877,14 +1856,18 @@ async function answer(data, id, method, params, version, env) {
 // 2026-11-21, 49 calls to job_questions and company_salaries were refused with
 // the id or the name there under another key. A missing required string is
 // taken from the one string argument the schema does not declare, an id only
-// from one shaped like a job id.
+// from one shaped like a job id, and a missing number from the one number
+// (salary_benchmark's base_eur arrived as salary, amount or offer).
 function filled(schema, args) {
   const missing = (schema.required ?? []).filter((k) => blank(args[k]));
   if (!missing.length) return args;
   let stray = Object.keys(args).filter((k) => !Object.hasOwn(schema.properties, k) &&
     typeof args[k] === "string" && !blank(args[k]));
   const out = { ...args };
+  const amounts = Object.keys(args).filter((k) => !Object.hasOwn(schema.properties, k) && whole(args[k]) !== null);
+  stray = stray.filter((k) => !amounts.includes(k));
   for (const key of missing) {
+    if (schema.properties[key]?.type === "integer" && amounts.length === 1) out[key] = whole(args[amounts[0]]);
     if (schema.properties[key]?.type !== "string") continue;
     const fits = stray.filter((k) => key !== "id" || (JOB_ID.test(args[k].trim()) && !/^https?:/i.test(args[k].trim())));
     if (fits.length !== 1) continue;

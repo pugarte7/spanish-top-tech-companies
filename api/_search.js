@@ -2,6 +2,7 @@
 // out of the protocol: only names of skills, languages and job preferences.
 import { createHash } from "node:crypto";
 import { officeDays, words } from "./_classify.js";
+import { whole } from "./_values.js";
 
 // A call the tool answers with an error the agent can act on. `kind` and the
 // argument at fault (`field`) are for the analytics, which never see the message.
@@ -24,30 +25,55 @@ export function strings(value, name, max = 20) {
 // can use the canonical names when they continue a search.
 const aliases = new Map(Object.entries({
   remote: "workplace", remote_only: "workplace", is_remote: "workplace",
-  location: "region", city: "region", min_salary: "min_salary_eur", salary_min: "min_salary_eur",
-  minSalary: "min_salary_eur", minSalaryEur: "min_salary_eur", company_name: "company",
-  years_of_experience: "years", experience_years: "years", job_title: "role", sort: "sort_by", job_id: "id",
+  workplace_type: "workplace", work_mode: "workplace", location: "region", city: "region",
+  min_salary: "min_salary_eur", salary_min: "min_salary_eur", minSalary: "min_salary_eur", minSalaryEur: "min_salary_eur",
+  company_name: "company", employer: "company", years_of_experience: "years", experience_years: "years",
+  level: "seniority", experience_level: "seniority", job_title: "role", title: "role",
+  q: "query", search: "query", keyword: "query", keywords: "query", max_results: "limit", page_size: "limit",
+  posted_since_days: "posted_within_days", max_age_days: "posted_within_days", sort: "sort_by", job_id: "id",
 }));
+const IS_REMOTE = new Set(["remote", "remote_only", "is_remote"]);
+// Filters agents ask for that do not exist. Only a name in this list is counted
+// as itself in the analytics, to know what to add: any other could be private.
+const WANTED = new Set(["skills", "country", "industry", "sector", "category", "type", "job_type", "employment_type", "contract",
+  "language", "technologies", "tech_stack", "stack", "tags", "date", "date_posted", "posted_after", "since", "offset", "page",
+  "max_salary", "salary_max", "salary", "currency", "department", "company_size", "ats", "source", "status", "text", "experience", "radius"]);
+const SORTS = { date: "newest", recent: "newest", latest: "newest", posted_at: "newest", pay: "salary" };
+
+// A value in the type the schema takes, when what came can only mean that: "7" for a
+// number, "true" for a yes or no, "python, aws" for a list. Anything else stays as it is.
+function read(value, schema) {
+  if (typeof value !== "string") return value;
+  const text = value.trim();
+  if (schema.type === "integer") return whole(text) ?? value;
+  if (schema.type === "boolean") return { true: true, false: false }[text.toLowerCase()] ?? value;
+  if (schema.type === "array" && text) return text.split(",").map((v) => v.trim()).filter(Boolean);
+  return value;
+}
+
 export function searchArguments(input, properties) {
   const args = {}, applied = {};
   for (const [key, raw] of Object.entries(input)) {
-    const name = aliases.get(key) ?? key;
+    const name = Object.hasOwn(properties, key) ? key : aliases.get(key) ?? key;
     if (!Object.hasOwn(properties, name)) {
       // Only display simple identifiers, never values or free-form text.
       const label = /^[a-z][a-z0-9_]{0,40}$/i.test(key) ? " '" + key + "'" : "";
       throw new QueryError("Unsupported search filter" + label + ". Supported arguments include " +
-        Object.keys(properties).join(", "), "unknown_filter");
+        Object.keys(properties).join(", "), "unknown_filter", WANTED.has(key) ? key : undefined);
     }
     if (["exclude_companies", "exclude_keywords"].includes(name) && Array.isArray(raw) && !raw.length) continue;
     let value = raw;
     if (name !== key) {
       applied[key] = name;
-      if (name === "workplace") {
+      if (IS_REMOTE.has(key)) {
         if (raw !== true && raw !== "true")
           throw invalid(name, key + " accepts true. Specify workplace as hybrid or onsite, or omit it for all modes.");
         value = "remote";
       } else if (raw == null || String(raw).trim() === "") throw invalid(name, "Give a value for " + name);
+      else if (name === "query" && Array.isArray(raw)) value = raw.join(" ");
     }
+    value = name === "exclude" ? value : read(value, properties[name]);
+    if (name === "sort_by" && typeof value === "string") value = SORTS[value.toLowerCase()] ?? value;
     if (Object.hasOwn(args, name) && args[name] !== value)
       throw invalid(name, "Conflicting values for " + name + ". Supply one value using its canonical name.");
     args[name] = value;
@@ -71,7 +97,7 @@ export const extraFilters = {
   include_older: { type: "boolean", description: "Include postings older than 90 days by publication or first observation. Defaults to false. An explicit posted_within_days takes precedence." },
   posted_within_days: { type: "integer", minimum: 1, maximum: 365, description: "Replace the default 90-day window. Excludes undated jobs unless include_first_seen is true." },
   location_scope: { ...choice("auto", "local", "spain", "international"), default: "auto",
-    description: "Local needs a place. Spain adds nationwide remote jobs. International also adds possible European and global remote matches. Both start in Spain if region is omitted. Region remote keeps only remote work. Auto with a place includes nationwide jobs for remote searches." },
+    description: "local keeps to the place asked, spain adds nationwide remote jobs, and international also possible European and global remote matches. Auto adds the nationwide ones to a remote search with a place. Without a region, spain and international start in Spain. Region remote keeps only remote work." },
   contract_type: choice("permanent", "temporary", "internship", "freelance"),
   schedule: choice("full_time", "part_time"),
   visa_sponsorship: choice("yes", "no"),

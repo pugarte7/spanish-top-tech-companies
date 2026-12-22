@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies and apply once the user says yes. Compare salaries by role or company when asked about pay. Use for ofertas de empleo en España, trabajo en remoto, aplicar a ofertas, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
-version: 1.20.0
+version: 1.21.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -123,13 +123,16 @@ the same, and set `min_salary_eur` only when the user asks for a minimum.
   or applied to. It covers the other brands sharing the same posting.
   With no match, `no_match` says how many results each filter costs and
   suggests the closest postings with the filter they miss: tell the person
-  which one before offering them. When every match is already in `exclude`,
+  which one before offering them. If only postings over 90 days old match,
+  they come as suggestions with `age_days`: say how old each one is.
+  When every match is already in `exclude`,
   `no_match.in_exclude` counts them instead: nothing new since the last search.
   Each result has the `roles`, `seniority` and `years_asked` read from it.
   `salary` is the pay in the board's own fields, or a euro figure the
   description states with its period, a year, a month or an hour (`source:
   description`; a month is quoted as published; `variable_included` marks
-  on-target earnings or a total with bonus and stock, which `min_salary_eur` does not check); when it is null the posting's
+  on-target earnings or a total with bonus and stock, which `min_salary_eur` does not check;
+  `adjusted` marks a figure whose unit the site corrected, so say so); when it is null the posting's
   text may still state a range (see `conditions` below). By default
   `min_salary_eur` requires a published annual EUR base minimum meeting the
   threshold. Use `salary_mode: "compatible"` only if the person accepts a
@@ -156,8 +159,8 @@ the same, and set `min_salary_eur` only when the user asks for a minimum.
 - `salary_benchmark(base_eur, role)` compares an annual gross base offer
   with the reported median. Include sample size and scope when quoting it.
 - `job_changes(since)` tracks additions, removals, reopenings and changes
-  to pay or workplace over up to 30 days or 20,000 events. Use an ISO
-  timestamp, follow all pages and save `as_of` locally for the next run.
+  to pay or workplace over up to 30 days or 20,000 events, with the place
+  and link of those still open. Use an ISO timestamp (the last 7 days without one), follow all pages and save `as_of` locally for the next run.
   Flag `partial` coverage. Removal alone cannot establish closure.
 - `company_hiring(company)` and `market_insights` give up to 90 days of
   daily posting counts. Mention missing observations and failed boards.

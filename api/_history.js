@@ -1,7 +1,9 @@
 // Public, bounded observations of the job index. A change describes what
 // appeared in a crawl. No candidate records, application events or CVs.
 import { words, plainWords } from "./_classify.js";
-import { QueryError, annualBase, pageOf } from "./_search.js";
+import { byPostingId } from "./_postings.js";
+import { annualBase, invalid, pageOf } from "./_search.js";
+import { whole } from "./_values.js";
 
 const DAY = 86400000;
 const MAX_CHANGES = 20000;
@@ -102,7 +104,7 @@ function fromDate(value, fallback) {
   if (value === undefined) return fallback;
   if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d))?$/.test(value) ||
       !Number.isFinite(Date.parse(value)) || new Date(value.slice(0, 10)).toISOString().slice(0, 10) !== value.slice(0, 10))
-    throw new QueryError("since must be a UTC date or ISO timestamp with time zone");
+    throw invalid("since", "since must be a UTC date or ISO timestamp with time zone");
   return Date.parse(value);
 }
 
@@ -116,24 +118,29 @@ export function historyTools(jobIndex, resolveRole) {
   }
   const changes = {
     define: () => ({ title: "Changes to the job index", description: "New, removed, reopened or changed postings observed in the last 30 days. Save as_of locally after the last page. Removed does not confirm closure.",
-      inputSchema: { type: "object", required: ["since"], properties: {
-        since: day, company: name, role: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
+      inputSchema: { type: "object", properties: {
+        since: { ...day, description: day.description + " Defaults to the last 7 days." }, company: name, role: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
         type: { type: "string", enum: ["added", "removed", "changed", "reopened"] }, cursor: { type: "string" },
         limit: { type: "integer", minimum: 1, maximum: 100, default: 25 },
       } } }),
     run: async (data, args, env) => {
-      const h = await load(env), from = fromDate(args.since), limit = args.limit ?? 25;
-      if (!Number.isFinite(from) || !Number.isInteger(limit) || limit < 1 || limit > 100)
-        throw new QueryError("Give since and a limit between 1 and 100");
+      const h = await load(env), limit = args.limit === undefined ? 25 : whole(args.limit);
+      // Without a date, the last week: what someone who asks what is new has not seen.
+      const from = fromDate(args.since || undefined, Date.parse(h.as_of) - 7 * DAY);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid("limit", "limit must be a number between 1 and 100");
       for (const [k, spec] of Object.entries(changes.define().inputSchema.properties))
-        if (spec.enum && args[k] !== undefined && !spec.enum.includes(args[k])) throw new QueryError("Invalid " + k);
+        if (spec.enum && args[k] !== undefined && !spec.enum.includes(args[k])) throw invalid(k, k + " must be one of " + spec.enum.join(", "));
       const role = args.role ? resolveRole(data, args.role) : null;
       const events = h.events.filter(e => Date.parse(e.at) > from && (!args.type || e.type === args.type) &&
         (!args.company || [e.company, ...(e.other_names ?? [])].some(n => flat(n) === flat(args.company))) &&
         (!role || e.roles?.includes(role)) && (!args.workplace || args.workplace === e.workplace)).reverse();
       const { page, next_cursor } = pageOf(args, h.as_of, events, limit);
-      return { as_of: h.as_of, history_since: h.since, partial: from < Date.parse(h.since),
-        matches: events.length, changes: page, next_cursor };
+      const index = await jobIndex(env);
+      return { as_of: h.as_of, since: new Date(from).toISOString(), history_since: h.since, partial: from < Date.parse(h.since),
+        matches: events.length, next_cursor, changes: page.map(e => {
+          const job = e.type === "removed" ? null : byPostingId(index, e.id);
+          return job ? { ...e, location: job.location, url: job.url } : e;
+        }) };
     },
     measure: out => ({ result_count: out.matches }),
   };
@@ -145,7 +152,7 @@ export function historyTools(jobIndex, resolveRole) {
         inputSchema: { type: "object", ...(company && { required: ["company"] }),
           properties: company ? { company: name, since: day } : { since: day, role: { type: "string" }, keyword: { type: "string" } } } }),
       run: async (data, args, env) => {
-        if (company && !flat(args.company)) throw new QueryError("company is required");
+        if (company && !flat(args.company)) throw invalid("company", "company is required");
         const h = await load(env), since = fromDate(args.since, -Infinity);
         const role = !company && args.role ? resolveRole(data, args.role) : null;
         const keyword = !company && args.keyword ? words(args.keyword).replace(/ /g, "-") : null;

@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { carryOver, crawl, stampSeen, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
+import { carryOver, crawl, salary, stampSeen, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
 import { KEYWORDS } from "../api/_classify.js";
 
 delete process.env.BROWSER_USE_API_KEY;
@@ -1134,6 +1134,18 @@ assert.deepEqual(ldJobs.map((j) => [j.externalId, j.title, j.locationsRaw]), [["
 assert.deepEqual(seenLd.filter((u) => u.includes("other.example") || u.includes("%")), []);
 assert.equal(ldJobs[0].compensation.min, 55000);
 assert.equal(ldJobs[0].compensation.period, "year");
+// Pay typed in thousands, or a year's under the month, is put right and marked; the rest stays as published.
+for (const [min, max, period, currency, read] of [
+  [35, 40, "year", "EUR", { min: 35000, max: 40000, period: "year", adjusted: true }],
+  [65, 75000, "year", "EUR", { min: 65000, max: 75000, period: "year", adjusted: true }],
+  [null, 35000, "month", "EUR", { min: null, max: 35000, period: "year", adjusted: true }],
+  [35, 50, "month", "EUR", { min: 35000, max: 50000, period: "year", adjusted: true }],
+  [300, 420, "month", "EUR", { min: 300, max: 420, period: "month" }],
+  [9890, 9890, "year", "EUR", { min: 9890, max: 9890, period: "year" }],
+  [12, 14, "hour", "EUR", { min: 12, max: 14, period: "hour" }],
+  [15, 15, "year", "USD", { min: 15, max: 15, period: "year" }],
+  [0, 27000, "year", "EUR", { min: null, max: 27000, period: "year" }], [0, 0, "year", "EUR", null],
+]) assert.deepEqual(salary({ source: "ats-structured", min, max, period, currency }), read && { ...read, currency });
 assert.equal(jobPostings('<script type="application/ld+json">{"@type":"JobPosting","title":"A\nB"}</script>').length, 1,
              "raw line breaks inside JSON-LD strings are tolerated");
 assert.throws(() => jsonldAdapter.listUrl({ ...acme, query: "everything" }), /unknown jsonld option/);
