@@ -128,6 +128,13 @@ pauses the refresh until its "Refresh paused" issue is closed.
   back. A site that only turns our reader away (401, 403, 429, a captcha, a
   silent server) works for a person: its postings stay for up to seven days.
   Never keep postings longer because a site is down.
+- After each crawl the newest posting of every board is opened too
+  (`onlyReal` in `jobs.mjs`), since a board a company has left can go on
+  answering its API with links that lead nowhere. An HTTP 200 proves nothing:
+  the page has to name the posting. One drawn by scripts is opened in
+  Playwright's Chromium under the crawl's own name, never disguised. A refusal
+  means we do not know, never that it closed. More than 5 % of the boards down
+  at once hides none.
 - The form readers `job_questions` uses live in `api/_forms.js`, one per
   system (`FORMS`), with `api/_fields.js` for plain HTML forms. A system the
   crawl reads needs a reader there: `tests/forms.test.mjs` refuses one
