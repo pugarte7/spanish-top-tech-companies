@@ -516,6 +516,14 @@ const pageTwo = Array.from({ length: 8 }, (_, i) => phone({ salary: undefined },
 report("later pages keep counting, five at a time, and no pay means no pay line",
   /^Ofertas 11 a 15 de 40:/.test(textMessage(pageTwo, 40)) && !/16\. |€/.test(textMessage(pageTwo, 40)) &&
   !/ver más/.test(textMessage(pageTwo.slice(0, 2), 12)) && /^He encontrado 1 oferta:[^]*Responde 1\.$/.test(textMessage([phone()], 1)));
+const paid = (context, more = {}) => textMessage([phone({ salary: undefined, salary_context: { role: "software-engineer",
+  for_this_role: true, company_median_base_eur: 62000, people: 14, ...context }, ...more })], 3);
+report("with no pay in the posting the text gives the company's median for the role, and from how many salaries",
+  /Madrid, España\nLa empresa paga de mediana 62\.000 € en ese puesto \(14 sueldos en Levels\.fyi\)\nhttps/.test(paid({})) &&
+  /\(2 sueldos/.test(paid({ people: 2, few: true })) &&
+  ![paid({ people: 1, few: true }), paid({ for_this_role: false, role: null }), paid({ company_median_base_eur: null }),
+    paid({}, { salary: { min: 45000, max: 60000, currency: "EUR", period: "year" } })].some(t => /mediana/.test(t)) &&
+  !/es una referencia/.test(paid({}, { salary_match: "estimate" })), paid({}));
 const opened = (jobs, matches, first, last) => textMessage(jobs, matches, { cards: { url: "https://s/swipe/#k", first, last } }).split(/\n\n\d+\. /)[0];
 report("the link to the cards sits beside the count and says which postings it opens",
   opened([phone(), phone({}, 2)], 12, 1, 12) === "He encontrado 12 ofertas. Puedes verlas en tarjetas y elegir las que te gusten: https://s/swipe/#k\n\nEstas son las 2 primeras:" &&

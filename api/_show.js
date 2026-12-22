@@ -66,7 +66,7 @@ function place(job) {
 }
 
 const PERIODS = { year: "al año", month: "al mes", day: "al día", hour: "por hora" };
-// Only what the posting states: a company's median is never a job's pay.
+// Only what the posting states.
 function pay(salary) {
   const valid = (n) => Number.isFinite(n) && n > 0;
   const min = valid(salary?.min) ? salary.min : null, max = valid(salary?.max) ? salary.max : null;
@@ -77,7 +77,15 @@ function pay(salary) {
     (salary.variable_included ? ", variable incluido" : "");
 }
 
-function warnings(job) {
+// What the company pays for the posting's role, when the posting names no pay. It
+// says so, from how many people and where from, because it is not the job's pay.
+// Never from one person: here nobody asked for that person's salary.
+function companyPay({ salary_context: c }) {
+  return c?.for_this_role && c.people >= 2 && c.company_median_base_eur > 0
+    ? `La empresa paga de mediana ${number(c.company_median_base_eur)} € en ese puesto (${number(c.people)} sueldos en Levels.fyi)` : "";
+}
+
+function warnings(job, median) {
   return [
     (job.board_last_read_at || job.older_than_90_days || job.long_open) && "Confirma que sigue abierta.",
     ["remote_europe", "remote_global"].includes(job.location_match) && "Confirma que admiten trabajar desde España.",
@@ -85,7 +93,7 @@ function warnings(job) {
     job.often_asks === "account" && "Su portal suele pedir una cuenta.",
     job.often_asks === "captcha" && "Al enviar suele salir un captcha.",
     job.salary_match === "maximum" && "Solo el máximo llega a lo que pides.",
-    (job.salary_match === "estimate" || job.salary_basis === "estimate") &&
+    !median && (job.salary_match === "estimate" || job.salary_basis === "estimate") &&
       "El sueldo es una referencia de la empresa, no de la oferta.",
   ].filter(Boolean).join(" ");
 }
@@ -108,10 +116,11 @@ export function textMessage(jobs, matches, { ad = false, cards = null } = {}) {
     : cards.last < matches ? `ver las ${cards.last} primeras` : "verlas");
   const opening = cards ? [`${count}. Puedes ${which} en tarjetas y elegir las que te gusten: ${cards.url}`, these]
     : [these ? `${count}. ${these}` : `${count}:`];
-  const postings = shown.map((job) => [
-    `${job.rank}. ${line(job.company, 60)}: ${line(job.title, 110)}`,
-    place(job), pay(job.salary), warnings(job), job.url,
-  ].filter(Boolean).join("\n"));
+  const postings = shown.map((job) => {
+    const own = pay(job.salary), median = own ? "" : companyPay(job);
+    return [`${job.rank}. ${line(job.company, 60)}: ${line(job.title, 110)}`,
+      place(job), own || median, warnings(job, median), job.url].filter(Boolean).join("\n");
+  });
   const closing = matches === 1 ? "¿Te interesa? Responde 1."
     : "Responde con el número de las que te interesen." + (last < matches ? " Si quieres ver más, pídemelas." : "");
   return [...opening, ...postings, closing, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
