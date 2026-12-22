@@ -16,15 +16,23 @@ const given = (params, names, most) => {
   const value = names.map((n) => params.get(n)).find((v) => v?.trim());
   return (value ?? "").replace(/\s+/g, " ").trim().slice(0, most);
 };
+// A yearly minimum in euros, as people write it: 80000, 80.000, "80 000 €" or 80k.
+const euros = (text) => {
+  const [, digits, k] = /^(\d[\d.,\s]*)(k)?\s*(?:€|eur|euros)?$/i.exec(text) ?? [];
+  const amount = digits && Number(digits.replace(/[.,\s]/g, "")) * (k ? 1000 : 1);
+  return amount >= 1000 && amount <= 1_000_000 ? amount : null;
+};
 const day = (iso) => Number.isNaN(Date.parse(iso)) ? null
   : new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "Europe/Madrid" }).format(new Date(iso));
 
 // Why there is nothing to show, and what would change it.
-function nothing(result, { lugar }) {
+function nothing(result, { lugar, sueldo }) {
   if (result?.isError) return /^unknown region/.test(result.content?.[0]?.text)
     ? "No conocemos ese lugar. Vale una ciudad o una comunidad de España, remoto o España."
     : "Esta búsqueda no es válida. Vale un puesto, una tecnología o una empresa en q, y una ciudad en lugar.";
-  const elsewhere = result?.structuredContent?.no_match?.without_each_filter?.find((f) => f.drop === "region")?.matches;
+  const without = (filter) => result?.structuredContent?.no_match?.without_each_filter?.find((f) => f.drop === filter)?.matches;
+  const unpaid = sueldo && without("min_salary_eur"), elsewhere = without("region");
+  if (unpaid > 0) return `Ninguna oferta así publica ese sueldo. Sin el mínimo hay ${unpaid.toLocaleString("es-ES")}, y muchas no dicen lo que pagan.`;
   return lugar && elsewhere > 0 ? `No hay ofertas así en ese lugar. Sin el lugar hay ${elsewhere.toLocaleString("es-ES")}.`
     : "No hay ofertas con esas palabras. Vale otro puesto o una tecnología.";
 }
@@ -35,6 +43,7 @@ export default {
       return new Response("GET only\n", { status: 405, headers: { Allow: "GET, HEAD", "Cache-Control": "no-store" } });
     const url = new URL(request.url), started = Date.now();
     const search = { q: given(url.searchParams, ["q", "query"], 80), lugar: given(url.searchParams, ["lugar", "region"], 60),
+      sueldo: euros(given(url.searchParams, ["sueldo", "salario", "min_salary_eur"], 20)),
       directory: url.searchParams.get("from") === "directory" };
     const cursor = given(url.searchParams, ["cursor"], 40);
     try {
@@ -43,6 +52,7 @@ export default {
       const ask = async (from) => {
         const msg = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "find_jobs", arguments: {
           compact: true, limit: PER_PAGE, ...(search.q && { query: search.q }), ...(search.lugar && { region: search.lugar }),
+          ...(search.sueldo && { min_salary_eur: search.sueldo }),
           ...(!search.q && { sort_by: "newest" }), ...(from && { cursor: from }) },
         _meta: { "io.modelcontextprotocol/clientInfo": { name: LINK_CLIENT, version: "1" } } } };
         return [msg, await respond(data, msg, env)];

@@ -76,6 +76,13 @@ test("/api/jobs gives a search as a page of text, five at a time, with the next 
   assert.match(await read("q=backend&lugar=madrid&cursor=00000000000000000000:5"), /listado anterior[^]*Estas son las 5 primeras/);
   assert.doesNotMatch(await read("q=backend&lugar=madrid&from=directory"), /olfon|\/swipe\//i);
   assert.match(await read("q=backend&lugar=Par%C3%ADs"), /No conocemos ese lugar/);
+  // A minimum is read however people write it, and travels to the cards.
+  for (const sueldo of ["80000", "80.000", "80k", "80.000%20%E2%82%AC"]) {
+    const paid = await read("q=backend&sueldo=" + sueldo);
+    assert.match(paid, /<h1>Ofertas de backend, desde 80\.000 €<\/h1>/);
+    assert.doesNotMatch(paid, /He encontrado 7 ofertas/);
+  }
+  assert.match(await read("q=backend&sueldo=mucho"), /<h1>Ofertas de backend<\/h1>/);
   assert.match(await read("q=camarero"), /No hay ofertas con esas palabras/);
   assert.doesNotMatch(await read("q=%3Cscript%3Ealert(1)%3C%2Fscript%3E"), /<script/);
   assert.equal((await answer(event("POST", "/api/jobs", { body: "{}" }), env)).statusCode, 405);
