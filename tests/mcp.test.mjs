@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import mcp, { analytics, company, flatJobs, formAccess, openingTitle, queryTerms, respond as answer, sessionOf } from "../api/mcp.js";
 import { textMessage } from "../api/_show.js";
+import { cardsLink } from "../api/_swipe.js";
 import { redact } from "../api/_track.js";
 import { viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 import { keywordsOf, seniorityOf, titleRoles, yearsAsked } from "../api/_classify.js";
@@ -427,6 +428,7 @@ const post = async (path, headers, message) => cardsModule.fetch(new Request("ht
   headers: { "Content-Type": "application/json", "X-STC-Internal": "1", ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...message }) }));
 const SEARCHES = [["find_jobs", { compact: true }], ["match_jobs", { skills: ["python"], compact: true }], ["similar_jobs", { id: cardsIndex.jobs[0].id }]];
 const AD = /\n\n¿Prefieres que nos encarguemos nosotros\? Olfon prepara y envía (?:las candidaturas, y tú solo las|la candidatura, y tú solo la) apruebas\. Apúntate a la beta: https:\/\/olfon\.com$/;
+const CARDS = /^(?:He encontrado \d+ ofertas|Ofertas? \d+[^.]*)\. Puedes ver[^:\n]* en tarjetas y elegir las que te gusten: https:\/\/spanishtoptechcompanies\.com\/swipe\/#[\w-]{22}\n\n/;
 const AD_EN = /In English it reads "Would you rather leave it to us\? Olfon prepares and sends the (?:applications, and you just approve them|application, and you just approve it)\. Join the beta: https:\/\/olfon\.com"/;
 const drawn = async (path, headers, body) => {
   const res = await post(path, headers, body);
@@ -436,8 +438,16 @@ const drawn = async (path, headers, body) => {
   // Text ends with Olfon's line on /mcp. The directories' address never names it, and neither do the cards' answers.
   const ad = message && path === "/mcp";
   if (ad ? !AD.test(out.message) || !/is an ad for Olfon/.test(out.show_as) || !AD_EN.test(out.show_as) : /olfon/i.test(text)) return "wrong ad";
-  return cards === message || /swipe_url|\/swipe\//i.test(text) ? "neither or both" : cards;
+  // The link to the cards' page, for who sees none and only where Olfon may be named.
+  if (ad ? !CARDS.test(out.message) || !/the link beside the count opens them on our site/.test(out.show_as) : /\/swipe\//i.test(text)) return "wrong link";
+  return cards === message ? "neither or both" : cards;
 };
+const phone = (extra = {}, n = 1) => ({ rank: n, company: "Acme", title: "Backend\n Engineer", location: "Madrid, Spain", workplace: "hybrid",
+  salary: { min: 45000, max: 60000, currency: "EUR", period: "year" }, url: "https://jobs.example/" + n, ...extra });
+// The shared store, as in production, for the short links.
+const HOST = Symbol.for("stc.host"), hostBefore = globalThis[HOST], batches = new Map();
+globalThis[HOST] = { ...hostBefore, cache: { get: async k => batches.get(k), set: async (k, v) => void batches.set(k, v) } };
+process.env.STC_CACHE_TABLE = "test";
 for (const [label, name, headers, capabilities, cards] of CLIENTS_SEEN) {
   const got = { modern: [], session: [], lost: [] };
   const shook = await post("/mcp", headers, { method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: capabilities ?? {},
@@ -471,12 +481,31 @@ const [adTexts, plainTexts] = [await pages("/mcp"), await pages("/api/mcp/direct
 report("on /mcp Olfon's line closes every text: one posting, the next page and projected fields",
   adTexts.every(m => AD.test(m)) && /envía la candidatura, y tú solo la apruebas/.test(adTexts[0]) && /^Oferta 2 de /.test(adTexts[1]) &&
   /envía las candidaturas, y tú solo las apruebas/.test(adTexts[2]), adTexts);
-report("the directories' address sends the same texts without it",
-  plainTexts.every((m, i) => !/olfon/i.test(m) && m === adTexts[i].replace(AD, "")), plainTexts);
+report("the directories' address sends the same texts without it and without the link to the cards",
+  plainTexts.every((m, i) => !/olfon|swipe/i.test(m) && m === adTexts[i].replace(AD, "").replace(/ Puedes ver[^\n]*\n\n(?=Est)/, " ").replace(/\. Puedes ver[^\n]*/, ":")), plainTexts);
+
+const linkOf = async (toolName, args) => {
+  const out = JSON.parse(await (await post("/mcp", {}, { method: "tools/call", params: { name: toolName, arguments: args } })).text()).result.structuredContent;
+  const [, how, key] = /Puedes (ver[^:\n]*) en tarjetas[^:\n]*: https:\S+\/swipe\/#(\S+)/.exec(out.message) ?? [];
+  return { how, batch: batches.get("swipe-v1:" + key)?.map(r => r[0]), ids: flatJobs(out).sort((a, b) => a.rank - b.rank).map(j => j.id) };
+};
+const [twoJobs, oneJob] = [await linkOf("find_jobs", { limit: 2 }), await linkOf("find_jobs", { limit: 1 })];
+report("the link beside the count opens the postings of the search in their order, beyond the page asked for",
+  twoJobs.ids.length === 2 && twoJobs.batch.join() === twoJobs.ids.join() && twoJobs.how === "verlas" &&
+  oneJob.ids.length === 1 && oneJob.batch.join() === twoJobs.batch.join(), JSON.stringify({ twoJobs, oneJob }));
+const manyJobs = Array.from({ length: 120 }, (_, i) => phone({ id: "ashby:acme:" + i }, i + 1));
+const pageLink = async (start) => { const c = await cardsLink(manyJobs.slice(start, start + 20), (a, b) => manyJobs.slice(a, b), 120);
+  return [c.first, c.last, batches.get("swipe-v1:" + c.url.split("#")[1]).map(r => r[0]).join() === manyJobs.slice(c.first - 1, c.last).map(j => j.id).join()].join(); };
+report("a long search links to its first fifty, and past them to the ones from that page on",
+  await pageLink(0) === "1,50,true" && await pageLink(40) === "1,50,true" && await pageLink(60) === "61,110,true" && await pageLink(100) === "101,120,true",
+  [await pageLink(0), await pageLink(40), await pageLink(60), await pageLink(100)]);
+globalThis[HOST] = { ...hostBefore, cache: { get: async () => null, set: async () => { throw Error(); } } };
+const unstored = await linkOf("find_jobs", { limit: 2 });
+report("without the store the message goes out with no link", unstored.ids.length === 2 && !unstored.how, JSON.stringify(unstored));
+globalThis[HOST] = hostBefore;
+delete process.env.STC_CACHE_TABLE;
 globalThis.fetch = realFetch;
 
-const phone = (extra = {}, n = 1) => ({ rank: n, company: "Acme", title: "Backend\n Engineer", location: "Madrid, Spain", workplace: "hybrid",
-  salary: { min: 45000, max: 60000, currency: "EUR", period: "year" }, url: "https://jobs.example/" + n, ...extra });
 report("the text is one short message with a number, company, title, place, pay and link per posting",
   textMessage([phone({}, 2), phone()], 12) === [
     "He encontrado 12 ofertas. Estas son las 2 primeras:",
@@ -487,11 +516,17 @@ const pageTwo = Array.from({ length: 8 }, (_, i) => phone({ salary: undefined },
 report("later pages keep counting, five at a time, and no pay means no pay line",
   /^Ofertas 11 a 15 de 40:/.test(textMessage(pageTwo, 40)) && !/16\. |€/.test(textMessage(pageTwo, 40)) &&
   !/ver más/.test(textMessage(pageTwo.slice(0, 2), 12)) && /^He encontrado 1 oferta:[^]*Responde 1\.$/.test(textMessage([phone()], 1)));
+const opened = (jobs, matches, first, last) => textMessage(jobs, matches, { cards: { url: "https://s/swipe/#k", first, last } }).split(/\n\n\d+\. /)[0];
+report("the link to the cards sits beside the count and says which postings it opens",
+  opened([phone(), phone({}, 2)], 12, 1, 12) === "He encontrado 12 ofertas. Puedes verlas en tarjetas y elegir las que te gusten: https://s/swipe/#k\n\nEstas son las 2 primeras:" &&
+  /^He encontrado 90 ofertas\. Puedes ver las 50 primeras en tarjetas/.test(opened([phone(), phone({}, 2)], 90, 1, 50)) &&
+  /^Ofertas 11 a 15 de 40\. Puedes verlas en tarjetas [^\n]*#k$/.test(opened(pageTwo, 40, 1, 40)) &&
+  /^Ofertas 11 a 15 de 90\. Puedes ver de la 11 a la 60 en tarjetas/.test(opened(pageTwo, 90, 11, 60)));
 report("the text says in one short line what the job site usually asks for",
   /\nSu portal suele pedir una cuenta\.\nhttps/.test(textMessage([phone({ often_asks: "account" })], 3)) &&
   /\nAl enviar suele salir un captcha\.\nhttps/.test(textMessage([phone({ often_asks: "captcha" })], 3)) &&
   !/suele/.test(textMessage([phone()], 3)) &&
-  /olfon\.com$/.test(textMessage([phone({ often_asks: "account" })], 3, true)) &&
+  /olfon\.com$/.test(textMessage([phone({ often_asks: "account" })], 3, { ad: true })) &&
   !/olfon/i.test(textMessage([phone({ often_asks: "account" })], 3)));
 report("the text keeps the doubts the cards show",
   /Remoto, EMEA\n[^]*Confirma que admiten trabajar desde España\./.test(textMessage([phone({ location: "EMEA", workplace: "remote", location_match: "remote_europe" })], 3)) &&

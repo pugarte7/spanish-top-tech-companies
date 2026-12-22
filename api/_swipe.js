@@ -5,11 +5,14 @@ import { deflateRawSync, inflateRawSync } from "node:zlib";
 import { getCache } from "./_runtime.js";
 import { accountStep, byPostingId, uniqueIndex } from "./_postings.js";
 import { ageFields, freshness } from "./_search.js";
+import { PER_MESSAGE } from "./_show.js";
 import { appToken } from "./_track.js";
 
 const prefix = "https://spanishtoptechcompanies.com/swipe/#";
 const cache = getCache({ namespace: "swipe-v1" });
 const ttl = 7 * 86400;
+// Postings in one link.
+const MOST = 50;
 // Shared boards append one #employer-slug to the posting ID (scripts/jobs.mjs).
 const idPattern = /^[a-z]+:(?=.{1,200}$)[A-Za-z0-9._~:%+@?=&/-]+(?:#[a-z0-9][a-z0-9-]*)?$/;
 
@@ -24,8 +27,18 @@ export function cardContext(job) {
   };
 }
 
-// No answer hands these links out since chats without cards get the postings as
-// text (api/_show.js). The ones already sent last a week.
+// The link to the cards beside the count of a text answer, and the ranks it opens:
+// the first postings of the search, or the ones from this page on once it is past
+// them. `search` is /api/jobs's own link, the same search on /swipe/. Null when there
+// is nothing to choose between or no short link to give.
+export async function cardsLink(page, ranked, matches, search) {
+  if (matches < 2) return null;
+  if (search) return { url: search, first: 1, last: matches };
+  const start = page[0].rank - 1, from = start + PER_MESSAGE <= MOST ? 0 : start;
+  const jobs = ranked(from, from + MOST), url = jobs.length > 1 ? await swipeUrl(jobs) : null;
+  return url && !url.startsWith(prefix + "v1.") ? { url, first: from + 1, last: from + jobs.length } : null;
+}
+
 // Keep only public posting IDs and the warnings that depend on the search.
 // No search text, salary target, CV, session, selections or employer URLs.
 export async function swipeUrl(page, store = process.env.STC_CACHE_TABLE ? cache : null) {
@@ -68,7 +81,7 @@ export async function swipeResponse(request, loadIndex, store = cache) {
       refs = JSON.parse(inflateRawSync(bytes, { maxOutputLength: 12000 }).toString());
     } catch { return reply(400, { error:"invalid" }); }
   }
-  if (!Array.isArray(refs) || !refs.length || refs.length > 50 ||
+  if (!Array.isArray(refs) || !refs.length || refs.length > MOST ||
       !refs.every(r => Array.isArray(r) && r.length === 3 && typeof r[0] === "string" &&
         idPattern.test(r[0]) && [0,1,2].includes(r[1]) && [0,1,2].includes(r[2])) ||
       new Set(refs.map(r => r[0])).size !== refs.length) return reply(400, { error:"invalid" });

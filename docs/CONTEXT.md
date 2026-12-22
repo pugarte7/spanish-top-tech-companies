@@ -274,6 +274,11 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   and each posting's link. A repeated list beats a person who sees nothing.
   Add a host to that list only with its maker's documentation. Codex is out:
   OpenAI's docs promise it no cards.
+- That `message` opens with the count and, beside it, a link to the postings
+  as cards on `/swipe/` (`cardsLink` in `api/_swipe.js`), so that a person sees
+  them with nothing installed. On `/mcp` it is a batch with the first 50
+  of the search: the page cannot repeat one with filters, a role included. On `/api/jobs` it
+  is the same search. `/api/mcp/directory` sends no link: that page offers Olfon.
 - Clients of the older protocol say who they are only in `initialize`, so
   their `Mcp-Session-Id` ends in `-cards` when they draw cards. It holds
   nothing about the person.
@@ -296,8 +301,8 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   `Accept: text/event-stream`, or with an MCP session or version header, still
   gets the 405 the protocol asks for.
 - `/api/jobs?q=backend&lugar=madrid` (`api/jobs.js`) is that address: five
-  jobs in the same `message` a chat without cards gets, and the link to the
-  next five. `from=directory` leaves out the ad and the cards. It is `noindex`.
+  jobs in the same `message` a chat without cards gets, cards link included,
+  and the link to the next five. `from=directory` leaves out the ad and the cards. It is `noindex`.
 - CloudFront's key for the function leaves the query out, so an answer that
   depends on it says `private, no-store`, and a failed search is a 200 with a
   sentence: a 5xx would be kept ten seconds for every search. `Accept` reaches

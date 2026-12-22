@@ -22,7 +22,7 @@ import { Unavailable, companyTable, jobIndex, siteReader } from "./_data.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
 import { guidePage } from "./_open.js";
 import { SHOW_CARDS, showsCards, showText, textMessage } from "./_show.js";
-import { cardContext } from "./_swipe.js";
+import { cardContext, cardsLink } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { LEGACY, META, MODERN, callFacts, paramsOf, protocolVersion } from "./_protocol.js";
@@ -1415,7 +1415,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     if (args[key]) cursorFilters[key] = [...new Set(args[key].map(v => v.trim()))].sort();
   const { page, start, remaining, next_cursor } = pageOf(cursorFilters,
     [SERVER.version, profile, index.generated_at, data.data_as_of, Boolean(table)], results, limit);
-  const jobs = page.map(({ f, also }, i) => ({ rank: start + i + 1, ...posting(f, also, terms.length > 0) }));
+  const ranked = (from, to) => results.slice(from, to)
+    .map(({ f, also }, i) => ({ rank: from + i + 1, ...posting(f, also, terms.length > 0) }));
+  const jobs = ranked(start, start + page.length);
   // A query word no result matches: "software architect" under role software-engineer gave 344
   // Software Engineers through "software" alone, architects being solution architects (2026-11-13).
   const unmatched = results.length ? terms.filter((t) => !found.some((f) => f.matched.includes(t.term))).map((t) => t.term) : [];
@@ -1546,7 +1548,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "this time. Say so before they choose, and never leave a posting out or move it down for it. account: once they choose, " +
       "propose signing in once on that employer's site, in their own Chrome, and carry on from there. Never ask for or type a " +
       "password. captcha: it comes up on Submit and is theirs to do.";
-  if (jobs.length) env.onPage?.(jobs);
+  if (jobs.length) env.onPage?.(jobs, ranked);
   if (args.compact || advanced.fields.length) {
     for (const k of ["order", "classification_note", "salary_note", "grouped", "unmatched_note"]) delete response[k];
     delete response.filters.query_rule;
@@ -1892,8 +1894,8 @@ async function callTool(data, id, params, extra, env) {
   const started = Date.now();
   try {
     const schema = tool.define(data).inputSchema;
-    let page = [], links = null;
-    const toolEnv = JOB_SEARCHES.has(name) ? { ...env, onPage(jobs) { page = jobs; }, onCompactPage(jobs) {
+    let page = [], ranked = null, links = null;
+    const toolEnv = JOB_SEARCHES.has(name) ? { ...env, onPage(jobs, all) { page = jobs; ranked = all; }, onCompactPage(jobs) {
       links = Object.fromEntries(jobs.map(j => [j.id, j.url]));
       extra._meta = { ...extra._meta,
         "spanishtoptechcompanies.com/links": links,
@@ -1907,9 +1909,11 @@ async function callTool(data, id, params, extra, env) {
         showsCards({ capabilities: meta[META + "clientCapabilities"], name: meta[META + "clientInfo"]?.name });
       // A text chat needs each posting's link, which compact leaves to the cards.
       if (!cards && links) for (const c of out.companies) for (const j of c.postings) j.url = links[j.id];
+      // The cards' page offers Olfon, so the directories' address does not link to it.
+      const link = cards || env.directory ? null : await cardsLink(page, ranked, out.matches, env.cardsPage);
       // Some hosts truncate large tool results. Put the entry point first.
-      out = cards ? { show_as: SHOW_CARDS, ...out }
-        : { show_as: showText(!env.directory, page.length), message: textMessage(page, out.matches, !env.directory), ...out };
+      out = cards ? { show_as: SHOW_CARDS, ...out } : { show_as: showText(!env.directory, page.length, link),
+        message: textMessage(page, out.matches, { ad: !env.directory, cards: link }), ...out };
       if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
         extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }
