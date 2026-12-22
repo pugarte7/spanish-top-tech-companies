@@ -60,6 +60,17 @@ try {
   await show(sample, { "spanishtoptechcompanies.com/card-context": {
     "ashby:test:a": { years_asked:[3,5], keywords, conditions },
   } });
+  // A posting with no pay of its own shows the company's, worded as the company's.
+  const unpaid = structuredClone(sample);
+  delete unpaid.companies[0].postings[0].salary;
+  await show(unpaid, { "spanishtoptechcompanies.com/card-context": {
+    "ashby:test:a": { company_pay:{ eur:62000, people:4 } } } });
+  await app.locator("#job .company-pay").waitFor();
+  assert.match(await app.locator("#job .company-pay").innerText(),/Mediana de la empresa en Levels\.fyi \(4\ssueldos\)\s+62\.000\s€/);
+  await show(sample, { "spanishtoptechcompanies.com/card-context": {
+    "ashby:test:a": { years_asked:[3,5], keywords, conditions, company_pay:{ eur:62000, people:4 } },
+  } });
+  await app.locator("#job .company-pay").waitFor({ state:"detached" });
   await app.getByText("Ofertas de backend").waitFor();
   assert.match(await app.locator(".summary").textContent(),/5 de 110/);
   assert.equal(await app.locator("#beta, #review, #layout, input[data-index], .row").count(),0);

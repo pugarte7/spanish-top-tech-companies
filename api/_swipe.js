@@ -18,9 +18,11 @@ const idPattern = /^[a-z]+:(?=.{1,200}$)[A-Za-z0-9._~:%+@?=&/-]+(?:#[a-z0-9][a-z
 
 // The index calls the range "years", the search result "years_asked".
 // Keep this allowlist shared by compact tool metadata and the web view.
-export function cardContext(job) {
+export function cardContext(job, pay = job.salary_context) {
   const years = job.years_asked ?? job.years;
   return {
+    // What the company pays for the role, never from one person's salary (as in _show.js).
+    ...(pay?.for_this_role && pay.people >= 2 && { company_pay: { eur: pay.company_median_base_eur, people: pay.people } }),
     ...(years && { years_asked: years }),
     ...(job.keywords?.length && { keywords: job.keywords }),
     ...(job.conditions && { conditions: job.conditions }),
@@ -67,7 +69,8 @@ export async function swipeUrl(page, store = process.env.STC_CACHE_TABLE ? cache
 
 const reply = (status, data) => Response.json(data, { status, headers: { "Cache-Control":"no-store" } });
 
-export async function swipeResponse(request, loadIndex, store = cache) {
+// `loadPay` gives the lookup of a company's pay for a posting's role; without it the cards still open.
+export async function swipeResponse(request, loadIndex, store = cache, loadPay = async () => () => null) {
   if (request.method !== "POST") return reply(405, { error:"post_required" });
   const key = await request.text();
   let refs;
@@ -89,6 +92,8 @@ export async function swipeResponse(request, loadIndex, store = cache) {
   let index;
   try { index = uniqueIndex(await loadIndex()); }
   catch { return reply(503, { error:"unavailable" }); }
+  const pays = await loadPay().catch(() => null);
+  const payOf = (job) => { try { return pays?.(job) ?? null; } catch { return null; } };
   const companies = [];
   for (const [id, pay, remote] of refs) {
     const job = byPostingId(index, id);
@@ -97,7 +102,7 @@ export async function swipeResponse(request, loadIndex, store = cache) {
     companies.push({ company, postings: [{
       id, title, url, location, workplace, workplace_conflict, salary, seniority, posted_at,
       rank: companies.length + 1, first_seen: job.seen,
-      ...cardContext(job), ...accountStep(job), ...ageFields(freshness(job, index, Date.parse(index.generated_at))),
+      ...cardContext(job, payOf(job)), ...accountStep(job), ...ageFields(freshness(job, index, Date.parse(index.generated_at))),
       ...(pay && { salary_match: pay === 1 ? "maximum" : "estimate" }),
       ...(remote && { location_match: remote === 1 ? "remote_europe" : "remote_global" }),
     }] });

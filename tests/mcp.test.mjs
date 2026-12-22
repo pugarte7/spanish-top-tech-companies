@@ -358,6 +358,8 @@ report("compact results pass only the current cards' experience, keywords and co
   contextCompact.content[0].text === JSON.stringify(contextCompact.structuredContent) &&
   !/"(years_asked|keywords|conditions)":/.test(contextCompact.content[0].text) &&
   JSON.stringify(contextCompact._meta[contextKey][indexed.id]) === JSON.stringify({
+    ...(fullJob.salary_context?.for_this_role && fullJob.salary_context.people >= 2 && { company_pay:{
+      eur:fullJob.salary_context.company_median_base_eur, people:fullJob.salary_context.people } }),
     years_asked:indexed.years, keywords:indexed.keywords, conditions:indexed.conditions }) &&
   fullJob.years_asked.join() === "3,5" && fullJob.keywords.join() === "java,spring,sql" &&
   fullJob.conditions.office_days === 2 && !contextFull._meta?.[contextKey]);

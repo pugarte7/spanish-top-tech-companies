@@ -228,6 +228,14 @@ test("short swipe links remember just the ordered public IDs and warnings for a 
   assert.equal(cards[1].years_asked,undefined);
   assert.equal(cards[1].manual_step,"sign_in");
   assert.equal(cards[1].url,a.url);
+  // The company's pay for the role travels with the card, never one person's nor another role's.
+  const paid = async (context) => (await (await swipeResponse(request(),load,cache,async () => () => context)).json())
+    .structuredContent.companies[0].postings[0].company_pay;
+  const context = { for_this_role:true, company_median_base_eur:62000, people:4 };
+  assert.deepEqual(await paid(context),{ eur:62000, people:4 });
+  assert.equal(await paid({ ...context, people:1 }),undefined);
+  assert.equal(await paid({ ...context, for_this_role:false }),undefined);
+  assert.equal((await swipeResponse(request(),load,cache,async () => { throw Error(); })).status,200);
   assert.equal((await swipeResponse(request(),()=>{throw Error();},cache)).status,503);
   assert.equal((await swipeResponse(request(),load,{get(){throw Error();}})).status,503);
   saved.clear();
@@ -258,7 +266,7 @@ test("the swipe endpoint accepts a portable batch and rejects invalid input befo
   const res = await post(key);
   assert.equal(res.statusCode,200);
   assert.equal(JSON.parse(res.body).structuredContent.companies[0].postings[0].id,job.id);
-  assert.deepEqual(asked,[`https://${HOST}/api/v1/jobs.json`]);
+  assert.deepEqual(asked,["jobs","company-cells"].map(name => `https://${HOST}/api/v1/${name}.json`));
 });
 
 test("4xx counters group a minute, never paths, request IDs, query strings or error details", async () => {

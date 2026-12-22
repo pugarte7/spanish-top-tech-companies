@@ -985,6 +985,12 @@ function salaryContext(data, table, job, role, roles = role ? [role] : []) {
              `${role ? `the role ${role}` : "this posting's role"}: what the company pays, not what this job pays` };
 }
 
+// The same lookup for a posting read by its id, as the cards' short link does.
+export const rolePay = (data, table) => (job) => {
+  const roles = Array.isArray(job.roles) ? job.roles : titleRoles(job.title, knownRoles(data));
+  return salaryContext(data, table, job, roles[0] ?? null, roles);
+};
+
 const ORDER = "Skill coverage, query terms and preferences matched, experience, salary evidence and location; then " +
   "openings seen recently before those over 90 days old or carried over after a failed read, then annual EUR base pay " +
   "(midpoint or minimum) or the employer's role median from at least two people, then newer dates.";
