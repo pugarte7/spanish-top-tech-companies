@@ -377,6 +377,7 @@ export async function crawl(boardsList, data, ats, opts = {}) {
  * already retries 429 and 5xx a couple of times and reports them as
  * retryable_http. */
 export function throttled(issue) {
+  if (issue.code === "browser_error") return false; // A provider 402 is not a board rate limit.
   if (["retryable_http", "network_error"].includes(issue.code)) return true;
   return THROTTLE_STATUS.has(Number(/\bHTTP (\d{3})\b/.exec(issue.message)?.[1]));
 }
