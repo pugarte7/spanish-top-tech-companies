@@ -37,4 +37,9 @@ jobs: 769 boards queried
 assert run_summary.refused(CRAWL) == ("[browser_error] Browser Use answered HTTP 402 creating a session x2, "
                                       "[blocked] HTTP 403 x1"), run_summary.refused(CRAWL)
 assert run_summary.refused("") == ""
+
+# A company emptied with no failure shows in the summary, as a count.
+DROPS = "jobs:   sudden drop: eDreams ODIGEO 47 -> 0\njobs:   sudden drop: Bayer 16 -> 2\n"
+assert run_summary.dropped(DROPS) == "2 companies lost 61 postings with no failure", run_summary.dropped(DROPS)
+assert run_summary.dropped(CRAWL) == ""
 print("all passed")

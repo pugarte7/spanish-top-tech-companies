@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { carryOver, crawl, stampSeen, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
+import { carryOver, crawl, stampSeen, suddenDrops, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
 import { KEYWORDS } from "../api/_classify.js";
 
 delete process.env.BROWSER_USE_API_KEY;
@@ -312,6 +312,35 @@ const dayAfter = carryOver({ ...today, jobs: [] }, failures.slice(0, 1), merged,
 assert.deepEqual(dayAfter.boards.stale_since, { "greenhouse:cabify": "2026-11-03T04:20:00Z" });
 assert.equal(dayAfter.jobs.length, 2);
 assert.deepEqual(carryOver(today, failures, null), today, "nothing to carry without a previous index");
+
+// A company moved to another board keeps the old one's postings until the new one is read, seven days at most.
+{
+  const before = { ...previousIndex, boards: { queried: 2, failed: 0, stale: 0, stale_since: {}, issues: {} },
+    jobs: [old("eightfold:hp:1", "HP", "Robotics Engineer"), old("lever:left:1", "Moved", "Read on its new board")] };
+  const listed = [{ name: "HP", ats: "workday", board: "hp/wd5/careers" }, { name: "Moved", ats: "ashby", board: "moved" }];
+  const refusal = [{ company: "HP", ats: "workday", board: "hp/wd5/careers", code: "retryable_http", message: "HTTP 429 from hp" }];
+  const emptyToday = { ...today, jobs: [] };
+  const at = (days) => Date.parse(before.generated_at) + days * 86400_000;
+  const moved = carryOver(emptyToday, refusal, before, at(1), listed);
+  assert.deepEqual(moved.jobs.map((j) => j.id), ["eightfold:hp:1"]);
+  assert.deepEqual(moved.boards.stale_since, { "eightfold:hp": before.generated_at });
+  assert.equal(carryOver(emptyToday, refusal, moved, at(6), listed).jobs.length, 1, "still refused, still kept");
+  assert.equal(carryOver(emptyToday, refusal, moved, at(8), listed).jobs.length, 0, "seven days from the last read, as any board");
+  assert.equal(carryOver(emptyToday, [], moved, at(2), listed).jobs.length, 0, "the new board read, the old one's go");
+  const second = [...listed, { name: "HP", ats: "lever", board: "hp" }];
+  assert.equal(carryOver(emptyToday, refusal, before, at(1), second).jobs.length, 0, "one of its boards was read, so nothing old stays");
+}
+
+// A company emptied with no failure is reported; one that failed, or is down, or closed a few, is not.
+{
+  const many = (board, company, n) => Array.from({ length: n }, (_, i) => old(`${board}:${i}`, company, `Role ${i}`));
+  const before = { ...previousIndex, jobs: [...many("jsonld:e", "eDreams", 47), ...many("workday:b", "Bayer", 16), ...many("lever:s", "Small", 4),
+    ...many("lever:f", "Failed", 9), ...many("lever:d", "Down", 9), ...many("lever:h", "Half", 10)] };
+  const after = { ...today, boards: { ...today.boards, down: { "lever:d": before.generated_at } },
+    jobs: [...many("workday:b", "Bayer", 2), ...many("lever:h", "Half", 5)] };
+  assert.deepEqual(suddenDrops(after, [{ company: "Failed", ats: "lever", board: "f", code: "http_error", message: "HTTP 403" }], before),
+                   [{ company: "eDreams", before: 47, after: 0 }, { company: "Bayer", before: 16, after: 2 }]);
+}
 
 // --- Eightfold and Oracle -----------------------------------------------------
 
@@ -753,6 +782,11 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
         { name: "Dubai", type: "office", country: { name: "United Arab Emirates" } }] },
       { id: "p2", title: "Property Consultant", locations: [{ name: "Riyadh", type: "office", country: { name: "Saudi Arabia" } }] }],
     "https://revolutpeople.com/api/huspy/external/v2/postings/p1": { description: "<p>Own it</p>" },
+    "https://revolutpeople.com/api/maisa/external/v2/postings": [
+      { id: "m1", title: "Software Engineer (Backend)", locations: ["Galicia", "Murcia", "Spain"].map((name) =>
+        ({ name, type: "remote", country: { name: "Spain" } })).concat({ name: "Madrid", type: "office", country: { name: "Spain" } }) },
+      { id: "m2", title: "QA Engineer", locations: [{ name: "Poland", type: "remote", country: { name: "Poland" } }] }],
+    "https://revolutpeople.com/api/maisa/external/v2/postings/m1": { description: "<p>Our hybrid setup gives you the option to work at our hubs</p>" },
     "https://careers.servicenow.com/jobs/xml/": ["Spain", "India"].map((country, i) => `<job>
       <title><![CDATA[Sales R&D Lead]]></title><date><![CDATA[Wed, 25 Nov 2026 00:00:00 GMT]]></date>
       <referencenumber><![CDATA[JBR${i + 1}]]></referencenumber><url><![CDATA[https://careers.servicenow.com/jobs/jbr${i + 1}/lead/]]></url>
@@ -788,6 +822,9 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   const huspy = await read("Huspy", "jsonapi", "huspy");
   assert.deepEqual(huspy.map((j) => [j.title, j.locationsRaw, j.url, j.descriptionText]),
     [["Product Owner", ["Madrid, Spain"], "https://revolutpeople.com/huspy/public/careers/position/p1", "Own it"]]);
+  const maisa = await read("Maisa", "jsonapi", "maisa");
+  assert.deepEqual(maisa.map((j) => [j.title, j.locationsRaw, j.workplaceType, j.url]),
+    [["Software Engineer (Backend)", ["Remote, Spain", "Madrid, Spain"], "remote", "https://revolutpeople.com/maisa/public/careers/position/m1"]]);
   const now = await read("ServiceNow", "jsonapi", "servicenow-es");
   assert.deepEqual(now.map((j) => [j.externalId, j.title, j.locationsRaw, j.postedAt.slice(0, 10)]),
     [["JBR1", "Sales R&D Lead", ["Madrid, Spain"], "2026-11-25"]]);
@@ -1532,6 +1569,10 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     "Remote or hybrid: fully remote, or a hybrid model in Madrid.": null,
   };
   assert.deepEqual(Object.keys(said).map(workplaceAsked), Object.values(said));
+  assert.equal(workplaceAsked("Our hybrid setup gives you the option to connect with teammates at our hubs"), null);
+  assert.equal(workplaceAsked("Our hybrid setup gives you two days at home"), "hybrid");
+  assert.equal(workplaceAsked("Occasional on-site work at customer premises may be needed"), null);
+  assert.equal(workplaceAsked("On-site work at customer premises"), "onsite");
   const known = new Set(["software-engineer", "security-analyst", "information-technologist", "accountant", "marketing",
     "hardware-engineer", "business-analyst", "legal"]);
   const roles = {
@@ -1639,6 +1680,14 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
 {
   const { regionsOf, titleRoles, seniorityOf, townOf, workplaceEvidence } = await import("../api/_classify.js");
   const { payMeant, relabel } = await import("../scripts/jobs.mjs");
+  // Magnific puts its head office in Málaga on a job for someone who lives in Hamburg.
+  const { basedElsewhere } = await import("../scripts/jobs.mjs");
+  const { analyzeLocation: readPlace } = await import("../lib/ats/ranking/location.js");
+  for (const [place, elsewhere] of [["open to candidates based in Hamburg, reporting to our Head of Sales", true], ["based in London, UK, reporting to us", true],
+    ["based in South Africa, reporting to us", true], ["based in Madrid, reporting to us", false], ["based in Europe , reporting to us", false],
+    ["based in Germany or Spain.", false], ["based in our hub.", false], ["based in [Country].", false]])
+    assert.equal(basedElsewhere(`This is a full-time, remote role ${place}`, readPlace), elsewhere, place);
+  assert.equal(basedElsewhere("Our founders are based in Hamburg.", readPlace), false);
   const { analyzeLocation, endsOverseas } = await import("../lib/ats/ranking/location.js");
   const roleSlugs = new Set(JSON.parse(readFileSync("data/data.json", "utf8")).roles.map((r) => r.slug));
 

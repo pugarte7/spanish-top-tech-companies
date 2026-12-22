@@ -108,6 +108,8 @@ const MAX_TRIES = 4;
 const HOST_STRIKES = 5;
 /** Days a failing board's postings are carried over from the previous index. */
 const STALE_DAYS = 7;
+/** Postings a company had for losing nearly all of them to be reported. */
+const MIN_DROP = 5;
 
 // Postings found closed since the last crawl. A push deploy opens each and
 // takes out the ones that are; the next crawl no longer brings them.
@@ -181,6 +183,18 @@ export function openToSpain(job, analyzeLocation) {
   return open ? classes : null;
 }
 
+/** "A full-time, remote role open to candidates based in Hamburg": the person
+ * has to live there, whatever office the board gives. Magnific puts its head
+ * office in Málaga on every such posting. */
+const BASED_IN = /\bremote role,? (?:open to candidates )?based in (?:the )?(\p{Lu}[^.;:()]{1,60}?)(?=\s*(?:,?\s*reporting\b|[.;:()]|$))/u;
+export function basedElsewhere(text, analyzeLocation) {
+  const named = BASED_IN.exec(String(text ?? "").replace(/\s+/g, " "))?.[1];
+  if (!named) return false;
+  const { locationClass, country } = analyzeLocation([named]);
+  return !SPAIN_CLASSES.has(locationClass) && !(locationClass === "europe" && country === "unknown") &&
+    !/\b(?:spain|espa[nñ]a|europe|emea|eu|worldwide|anywhere)\b/i.test(named);
+}
+
 /** Pay the board publishes in its own fields. lib/ats's own reading of the
  * description is left out: it read Affirm's equity grant as a salary, and a
  * multi-country posting's text often gives another country's range. The
@@ -219,7 +233,7 @@ export function payMeant(pay) {
 export function entry(job, board, slug, location, known = new Set()) {
   if (isTest({ title: job.title, company: board.name, id: `${job.ats}:${job.board}:` })) return null;
   const classes = openToSpain(job, location.analyzeLocation);
-  if (!classes) return null;
+  if (!classes || basedElsewhere(job.descriptionText, location.analyzeLocation)) return null;
   // A board that is here for its remote postings (data/remote-boards.json)
   // mostly belongs to an employer nobody reported a salary in Spain for: a
   // bare "Remote" there is usually remote in the United States, so the
@@ -398,26 +412,23 @@ export async function crawl(boardsList, data, ats, opts = {}) {
       }
       // Any answer, a 404 included, means the host is serving again.
       if (!issue || !throttled(issue)) strikes = 0;
-      if (issue) {
-        for (const each of result.issues) failAll(item, each.code, each.message);
-      } else {
-        for (const holder of item.holders) {
-          done.add(holder);
-          // data/careers.json may narrow a shared board to some titles (Telefónica Tech's start "Tech").
-          const titled = holder.title ? new RegExp(holder.title, "i") : null;
-          for (const job of result.jobs) {
-            if (titled && !titled.test(job.title)) continue;
-            let owner = ownerOf(job, holder, slugOf);
-            // A brand naming another company that shares this board is that
-            // company's own copy: T-Systems keeps the postings branded T-Systems Iberia.
-            if (owner !== holder && item.holders.some((other) => other !== holder && norm(other.name) === norm(owner.name))) owner = holder;
-            const row = entry(job, owner, slugOf(owner), location, known);
-            if (!row) continue;
-            // A board two companies share lists the posting under each.
-            const held = jobs.get(row.id);
-            if (held && (held.slug !== row.slug || held.company !== row.company)) row.id = `${row.id}#${row.slug ?? norm(row.company)}`;
-            jobs.set(row.id, row);
-          }
+      for (const each of result.issues) failAll(item, each.code, each.message);
+      for (const holder of item.holders) {
+        done.add(holder);
+        // data/careers.json may narrow a shared board to some titles (Telefónica Tech's start "Tech").
+        const titled = holder.title ? new RegExp(holder.title, "i") : null;
+        for (const job of result.jobs) {
+          if (titled && !titled.test(job.title)) continue;
+          let owner = ownerOf(job, holder, slugOf);
+          // A brand naming another company that shares this board is that
+          // company's own copy: T-Systems keeps the postings branded T-Systems Iberia.
+          if (owner !== holder && item.holders.some((other) => other !== holder && norm(other.name) === norm(owner.name))) owner = holder;
+          const row = entry(job, owner, slugOf(owner), location, known);
+          if (!row) continue;
+          // A board two companies share lists the posting under each.
+          const held = jobs.get(row.id);
+          if (held && (held.slug !== row.slug || held.company !== row.company)) row.id = `${row.id}#${row.slug ?? norm(row.company)}`;
+          jobs.set(row.id, row);
         }
       }
       if (queue.length && gap) await sleep(gap);
@@ -464,25 +475,38 @@ const boardKey = (failure) => `${failure.ats}:${failure.board}`;
 const boardOf = (job) => job.id.split(":").slice(0, 2).join(":");
 
 /**
+ * The boards a company left whose postings still stand in: those `previous`
+ * has of a company none of whose boards in `companies` could be read today
+ * (HP and Deutsche Bank moved to Workday, which refused the first read).
+ */
+function boardsLeft(failures, previous, companies) {
+  const listed = new Set(companies.map(boardKey));
+  const failed = new Set(failures.map(boardKey));
+  const read = new Set(companies.filter((company) => !failed.has(boardKey(company))).map(({ name }) => name));
+  const unread = new Set(failures.map(({ company }) => company).filter((name) => !read.has(name)));
+  return new Set(previous.jobs.filter((job) => unread.has(job.company)).map(boardOf).filter((key) => !listed.has(key)));
+}
+
+/**
  * Carries over, unchanged, the postings production's previous index had for
  * each board that failed this run, so one bad day at a host does not empty
  * those companies. Only a board that answered loses its postings: an empty
  * list is a success, and not_found (404) means the board is gone. A board
  * carried over since before `maxDays` ago is dropped: its postings may have
  * closed. `stale_since` keeps, per board, when it was last read. A board
- * already in `down` stays there until it is read again.
+ * already in `down` stays there until it is read again. With today's
+ * `companies`, the board a company left is kept while its new one is unread.
  */
-export function carryOver(index, failures, previous, now = Date.now(), maxDays = STALE_DAYS) {
+export function carryOver(index, failures, previous, now = Date.now(), companies = null) {
   if (!isIndex(previous)) return index;
   const since = {};
   const down = {};
-  for (const failure of failures) {
-    if (failure.code === "not_found") continue;
-    const key = boardKey(failure);
+  const unread = failures.filter(({ code }) => code !== "not_found").map(boardKey);
+  for (const key of [...unread, ...(companies ? boardsLeft(failures, previous, companies) : [])]) {
     const last = previous.boards?.down?.[key];
     if (last) { down[key] = last; continue; }
     const read = previous.boards?.stale_since?.[key] ?? previous.generated_at;
-    if (now - Date.parse(read) <= maxDays * 86_400_000) since[key] = read;
+    if (now - Date.parse(read) <= STALE_DAYS * 86_400_000) since[key] = read;
   }
   const kept = previous.jobs.filter((job) => since[job.id.split(":").slice(0, 2).join(":")]);
   const carried = Object.keys(since).filter((key) => kept.some((job) => job.id.startsWith(`${key}:`)));
@@ -494,6 +518,22 @@ export function carryOver(index, failures, previous, now = Date.now(), maxDays =
               ...(Object.keys(down).length && { down }) },
     jobs: sortJobs([...index.jobs, ...kept.filter((job) => !ids.has(job.id))]),
   };
+}
+
+/**
+ * The companies that lost nearly every posting since `previous` though their
+ * boards answered: eDreams ODIGEO went from 47 to none with nothing in the
+ * log (2026-12-22). Reported, not undone: a company may have closed them all.
+ */
+export function suddenDrops(index, failures, previous) {
+  const count = (jobs) => jobs.reduce((all, { company }) => all.set(company, (all.get(company) ?? 0) + 1), new Map());
+  const explained = new Set([...failures.map(({ company }) => company),
+    ...previous.jobs.filter((job) => index.boards.down?.[boardOf(job)]).map(({ company }) => company)]);
+  const now = count(index.jobs);
+  return [...count(previous.jobs)]
+    .map(([company, before]) => ({ company, before, after: now.get(company) ?? 0 }))
+    .filter(({ company, before, after }) => before >= MIN_DROP && after <= before / 5 && !explained.has(company))
+    .sort((a, b) => b.before - a.before);
 }
 
 /** The boards that failed by turning this reader away: they work for a person.
@@ -858,7 +898,7 @@ async function main() {
     if (typeof prior !== "object") log(`previous ${opts.previous} unreadable (${prior}): undated postings seen from today`);
     if (result.failures.some((f) => f.code !== "not_found")) {
       if (typeof prior === "object") {
-        index = carryOver(index, result.failures, prior);
+        index = carryOver(index, result.failures, prior, Date.now(), boardsList.companies);
         log(`carried over ${index.jobs.length - result.index.jobs.length} postings of ${index.boards.stale} ` +
             `failed boards from production's index of ${prior.generated_at}`);
         index = await onlyOpen(index, opts, result.failures);
@@ -867,6 +907,9 @@ async function main() {
       }
     }
     index = await onlyReal(index, opts);
+    if (typeof prior === "object") {
+      for (const { company, before, after } of suddenDrops(index, result.failures, prior)) log(`  sudden drop: ${company} ${before} -> ${after}`);
+    }
     index = stampSeen(index, prior);
     // An index with no board read and nothing carried over would read as "no
     // openings anywhere"; no file says the truth.

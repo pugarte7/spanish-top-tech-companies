@@ -423,7 +423,14 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   the run. A board that still fails keeps its postings from production's
   previous index for up to seven days (`boards.stale`), if a person can still
   open them. A board that answered keeps nothing: an empty list is a success
-  and a 404 means gone.
+  and a 404 means gone. A list that answers while its postings' pages are
+  refused is a failed board, not one that closed them (`readOrCarry`). A
+  company moved to another board keeps the old one's postings, on the same
+  terms, until the new one is read. A company that loses nearly all its
+  postings with no failure is named in the crawl's log (`sudden drop`) and
+  counted in the run's summary.
+- HP and Deutsche Bank have more postings on Workday, which refuses the
+  runner: they are read on Eightfold and Beesite, which do not.
 - `onlyReal` in `jobs.mjs` opens the newest posting of every board after a
   crawl, one per host every 0.7 seconds and one every 3 for Factorial and
   Workable, which count requests over all their boards. It stops after 20
