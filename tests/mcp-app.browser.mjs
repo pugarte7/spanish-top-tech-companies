@@ -596,6 +596,15 @@ try {
   assert.doesNotMatch(handed,/olfon/i);
   assert.doesNotMatch(await web.locator("body").innerHTML(),/custom-connector|Añadir a Claude/);
   assert(await web.locator("body").evaluate(b => b.scrollWidth <= 320));
+  // A link can carry a yearly minimum. A search typed after it starts without one.
+  await web.goto(site+"/swipe/?q=backend&sueldo=80000");
+  await web.getByText("Ofertas de backend",{exact:true}).waitFor();
+  assert.equal(asked.at(-1).min_salary_eur,80000);
+  await web.locator("[name=q]").fill("data");
+  await web.locator("[name=q]").press("Enter");
+  await web.getByText("Data engineer").waitFor();
+  assert.equal(asked.at(-1).min_salary_eur,undefined);
+  assert.equal(new URL(web.url()).search,"?q=data");
   await web.goto(site+"/swipe/?q=camarero&lugar=soria");
   await web.getByText("Sin el lugar hay 7.").waitFor();
   await web.locator("[name=lugar]").fill("París");

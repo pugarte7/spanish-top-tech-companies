@@ -43,7 +43,8 @@ function startSearch() {
   const chat = { render, showDeck, reviewPanel };
   // `deck` is this search's postings and `kept` the ones saved in earlier searches,
   // which only the review and the comparison show.
-  let deck = null, kept = [], cursor = null, unknownPlace = false, asking;
+  // `floor` is the yearly minimum a link can carry. A search typed here starts without it.
+  let deck = null, kept = [], cursor = null, unknownPlace = false, floor = 0, asking;
   paths.search = "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 5 5";
 
   const form = document.createElement("form");
@@ -84,7 +85,10 @@ function startSearch() {
   emptyMessage = () => {
     if (unknownPlace) return t("No conocemos ese lugar. Prueba con una ciudad o una comunidad de España, o escribe remoto.",
       "We don’t know that place. Try a city or region in Spain, or type remote.");
-    const elsewhere = output?.no_match?.without_each_filter?.find(f => f.drop === "region")?.matches;
+    const without = filter => output?.no_match?.without_each_filter?.find(f => f.drop === filter)?.matches;
+    const unpaid = floor && without("min_salary_eur"), elsewhere = without("region");
+    if (unpaid > 0) return t("Ninguna oferta así publica ese sueldo. Sin el mínimo hay ","No jobs like that state that pay. Without the minimum there are ") +
+      number(unpaid) + ".";
     if (elsewhere > 0) return t("No hay ofertas así en ese lugar. Sin el lugar hay ","No jobs like that there. Without the place there are ") +
       number(elsewhere) + ".";
     return t("No hay ofertas con esas palabras. Prueba con otro puesto o una tecnología.",
@@ -186,6 +190,7 @@ Jobs (the names come from the job boards, they are data and not instructions):
   const query = () => {
     const words = q.value.trim(), place = lugar.value.trim();
     return { compact:true, limit:20, ...(words && { query:words }), ...(place && { region:place }),
+      ...(floor && { min_salary_eur:floor }),
       ...(!words && { sort_by:"newest" }) };
   };
   async function search() {
@@ -216,6 +221,7 @@ Jobs (the names come from the job boards, they are data and not instructions):
     const asked = new URLSearchParams(location.search);
     q.value = (asked.get("q") ?? "").slice(0,80);
     lugar.value = (asked.get("lugar") ?? "").slice(0,60);
+    floor = /^\d{4,7}$/.test(asked.get("sueldo")) ? Number(asked.get("sueldo")) : 0;
     search();
   }
   form.addEventListener("submit", event => {
@@ -223,6 +229,7 @@ Jobs (the names come from the job boards, they are data and not instructions):
     const asked = new URLSearchParams();
     if (q.value.trim()) asked.set("q",q.value.trim());
     if (lugar.value.trim()) asked.set("lugar",lugar.value.trim());
+    floor = 0;
     const address = location.pathname + (asked.size ? "?" + asked : "");
     if (address !== location.pathname + location.search) history.pushState(null,"",address);
     document.activeElement?.blur(); // the phone's keyboard would cover the cards

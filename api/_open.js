@@ -63,10 +63,10 @@ ${body}
 
 const query = (pairs) => new URLSearchParams(Object.entries(pairs).filter(([, v]) => v)).toString();
 // `from=directory` keeps the ad out, as /api/mcp/directory does: the directories allow none.
-export const jobsUrl = (origin, { q, lugar, cursor, directory }) =>
-  `${origin}/api/jobs?${query({ q, lugar, cursor, from: directory && "directory" })}`;
-export const cardsUrl = (origin, { q, lugar }) => {
-  const search = query({ q, lugar });
+export const jobsUrl = (origin, { q, lugar, sueldo, cursor, directory }) =>
+  `${origin}/api/jobs?${query({ q, lugar, sueldo, cursor, from: directory && "directory" })}`;
+export const cardsUrl = (origin, { q, lugar, sueldo }) => {
+  const search = query({ q, lugar, sueldo });
   return `${origin}/swipe/${search && "?" + search}`;
 };
 export const guideUrl = (origin, directory) => origin + (directory ? "/api/mcp/directory" : "/mcp");
@@ -95,7 +95,8 @@ const TEXT = {
       "Con el método tools/list salen las demás herramientas. job_questions lee el formulario de una oferta y application_guide cuenta cómo se aplica.",
     open: "Si solo puede abrir páginas",
     openText: "Esta dirección da cinco ofertas en texto y el enlace a las cinco siguientes. En q va el puesto, una tecnología o una " +
-      "empresa, y en lugar una ciudad, una comunidad, remoto o España. No lleva datos personales.",
+      "empresa, y en lugar una ciudad, una comunidad, remoto o España. Si la persona pide un mínimo, sueldo lleva los euros brutos " +
+      "al año, como sueldo=80000, y solo salen ofertas que publican lo que pagan. No lleva datos personales.",
     openReady: "Al final de esta página hay búsquedas ya escritas como enlaces.",
     add: "Si puede añadir servidores MCP él mismo",
     addText: "Sirve para tener las herramientas también en las próximas conversaciones. Cambia la configuración de la persona, así que " +
@@ -123,7 +124,8 @@ const TEXT = {
       "The tools/list method gives the other tools. job_questions reads a job's application form and application_guide tells how applying works.",
     open: "If it can only open pages",
     openText: "This address gives five jobs as text, in Spanish, and the link to the next five. q takes a role, a technology or a company, " +
-      "and lugar a city, a region of Spain, remote or Spain. It carries no personal data.",
+      "and lugar a city, a region of Spain, remote or Spain. If the person asks for a minimum, sueldo takes the gross euros a year, " +
+      "as in sueldo=80000, and only jobs that state their pay come back. It carries no personal data.",
     openReady: "At the end of this page there are searches already written as links.",
     add: "If it can add MCP servers itself",
     addText: "This keeps the tools for later conversations too. It changes the person's settings, so it is usual to tell them first. Some " +
@@ -255,8 +257,8 @@ ${ready(origin, directory)}
 const blocks = (text) => text.split("\n\n").map((b) => `<p>${b.split("\n").map(withLinks).join("<br>\n")}</p>`).join("\n");
 
 // `message` is the text every chat without cards gets (api/_show.js).
-export function jobsPage(origin, { q, lugar, directory }, { message, note, next, cards, ad, asOf }) {
-  const title = `Ofertas de ${q || "empleo"}${lugar ? `, ${lugar}` : ""}`;
+export function jobsPage(origin, { q, lugar, sueldo, directory }, { message, note, next, cards, ad, asOf }) {
+  const title = `Ofertas de ${q || "empleo"}${lugar ? `, ${lugar}` : ""}${sueldo ? `, desde ${sueldo.toLocaleString("es-ES")} €` : ""}`;
   const more = [
     (next || cards) && `<li>${[next && `Las cinco siguientes: ${link(next)}`, cards && `Todas en tarjetas: ${link(cards)}`].filter(Boolean).join("<br>\n")}</li>`,
     `<li>Otras maneras de usar el buscador, con sus herramientas: ${link(guideUrl(origin, directory))}</li>`,

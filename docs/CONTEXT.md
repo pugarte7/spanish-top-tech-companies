@@ -310,7 +310,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   The directories' address leaves that part out.
 - `/api/jobs?q=backend&lugar=madrid` (`api/jobs.js`) is that address: five
   jobs in the same `message` a chat without cards gets, cards link included,
-  and the link to the next five. `from=directory` leaves out the ad and the cards. It is `noindex`.
+  and the link to the next five. `from=directory` leaves out the ad and the cards. It is `noindex`. Both
+  addresses take `sueldo=80000`, a yearly minimum: only postings that state
+  their pay then.
 - CloudFront's key for the function leaves the query out, so an answer that
   depends on it says `private, no-store`, and a failed search is a 200 with a
   sentence: a 5xx would be kept ten seconds for every search. `Accept` reaches
