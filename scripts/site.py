@@ -869,9 +869,12 @@ LEGAL = {
         "back": "Back to the companies",
         "sections": [
             ("Who runs this", "Spanish Top Tech Companies (spanishtoptechcompanies.com) is a "
-             "personal, non-commercial, open-source project by {owner}. "
-             "Contact: {contact}, or an issue on GitHub ({repo}). Nothing is sold and there "
-             "are no ads."),
+             "personal, open-source project by {owner}, free to use. "
+             "Contact: {contact}, or an issue on GitHub ({repo})."),
+            ("Advertising", "The only ads are for Olfon, our other service. They appear when you review two "
+             "or more jobs on the cards, and as the last line of each text message with jobs that the MCP "
+             "server gives your agent. Ask your agent to leave that line out if you do not want it. "
+             "The version for plugin directories has no ads."),
             ("What the site publishes", "Medians of salaries people reported on Levels.fyi for "
              "jobs in Spain, never a row per person: every figure on the map and the matrix, "
              "and every figure across companies in the JSON and the MCP server, comes from 5 or "
@@ -947,8 +950,11 @@ LEGAL = {
         "back": "Volver a las empresas",
         "sections": [
             ("Quién está detrás", "Spanish Top Tech Companies (spanishtoptechcompanies.com) es "
-             "un proyecto personal, sin ánimo de lucro y de código abierto de {owner}. Contacto: {contact}, o un issue en GitHub ({repo}). No se vende nada y "
-             "no hay publicidad."),
+             "un proyecto personal, gratuito y de código abierto de {owner}. Contacto: {contact}, o un issue en GitHub ({repo})."),
+            ("Publicidad", "Solo anunciamos Olfon, nuestro otro servicio. Aparece al revisar dos o más ofertas "
+             "en las tarjetas y en la última línea de cada mensaje de texto con ofertas que el servidor MCP da "
+             "a tu agente. Si no quieres esa línea, pide a tu agente que la quite. La versión para directorios "
+             "de plugins no lleva publicidad."),
             ("Qué publica la web", "Medianas de los sueldos que la gente ha reportado en "
              "Levels.fyi para trabajos en España, nunca una fila por persona: cada cifra del "
              "mapa y la matriz, y cada cifra de varias empresas en el JSON y el servidor MCP, "

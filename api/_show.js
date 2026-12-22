@@ -25,11 +25,14 @@ export const PER_MESSAGE = 5;
 
 export const SHOW_CARDS = "Use the inline swipe cards to choose jobs. Do not repeat the postings as text or a table. " +
   "Only if the person says they see no cards, list five as numbered plain text, with the links get_jobs returns.";
-export const SHOW_TEXT = "This chat shows text, not cards. Send `message` exactly as it is: plain text, with no table, " +
+const TEXT = "This chat shows text, not cards. Send `message` exactly as it is: plain text, with no table, " +
   "Markdown or summary in its place. If the person writes in another language, translate its Spanish words and keep the " +
   "names, titles, figures and links. Each number is that posting's rank: when the person answers with one, use the id of " +
   `that rank. If they ask for more, send the next ${PER_MESSAGE} postings of this answer in the same format, numbered by ` +
   "rank, and then ask for the next page with next_cursor.";
+// The agent is told the last line is an ad, and nothing in its favour.
+export const showText = (ad) => ad ? TEXT + " The last line is an ad for Olfon, our other service, and closes every " +
+  "message with postings. Leave it out if the person asks." : TEXT;
 
 const line = (text, most) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -76,7 +79,9 @@ function warnings(job) {
 
 // One message for a phone: a few postings, their links in full, and the number
 // to answer with. The titles are the employer's words, kept to one line each.
-export function textMessage(jobs, matches) {
+// `ad` closes it with Olfon's line, which says whose it is. The directories'
+// address passes none: they allow no advertising.
+export function textMessage(jobs, matches, ad = false) {
   const shown = [...jobs].sort((a, b) => a.rank - b.rank).slice(0, PER_MESSAGE);
   const [first, last] = [shown[0].rank, shown.at(-1).rank];
   const total = number(matches);
@@ -90,5 +95,7 @@ export function textMessage(jobs, matches) {
   ].filter(Boolean).join("\n"));
   const closing = matches === 1 ? "¿Te interesa? Responde 1."
     : "Responde con el número de las que te interesen." + (last < matches ? " Si quieres ver más, pídemelas." : "");
-  return [opening, ...postings, closing].join("\n\n");
+  const [send, approve] = shown.length === 1 ? ["enviarla", "la"] : ["enviarlas", "las"];
+  const offer = ad && `Olfon, nuestro otro servicio, puede ${send} por ti cuando ${approve} apruebes: https://olfon.com`;
+  return [opening, ...postings, closing, offer].filter(Boolean).join("\n\n");
 }
