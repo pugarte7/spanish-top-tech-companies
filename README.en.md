@@ -87,7 +87,7 @@ Your CV and answers stay with your agent until you choose to send them to an emp
 <details>
 <summary>What if my agent has no browser?</summary>
 
-It sets one up when it is time to send and runs it in the background, with no window. Only if it cannot, it gives you the link and the answers to send it yourself. If a form asks for a CAPTCHA, it hands you the page. If a company emails a code, it reads it from your mail if you connect it, or asks you.
+When it is time to send, it asks to use your Chrome, where you are already signed in, and works in tabs of its own without taking your screen. If you would rather not, it uses the browser it comes with or sets one up. Only if it cannot, it gives you the link and the answers to send it yourself. If the board asks for an account, you sign in and the agent carries on. If a CAPTCHA comes up, it leaves the form filled in, and you solve it and send it. If a company emails a code, it reads it from your mail if you connect it, or asks you.
 </details>
 
 <details>

@@ -57,14 +57,14 @@ Give it once your CV, where and how you want to work, the salary you ask for and
 - `application_guide` and `report_application`: the procedure for applying on your behalf, and the outcome of each application (sent, failed and why, or handed over to you), with nothing about you.
 - `salary_stats`, `top_companies`, `company_salaries`, `list_filters`: what jobs pay in Spain by role, region, years of experience and company, from Levels.fyi submissions in Spain. Every figure says how many people it comes from and is rounded to 1,000 EUR. A figure across companies needs 5 or more people.
 
-The agent writes the answers from the CV you gave it, asks you what the CV does not say, shows you the full application, and sends it with its own browser only after you say yes. Privacy or data-processing consents are accepted only with your explicit permission.
+The agent writes the answers from the CV you gave it, asks you what the CV does not say, shows you the full application, and sends it only after you say yes: from your own Chrome if you allow it, or from another browser. Privacy or data-processing consents are accepted only with your explicit permission.
 
 ## What leaves your machine
 
 - Every tool call goes to the server at spanishtoptechcompanies.com, run by the project's maintainer. It stores nothing about the user: the CV, what they want and the applications sent stay with the agent.
 - `job_questions` makes the server read the posting from the employer's public job board (Greenhouse, Lever, Ashby, Workday and others) at that moment.
 - The server counts each call in PostHog (EU servers), without an IP address: the tool, the filters or posting asked for, how many results came back, the client's name, the country, and the reason the agent gives if any, with emails, numbers and keys removed. `report_application` records whether an application was sent or why not, never anything about the person. Details: https://spanishtoptechcompanies.com/en/legal/
-- Applications are sent by the agent with its own browser to the employer's job board, only after the person says yes. Without a browser, the agent hands over the apply URL and the answers.
+- Applications are sent by the agent to the employer's job board, only after the person says yes. It uses the person's own Chrome only with their permission, since their sessions are open there, and otherwise another browser. Without one, the agent hands over the apply URL and the answers.
 - The tool list comes from the server at run time, so the pinned commit does not cover it.
 
 Privacy and terms: https://spanishtoptechcompanies.com/en/legal/
