@@ -186,7 +186,7 @@ const CODE = /\b(software|sw|qa|platform engineer|backend|frontend|front end|bac
 const HARDWARE_ONLY = { test: (t) => BUILT.test(t) && !CODE.test(t.replace(/\bdata cent(er|re)s?\b/g, " ")) };
 const NOT_SOFTWARE = { test: (t) => HARDWARE_ONLY.test(t) || (PHYSICAL.test(t) && !SOFTWARE.test(t)) };
 // Who translates, reviews or trains a model on a subject does not do its job.
-const PLURAL = /^((?:senior |junior |software |data |backend |frontend |cloud )*(?:engineer|developer|ingeniero|desarrollador|programador))e?s\b(?! nuevas oportunidades)/;
+const PLURAL = /^((?:senior |junior )*(?:(?:software|data|backend|frontend|cloud) (?:engineer|developer)|ingeniero|desarrollador|programador))(?:e?s)\b(?! nuevas oportunidades)/;
 const LANGUAGE_WORK = /\b(translators?|traductor\w*|linguists?|linguistic (evaluator|tester|reviewer)|interpreters?|review lead|proofread\w*|locali[sz]ation (qa )?testers?|english into|into english)\b/;
 
 // A posting's roles, from its title, in data.json's role vocabulary. Every
@@ -211,19 +211,19 @@ export const ROLE_TITLES = [
   ["product-designer", /\b(product|ux|ui) designer\b|\bproduct design (lead|manager|director)\b|\b(head|director|vp|vice president) (of )?(product )?design\b/, /\b(engineer|ingenier[oa])\b/],
   ["product-designer", /\bdesigner\b|\bdisenador/, { test: (t) => NOT_SOFTWARE.test(t) ||
     /\b(cad|interior(es|ism\w*)?|telecommunications|sistemas|regulacion|fashion|moda|textil|complementos|calzado|footwear|jewel\w*|kids|garments?|knitwear|denim|patron\w*|instructional|learning|store|retail|floral|kitchen|cocinas?|layout)\b/.test(t) }],
-  ["sales-engineer", /\b(sales|solutions?|pre ?sales) engineer\b|\bsolutions? consultant\b/],
+  ["sales-engineer", /\b(sales|solutions?|pre ?sales) engineer\b|\bsolutions? consultant\b|\bpreventa\b|\bpre ?sales\b/, /\b(business developer|account (manager|executive)|comercial|ventas|sales (manager|director))\b/],
   ["solution-architect", /\b(infrastructure|solutions?|software|enterprise|cloud|data) architect\b/],
   ["solution-architect", /\barchitect\b|\barquitect[oa]\b/, { test: (t) => NOT_SOFTWARE.test(t) ||
     /\b(inmobiliari\w*|valoraciones|edificacion|building|urban\w*|paisaj\w*|landscape|interior(es|ism\w*)?|bim|obra|costes|mediciones|residential|propulsion)\b|\barquitect[oa] tecnic[oa]$|^(senior |junior |lead )?(architect|arquitect[oa])( m f)?$/.test(t) }],
   ["security-analyst", /\bsecurity (analyst|specialist|operations)\b|\bsoc analyst\b|\bcyber ?security\b|\bcyber\b|\bciberseguridad\b/, /\b(marketing|sales|account|recruit\w*)\b/],
-  ["security-analyst", /\b(information|it|cloud|application|offensive|ot) security\b|\bseguridad (de la informacion|informatica|it|ot)\b|\banalista de (ciber)?seguridad\b|\bsoc\b.*\b(analyst|analista)\b|\b(analyst|analista)\b.*\bsoc\b|\bpentest|\bpenetration test|\bred team\b|\bgrc\b|\bvulnerabilit/,
+  ["security-analyst", /\b(information|it|cloud|application|offensive|ot) security\b|\bseguridad (de la informacion|informatica|it|ot)\b|\banalista de (ciber)?seguridad\b|\bseguridad (waf|perimetral|logica)\b|\bsoc (operational|operations|cert)\b|\bsoc\b.*\b(analyst|analista)\b|\b(analyst|analista)\b.*\bsoc\b|\bpentest|\bpenetration test|\bred team\b|\bgrc\b|\bvulnerabilit/,
     /\b(engineer|ingenier[oa]|marketing|sales|account|recruit\w*)\b/],
   ["data-scientist", /\bdata scien|\b(research|applied|applied ai|ai|machine learning|ml) scientist\b|\bcientific[oa] de datos\b/],
   ["data-analyst", /\b(data|bi|business intelligence|analytics|product|marketing) analyst\b|\banalista de datos\b/],
   ["business-analyst", /\bbusiness analyst\b|\banalista de negocio/],
   ["financial-analyst", /\b(financial|finance|fp a) analyst\b/],
-  ["legal", /\blegal\b|\bcounsel\b|\blawyer\b|\battorney\b|\bparalegal\b|\babogad[oa]\b|\bjurist/],
-  ["legal", /\bcompliance\b|\bcumplimiento normativo\b/, /\b(engineer|ingenier[oa]|sales|ventas)\b/],
+  ["legal", /\blegal\b|\bcounsel\b|\blawyer\b|\battorney\b|\bparalegal\b|\babogad[oa]\b|\bjurist/, /\barchitect\b/],
+  ["legal", /\bcompliance\b|\bcumplimiento normativo\b/, /\b(engineer|ingenier[oa]|sales|ventas|architect|accounting)\b/],
   ["aerospace-engineer", /\b(aerospace|aeronautic(al)?|aerodynamics?|aircraft|airframe|landing gear|propulsion|avionics|flight physics|flight test|stress|structures|airworthiness)\b.*\b(engineer|ingenier[oa])\b|\bingenier[oa] aeronautic/],
   ["aerospace-engineer", /\b(aeroespacial|aeronautic\w*|aerospace|space systems?|spacecraft|satellites?|gnc|mission analysis|flight (test|dynamics|control)|vuelo|uas|avionica|misiles?|airworthiness|aeronavegabilidad)\b.*\b(engineers?|ingenier[oa]s?)\b|\b(engineers?|ingenier[oa]s?)\b.*\b(aeroespacial|aeronautic\w*|aerospace|space systems?|spacecraft|satellites?|gnc|mission analysis|flight (test|dynamics|control)|vuelo|uas|avionica|misiles?|airworthiness|aeronavegabilidad)\b/, { test: (t) => CODE.test(t) }],
   ["civil-engineer", /\b(civil|structural|construction) engineer\b|\bingenier[oa] (civil|de caminos)/],
@@ -238,7 +238,7 @@ export const ROLE_TITLES = [
     /\b(software|web|sales|support|site reliability|security|endpoint)\b/],
   ["hardware-engineer", /\b(telecom\w*|radio ?frecuencia|radiofrequency|rf|electronic\w*|electronica)\b.*\b(engineer|ingenier[oa])\b|\b(engineer|ingenier[oa])\b.*\b(telecom\w*|radio ?frecuencia|radiofrequency|rf|electronic\w*)\b/,
     /\b(software|redes|network\w*)\b/],
-  ["information-technologist", /\bit (support|specialist|technician|administrator|manager|operations|service|services|analyst|consultant)\b|\bservice desk\b|\bsoporte (it|informatico|tecnico)\b|\bmicroinformatica\b|\bdata center (technician|operator|engineer)\b|\btecnico( \w+)?( de)? (sistemas|soporte|it|helpdesk|redes|microinformatica)\b|\bsys ?admin\b|\b(systems?|sap basis|database|db|network|linux|windows|openshift|salesforce|cloud) administrator\b|\badministrador\b(?! (de )?(fincas|finques|propiedades|comunidades|concursal))|\bhelp ?desk\b|\btecnico (de )?(sistemas|soporte|it|helpdesk)\b|\b(gcp|aws|azure|platform) (platform )?administrator\b|\badm\w*trador (linux|windows|de sistemas)\b|\boperador\w* (de )?(sistemas|it|redes)\b|\btecnic[oa]s? informatic[oa]s?\b|\bit (application|applications|systems?|infrastructure) manager\b|\bnetwork (operator|technician)\b|\bsoporte de aplicaciones\b/],
+  ["information-technologist", /\bit (support|specialist|technician|administrator|manager|operations|service|services|analyst|consultant)\b|\bservice desk\b|\bsoporte (it|informatico|tecnico)\b(?! construccion)|\bmicroinformatica\b|\bdata center (technician|operator|engineer)\b|\btecnico( \w+)?( de)? (sistemas|soporte|it|helpdesk|redes|microinformatica)\b|\bsys ?admin\b|\b(systems?|sap basis|database|db|network|linux|windows|openshift|salesforce|cloud) administrator\b|\badministrador\b(?! (de )?(fincas|finques|propiedades|comunidades|concursal))|\bhelp ?desk\b|\btecnico (de )?(sistemas|soporte|it|helpdesk)\b|\b(gcp|aws|azure|platform) (platform )?administrator\b|\badm\w*trador (linux|windows|de sistemas)\b|\boperador\w* (de )?(sistemas|it|redes)\b|\btecnic[oa]s? informatic[oa]s?\b|\bit (application|applications|systems?|infrastructure) manager\b|\bnetwork (operator|technician)\b|\bsoporte de aplicaciones\b/],
   ["customer-success", /\bcustomer success\b/],
   ["recruiter", /\brecruit(er|ing|ment)\b|\btalent (acquisition|partner|sourcer)\b|\bsourcer\b|\bseleccion\b/],
   ["human-resources", /\bhr\b|\bhrbp\b|\bhuman resources\b|\bpeople (partner|operations|ops|business partner|manager|specialist)\b|\brecursos humanos\b|\bpayroll\b|\btotal rewards\b|\btalent (management|development|organization|analytics|culture)\b|\bnominas?\b/],
@@ -247,7 +247,7 @@ export const ROLE_TITLES = [
   ["marketing", /\bmarketing\b|\bseo\b|\bcontent (manager|writer|strategist)\b|\bbrand (manager|designer|lead)\b|\bcommunications? (manager|lead|specialist)\b/],
   // A "Business Developer" or "Sales Developer" sells; the software catch-all below reads any developer.
   ["sales", /\bsales developers?\b/],
-  ["business-development", /\bbusiness (development|developers?)\b|\bdesarrollador\w* (de )?negocio|\bpartnerships? (manager|lead|director)\b|\bbdr\b/],
+  ["business-development", /\bbusiness (development|developers?)\b|\bdesarrollador\w* (de )?negocio|\bpartnerships? (manager|lead|director)\b|\bbd[rm]\b/],
   ["bizops-manager", /\b(business|biz) ?operations\b|\bbizops\b|\bstrategy (and |& )?operations\b/],
   ["accountant", /\baccount(ant|ing)\b|\bcontab\w*|\bbookkeeper\b|\bauditor\b|\baudit\b|\bauditoria\b|\btax\b|\bfiscal\b|\bcontrolling\b|\b(business|financ\w*|cost|corporate|commercial|group|plant|factory|fp a|operations|supply chain|regional|country|senior|junior|assistant|de gestion|gestion) controllers?\b|^controller\b|\bcontroller (financier\w*|de gestion)|\btreasury\b|\btesoreria\b/,
     /\b(it|security|cyber|quality|calidad|clinical|document|consult\w*|sap|engineer|ingenier[oa]|traffic|activity|air|aereo)\b/],
@@ -263,7 +263,7 @@ export const ROLE_TITLES = [
   ["bizops-manager", /\boperations (manager|analyst|specialist|lead|associate|coordinator)\b|\boperaciones\b/,
     /\b(preparador|montador|distribution center|logistic\w*|vehicle|estacion|cobol|suscriptor|medical|mro|lng|labeling|remote tower)\b/],
   ["business-analyst", /\banalyst\b|\banalista\b/,
-    /\b(laborator\w*|lab|microbiolog\w*|biolog\w*|quimic\w*|chemi\w*|toxicolog\w*|clinic\w*|medical|health|environment\w*|medioambient\w*|call center|soc|incident|paid search|ppc|compensation|conectividad|redes|network|materials?|materiales|quality|calidad|cad|geopolitic\w*)\b/],
+    /\b(suscriptor|laborator\w*|lab|microbiolog\w*|biolog\w*|quimic\w*|chemi\w*|toxicolog\w*|clinic\w*|medical|health|environment\w*|medioambient\w*|call center|soc|incident|paid search|ppc|compensation|conectividad|redes|network|materials?|materiales|quality|calidad|cad|geopolitic\w*)\b/],
   ["marketing", /\bmarketer\b|\b(user|customer|digital|paid|performance|organic) acquisition\b|\bsocial media\b|\bcommunity manager\b|\bcopywriter\b|\b(senior |director of )sem\b|\bsem (senior )?(manager|specialist|lead)\b|\bmedia (planner|buyer)\b|\binfluencers?\b|\bcrm (and )?(manager|specialist|lifecycle|team lead|omnichannel)\b|\bbrand (strategist|management|strategy|experience)\b|\bpr (lead|manager|specialist)\b/,
     /\b(docente|profesor\w*|clases|trainer|evaluator|rater|dynamics|salesforce|developer|engineer|talent pool)\b/],
   ["marketing", /\bpaid (search|media|social)\b|\bppc\b|\bgrowth\b|\bcomunicacion\b/],
