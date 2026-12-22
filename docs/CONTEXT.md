@@ -258,14 +258,21 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 
 ### Job search in chat
 
-- Every `find_jobs` page with results opens as swipe cards. Swipe right to
-  select, left to pass. The buttons and arrow keys work on desktop too.
+- Results from `find_jobs`, `match_jobs` and `similar_jobs` open as swipe
+  cards where the chat draws them, and only there. Swipe right to select and
+  left to pass. The buttons and arrow keys work on desktop too.
   Users can review and compare their picks before requesting drafts.
   Submission always requires separate approval.
-- Hosts advertising the MCP Apps MIME type on the request get the inline
-  view. If that capability is missing the result also carries a `swipe_url`
-  for the agent to show when the cards are absent. The structured postings
-  remain available to tools. There is no reliable signal for a disabled UI.
+- `api/_show.js` decides. Cards go to a client that declares the MCP Apps
+  MIME type, in the request or in `initialize`, and to the hosts whose makers
+  document that they draw them (Claude, Cowork, ChatGPT). Any other client,
+  or an unknown one, gets text: `message`, five postings ready for WhatsApp,
+  and each posting's link. A repeated list beats a person who sees nothing.
+  Add a host to that list only with its maker's documentation. Codex is out:
+  OpenAI's docs promise it no cards.
+- Clients of the older protocol say who they are only in `initialize`, so
+  their `Mcp-Session-Id` ends in `-cards` when they draw cards. It holds
+  nothing about the person.
 - The site builder uses the same HTML for `/swipe/` with `web/swipe.js`.
   The bare address previews recent jobs. A link with a fragment resolves
   through `POST /api/swipe` against the current index, in the original order.
@@ -357,8 +364,18 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - A host answering 402/403/405/429/503 or 5xx is throttling: its boards are
   retried with backoff and after five refusals in a row the host is left for
   the run. A board that still fails keeps its postings from production's
-  previous index for up to seven days (`boards.stale`). A board that
-  answered keeps nothing: an empty list is a success and a 404 means gone.
+  previous index for up to seven days (`boards.stale`), if a person can still
+  open them. A board that answered keeps nothing: an empty list is a success
+  and a 404 means gone.
+- `lib/ats/applyPage.js` tells a site that is down from one that refuses this
+  reader. It opens up to three postings of each board carried over, the newest
+  first, 30 seconds apart; one attempt that is not a failure for everyone
+  settles it. A board that answered the crawl with a 401, 403 or 429 is not
+  asked again. A connection the server drops or leaves without an answer is
+  taken as a refusal, since bot walls do both. What is down goes to
+  `boards.down` with the day it was last read, `job_questions` says so for its
+  postings, and `job_changes` reports them as reopened when they return. A
+  push deploy, which reuses production's index, makes the same check.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys

@@ -79,7 +79,7 @@ def main(argv: list[str]) -> int:
         boards = index.get("boards", {})
         note("Postings", f"{len(index['jobs'])} postings as of {index.get('generated_at')}; "
                          f"{boards.get('queried')} boards read, {boards.get('failed')} failed, "
-                         f"{boards.get('stale')} stale")
+                         f"{boards.get('stale')} stale, {len(boards.get('down', {}))} down")
         if boards.get("issues"):
             note("Board failures", ", ".join(f"{kind} x{count}" for kind, count in sorted(boards["issues"].items())))
         log = pathlib.Path(argv[2]).read_text(encoding="utf-8", errors="replace") if len(argv) == 3 else ""

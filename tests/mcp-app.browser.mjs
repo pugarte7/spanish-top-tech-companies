@@ -140,10 +140,13 @@ try {
   await mark();
   assert.match(await job.textContent(),/Hasta 98\.000/);
   assert.equal(await job.locator(".range").count(),0);
-  await mark();
-  assert.match(await job.textContent(),/Incluye variable/);
-  assert.equal(await app.locator("#beta").count(),0);
-  await app.locator("#review").click();
+  // A review opened during the last card's exit must include that pick.
+  await app.locator("#review").evaluate(button => {
+    button.ownerDocument.querySelector("#choose").click();
+    button.click();
+  });
+  assert.equal(await rows.count(),3);
+  assert.deepEqual(await messages(),[]);
   await app.locator(".title").first().click();
   assert.match(await app.locator(".more").textContent(), /Madrid \+1, Spain/);
   assert.match(await app.locator(".more").textContent(),/2\+ años.*C\+\+, C#, \.NET/s);
@@ -160,6 +163,8 @@ try {
   assert.match(await app.locator(".card").nth(1).textContent(),/3–5 años.*PostgreSQL.*Indefinido/s);
   await app.locator("#compare").click();
   await app.locator("#back").click();
+  assert.match(await job.textContent(),/Incluye variable/);
+  assert.equal(await app.locator("#beta").count(),0);
   await mark("#skip");
   await app.locator(".end").waitFor();
   await app.locator("#again").click();

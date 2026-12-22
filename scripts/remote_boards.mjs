@@ -302,7 +302,7 @@ const DEFAULT_OPTIONS = { workday: () => ({ query: "Spain" }),
   jsonld: (board) => (/\.viterbit\.site\//.test(board) ? { query: "sitemap;match=^/[^/]+/$" } : {}) };
 export const optionsFor = (kind, board, site) => ({ ...DEFAULT_OPTIONS[kind]?.(board), ...optionsOf(site) });
 
-async function probe(kind, boards, ats, toEntry, wanted, log, deadline, sites = new Map()) {
+export async function probe(kind, boards, ats, toEntry, wanted, log, deadline, sites = new Map()) {
   const adapter = ats.adapterFor(kind);
   const found = [];
   const missed = new Map();
@@ -312,6 +312,7 @@ async function probe(kind, boards, ats, toEntry, wanted, log, deadline, sites = 
   let next = 0;
   let stopped = null;
   const queue = [...boards];
+  const lanes = SOURCES[kind]?.lanes ?? 1;
   const lane = async () => {
     while (queue.length && !stopped) {
       if (Date.now() > deadline) {
@@ -327,7 +328,7 @@ async function probe(kind, boards, ats, toEntry, wanted, log, deadline, sites = 
         const site = sites.get(key({ ats: kind, board }));
         const company = ats.CompanySchema.parse({ name: site?.name ?? board, ats: kind, board, ...optionsFor(kind, board, site), active: true });
         const jobs = await Promise.race([
-          adapter.listJobs(company, new Date().toISOString(), { wanted: (job) => live && wanted(job) }),
+          adapter.listJobs(company, new Date().toISOString(), { wanted: (job) => live && wanted(job), whole: true }),
           new Promise((_, reject) => setTimeout(() => {
             live = false;
             reject(Object.assign(new Error("timeout"), { code: "timeout" }));
@@ -346,6 +347,15 @@ async function probe(kind, boards, ats, toEntry, wanted, log, deadline, sites = 
                                        ...(site?.from ? { from: site.from } : {}),
                                        ...(own && site.vetted ? { vetted: true } : {}), ...verdict });
       } catch (error) {
+        // Told how long to wait, the ATS is asked again after that, from the
+        // same board: Factorial serves some boards, then refuses for ten minutes.
+        const pause = lanes === 1 && error?.details?.retryAfterMs;
+        if (pause && Date.now() + pause < deadline) {
+          log(`${kind} asks to wait ${Math.round(pause / 1000)}s after ${read} boards`);
+          queue.unshift(board);
+          next = Date.now() + pause + 5000;
+          continue;
+        }
         const why = cause(error);
         missed.set(why, (missed.get(why) ?? 0) + 1);
         if (why !== "gone" && !shown.has(why)) {
@@ -358,7 +368,7 @@ async function probe(kind, boards, ats, toEntry, wanted, log, deadline, sites = 
     }
   };
   // Boards on hosts of their own are read side by side; a shared host, one at a time.
-  await Promise.all(Array.from({ length: SOURCES[kind]?.lanes ?? 1 }, lane));
+  await Promise.all(Array.from({ length: lanes }, lane));
   if (stopped) log(`${kind} ${stopped}`);
   return { found, read, missed, complete: !stopped };
 }

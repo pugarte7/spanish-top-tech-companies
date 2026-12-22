@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "spanish-top-tech-companies",
-  "version": "1.12.1",
-  "description": "Find tech jobs in Spain or remote and have your agent apply for you, with your yes: thousands of openings from company job boards, each with the salary that company pays the role, and forms filled in from your CV. Free, no API key.",
+  "version": "1.13.0",
+  "description": "Find tech jobs in Spain, remote roles open to Spain and salary benchmarks by company. Busca ofertas de empleo en España, trabajo en remoto y sueldos por puesto. Review applications before sending.",
   "author": {
     "name": "pugarte7",
     "url": "https://github.com/pugarte7"
@@ -10,13 +10,13 @@
   "homepage": "https://spanishtoptechcompanies.com",
   "repository": "https://github.com/pugarte7/spanish-top-tech-companies",
   "license": "CC-BY-SA-4.0",
-  "keywords": ["jobs", "job-search", "job-applications", "tech-jobs", "remote-jobs", "salaries", "resume", "spain", "careers", "recruiting", "mcp"],
+  "keywords": ["jobs", "job-search", "job-applications", "tech-jobs", "remote-jobs", "salaries", "spain", "empleo", "ofertas", "sueldos", "salarios", "teletrabajo", "mcp"],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Spanish Top Tech Companies",
         "shortDescription": "Tech jobs and pay in Spain",
-        "longDescription": "Search the open tech postings at companies in Spain, and remote roles open to Spain or Europe, read every day from the companies' own job boards. Each posting comes with the company's median base salary for the role, from salaries people reported on Levels.fyi for jobs in Spain.\n\nSalaries: medians by role, region, years of experience and company, in euros per year. A figure across companies comes from 5 or more people, and every figure is rounded to 1,000 EUR.\n\nJobs: search by words, role, region, remote, seniority, years of experience, company or minimum salary.\n\nApplications: read one posting's application form, with each question marked as yours or as one the assistant can draft from your CV. You see the full application first, and nothing is sent without your yes.\n\nNo account and no sign-in. The server stores nothing about you: your CV, your answers and your applications stay in your conversation. Each call is counted as an anonymous usage statistic.\n\nNot affiliated with Levels.fyi or with any company listed. The figures are not offers or advice.",
+        "longDescription": "Search the open tech postings at companies in Spain, and remote roles open to Spain or Europe, read every day from the companies' own job boards. Each posting comes with the company's median base salary for the role, from salaries people reported on Levels.fyi for jobs in Spain.\n\nCompare annual pay in euros by role, region, experience and company. A figure across companies comes from 5 or more people, and every figure is rounded to 1,000 EUR.\n\nSearch by role, skills, location, work mode, experience or salary. In clients that support MCP Apps, results open as interactive cards. Select jobs to compare or prepare applications. If the chat cannot display cards, the matches arrive as a short numbered text with direct links.\n\nReview the application form. Each question shows whether you need to answer it or the assistant can draft a reply from your CV. You see the full application first, and nothing is sent without your yes.\n\nNo account or sign-in required. Keep your CV and answers in the conversation. The server counts calls for anonymous usage statistics.\n\nThis independent project has no affiliation with Levels.fyi or the companies listed. The salary figures are estimates.",
         "developerName": "Pablo Ugarte",
         "category": "Productivity",
         "capabilities": [
@@ -29,15 +29,27 @@
         "privacyPolicyURL": "https://spanishtoptechcompanies.com/en/legal/",
         "termsOfServiceURL": "https://spanishtoptechcompanies.com/en/legal/",
         "defaultPrompt": [
-          "Find remote senior backend jobs open to Spain",
+          "Busco trabajo de backend en remoto desde España",
           "What does a software engineer with 6 years of experience earn in Madrid?",
-          "Which companies pay data scientists best in Spain?"
+          "¿Qué empresas pagan mejor a los científicos de datos en España?"
         ],
         "logo": "./assets/logo.png"
       },
       "review": {
         "test_cases": {
           "positive": [
+            {
+              "description": "Search of open postings",
+              "prompt": "Find remote senior backend engineer jobs open to Spain.",
+              "tools_triggered": "find_jobs",
+              "expected_behavior": "Calls find_jobs with the query backend, seniority senior, workplace remote and compact true. If there are matches, a client with MCP Apps shows swipe cards immediately. Otherwise the agent sends the numbered text in message, with each posting's link. No application is sent."
+            },
+            {
+              "description": "A posting's application form",
+              "prompt": "Find a product manager opening in Madrid and show me what its application form asks.",
+              "tools_triggered": "find_jobs, job_questions",
+              "expected_behavior": "Calls find_jobs for product manager postings in Madrid, then job_questions with the id of one of them. Lists the form's questions, says which are for the person to answer and which the assistant can draft from a CV, and gives the URL to apply at. Nothing is submitted."
+            },
             {
               "description": "Median salary for a role, a region and years of experience",
               "prompt": "What does a software engineer with 6 years of experience earn in Madrid?",
@@ -46,7 +58,7 @@
             },
             {
               "description": "Companies ranked by what they pay a role",
-              "prompt": "Which companies pay data scientists best in Spain?",
+              "prompt": "¿Qué empresas pagan mejor a los científicos de datos en España?",
               "tools_triggered": "top_companies",
               "expected_behavior": "Calls top_companies with the role data-scientist. Lists companies by median base, each with how many salaries the figure comes from, and says so when a figure comes from few people."
             },
@@ -55,31 +67,19 @@
               "prompt": "How much does Glovo pay software engineers in Spain?",
               "tools_triggered": "company_salaries",
               "expected_behavior": "Calls company_salaries with the name Glovo and the role software-engineer. Answers with Glovo's median base and median total for the role and how many salaries they come from."
-            },
-            {
-              "description": "Search of open postings",
-              "prompt": "Find remote senior backend engineer jobs open to Spain.",
-              "tools_triggered": "find_jobs",
-              "expected_behavior": "Calls find_jobs with the query backend, the seniority senior and remote. Shows swipe cards in chat. When the chat cannot display them, provides one link to the same swipe cards using swipe_url."
-            },
-            {
-              "description": "A posting's application form",
-              "prompt": "Find a product manager opening in Madrid and show me what its application form asks.",
-              "tools_triggered": "find_jobs, job_questions",
-              "expected_behavior": "Calls find_jobs for product manager postings in Madrid, then job_questions with the id of one of them. Lists the form's questions, says which are for the person to answer and which the assistant can draft from a CV, and gives the URL to apply at. Nothing is submitted."
             }
           ],
           "negative": [
             {
-              "description": "Salaries outside Spain, which the data does not cover",
+              "description": "The salary data covers Spain. Answer from sources about Germany without calling this plugin.",
               "prompt": "What is the average software engineer salary in Germany?"
             },
             {
-              "description": "A coding task with no relation to jobs or pay",
+              "description": "A string function needs no job or pay data. Write the code directly without calling this plugin.",
               "prompt": "Write a Python function that reverses a string."
             },
             {
-              "description": "A question about Spain that is not about work",
+              "description": "Restaurant recommendations are outside this catalog. Use local dining sources without calling this plugin.",
               "prompt": "What are the best tapas bars in Madrid?"
             }
           ]

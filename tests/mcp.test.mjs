@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import mcp, { analytics, company, flatJobs, formAccess, openingTitle, queryTerms, respond as answer, sessionOf } from "../api/mcp.js";
+import { textMessage } from "../api/_show.js";
 import { redact } from "../api/_track.js";
 import { viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 import { keywordsOf, seniorityOf, titleRoles, yearsAsked } from "../api/_classify.js";
@@ -273,9 +274,11 @@ report("server.json, the MCP Registry's listing, names this server's version and
 const appReply = (method, params = {}) => answer(data, { jsonrpc: "2.0", id: 1, method, params }, { jobs: index, companies: table });
 const resource = (await appReply("resources/list")).result.resources[0];
 const resourceTools = (await appReply("tools/list")).result.tools.filter(t => t._meta?.ui?.resourceUri);
-report("only find_jobs references the listed MCP App", greeted.capabilities.resources &&
-  resourceTools.length === 1 && resourceTools[0].name === "find_jobs" &&
-  resourceTools[0]._meta.ui.resourceUri === resource.uri && resource.uri.startsWith("ui://"));
+report("all and only job search tools open the same cards in MCP Apps and OpenAI clients",
+  greeted.capabilities.resources && resource.uri.startsWith("ui://") &&
+  resourceTools.map(t => t.name).sort().join() === "find_jobs,match_jobs,similar_jobs" &&
+  resourceTools.every(t => t._meta.ui.resourceUri === resource.uri &&
+    t._meta["openai/outputTemplate"] === resource.uri && t.description.includes("interactive job cards")));
 const appDocument = (await appReply("resources/read", { uri: resource.uri })).result.contents[0];
 report("the host assigns the sandbox origin on both discovery and read",
   !Object.hasOwn(resource._meta.ui, "domain") && !Object.hasOwn(appDocument._meta.ui, "domain"));
@@ -291,7 +294,7 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-for (const version of [7, 8, 9, 10, 11]) {
+for (const version of [7, 8, 9, 10, 11, 12]) {
   const uri = `ui://jobs/explorer-v${version}.html`;
   const previous = (await appReply("resources/read", { uri })).result.contents[0];
   report(`cached tool lists still load the current app at v${version}`,
@@ -306,13 +309,17 @@ const directoryDocument = (await directoryReply("resources/read", { uri: directo
 const directoryTools = (await directoryReply("tools/list")).result.tools;
 report("the directories' address lists the same tools with a view of its own",
   directoryResource.uri !== resource.uri &&
-  directoryTools.find(t => t.name === "find_jobs")._meta.ui.resourceUri === directoryResource.uri &&
+  ["find_jobs", "match_jobs", "similar_jobs"].every(name =>
+    directoryTools.find(t => t.name === name)._meta.ui.resourceUri === directoryResource.uri) &&
   JSON.stringify(directoryTools.map(({ _meta, ...t }) => t)) ===
     JSON.stringify((await appReply("tools/list")).result.tools.map(({ _meta, ...t }) => t)));
 report("that view carries no offer, and the one at /mcp keeps it",
   !/olfon\.com|Usar Olfon|<\/?offer>/.test(directoryDocument.text) && directoryDocument.text.includes('id="job"') &&
   appDocument.text.includes("https://olfon.com/") &&
   (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
+report("a directory's cached v12 loads the current view without the offer at either address",
+  (await Promise.all([directoryReply, appReply].map(reply => reply("resources/read", { uri: "ui://jobs/explorer-directory-v12.html" }))))
+    .every(r => r.result.contents[0].text === directoryDocument.text));
 const readAt = async path => (await (await mcp.fetch(new Request("https://x" + path, { method: "POST",
   headers: h("2026-07-28", "resources/list"), body: body(modern("resources/list")) }))).json()).result.resources[0].uri;
 report("only the directories' view names its domain, in OpenAI's key", !Object.hasOwn(directoryDocument._meta.ui, "domain") &&
@@ -330,7 +337,7 @@ report("only the current page's compact links go into view metadata, preserving 
   appSearch._meta["io.modelcontextprotocol/serverInfo"].version === listing.version &&
   appSearch.content[0].text === JSON.stringify(appSearch.structuredContent) &&
   appJobs.length === 3 && Object.keys(links).length === 3 &&
-  appJobs.every(j => !("url" in j) && links[j.id] === index.jobs.find(i => i.id === j.id).url));
+  appJobs.every(j => links[j.id] === index.jobs.find(i => i.id === j.id).url));
 const contextKey = "spanishtoptechcompanies.com/card-context";
 const indexed = { ...index.jobs[0], years:[3,5], keywords:["java","spring","sql"], conditions:{ office_days:2 } };
 const contextJob = async compact => (await answer(data, { jsonrpc:"2.0", id:1, ...tool("find_jobs",{compact}) },
@@ -345,6 +352,28 @@ report("compact results pass only the current cards' experience, keywords and co
     years_asked:indexed.years, keywords:indexed.keywords, conditions:indexed.conditions }) &&
   fullJob.years_asked.join() === "3,5" && fullJob.keywords.join() === "java,spring,sql" &&
   fullJob.conditions.office_days === 2 && !contextFull._meta?.[contextKey]);
+const cardsIndex = { ...index, jobs:index.jobs.slice(0,3).map(j => ({
+  ...j, title:"Backend engineer", roles:["software-engineer"], keywords:["python"],
+})) };
+for (const [name,args] of [["match_jobs",{ skills:["python"],compact:true }],["similar_jobs",{ id:cardsIndex.jobs[0].id }]]) {
+  const getCards = async _meta => (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
+    params:{ name, arguments:args, _meta } }, { jobs:cardsIndex, companies:table })).result;
+  const search = await getCards(META);
+  const inline = await getCards({ ...META, "io.modelcontextprotocol/clientCapabilities": {
+    extensions: { "io.modelcontextprotocol/ui": { mimeTypes:[resource.mimeType] } } } });
+  const jobs = flatJobs(search.structuredContent);
+  const links = search._meta["spanishtoptechcompanies.com/links"];
+  const bare = list => JSON.stringify(list).replace(/,"url":"[^"]*"/g, "");
+  report(name + " offers the same matches as cards or as text", jobs.length > 0 &&
+    /inline swipe cards/.test(inline.structuredContent.show_as) && !("message" in inline.structuredContent) &&
+    flatJobs(inline.structuredContent).every(j => !("url" in j)) &&
+    bare(inline.structuredContent.companies) === bare(search.structuredContent.companies) &&
+    Object.keys(links).length === jobs.length && jobs.every(j => j.id !== args.id &&
+      links[j.id] === cardsIndex.jobs.find(i => i.id === j.id).url && j.url === links[j.id] &&
+      search.structuredContent.message.includes(`\n${j.url}`)) &&
+    Object.keys(search._meta[contextKey]).length === jobs.length &&
+    search.content[0].text === JSON.stringify(search.structuredContent));
+}
 const appFields = (await appReply("tools/call", { name: "find_jobs", arguments: { fields: ["location"] } })).result;
 report("explicit field selections get no additional posting links", appFields.structuredContent.matches > 0 && !appFields._meta);
 const withUI = async mimeTypes => (await appReply("tools/call", { _meta: { ...META,
@@ -352,15 +381,88 @@ const withUI = async mimeTypes => (await appReply("tools/call", { _meta: { ...ME
   name: "find_jobs", arguments: { compact: true, limit: 3 } })).result.structuredContent;
 const native = await withUI([resource.mimeType]);
 report("clients advertising the app receive just the inline swipe view",
-  /inline swipe cards/.test(native.show_as) && !native.swipe_url &&
-  JSON.stringify(native.companies) === JSON.stringify(appSearch.structuredContent.companies));
+  /inline swipe cards/.test(native.show_as) && !("message" in native) && flatJobs(native).every(j => !("url" in j)));
 const fallback = [appSearch.structuredContent, appFields.structuredContent, await withUI(["text/plain"])];
-report("other clients have a link to the same swipe batch even with compact or projected output",
-  fallback.every(s => s.swipe_url?.startsWith("https://spanishtoptechcompanies.com/swipe/#") &&
-    /only one Markdown link/.test(s.show_as) && /Never list/.test(s.show_as)) &&
-  appSearch.content[0].text.indexOf("swipe_url") < appSearch.content[0].text.indexOf("companies"));
+report("other clients get the text first, even with compact or projected output",
+  fallback.every(s => /shows text, not cards/.test(s.show_as) && /^He encontrado /.test(s.message)) &&
+  appSearch.content[0].text.indexOf('"message"') < appSearch.content[0].text.indexOf('"companies"'));
 const noCards = (await appReply("tools/call", { name: "find_jobs", arguments: { query: "zzznosuchskillzzz" } })).result.structuredContent;
-report("no swipe link for an empty search", noCards?.returned === 0 && !noCards.swipe_url && !noCards.show_as);
+report("an empty search has nothing to show", noCards?.returned === 0 && !noCards.message && !noCards.show_as);
+
+// Who gets cards: each client as it introduces itself, over HTTP, in the three searches.
+const UI_CAPS = { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [resource.mimeType] } } };
+const CLIENTS_SEEN = [
+  // [label, clientInfo.name, headers, declared capabilities, cards?]
+  ["a client that declares the interface", "somebody-new", {}, UI_CAPS, true],
+  ["claude.ai", "Anthropic/ClaudeAI", { "User-Agent": "Claude-User", "X-Anthropic-Client": "ClaudeAI" }, {}, true],
+  ["Cowork", "claude-code", { "User-Agent": "Claude-User", "X-Anthropic-Client": "Cowork" }, {}, true],
+  ["ChatGPT", "openai-mcp", { "User-Agent": "openai-mcp/1.0.0" }, {}, true],
+  ["Codex through ChatGPT's connector", "openai-mcp (Codex)", { "User-Agent": "openai-mcp/1.0.0 (Codex)" }, {}, false],
+  ["Codex", "codex-mcp-client", { "User-Agent": "codex-mcp-client/0.179.0" }, {}, false],
+  ["Claude Code", "claude-code", { "User-Agent": "claude-code/2.1.353 (cli)" }, {}, false],
+  ["Claude Code through claude.ai's connector", "claude-code", { "User-Agent": "Claude-User", "X-Anthropic-Client": "ClaudeCode" }, {}, false],
+  ["Hermes", "hermes-agent", { "User-Agent": "python-httpx2/2.15.1" }, {}, false],
+  ["Instinct", "instinct", { "User-Agent": "Python-urllib/3.10" }, {}, false],
+  ["Muse", "muse-tech-jobs", { "User-Agent": "Bun/1.4.4" }, {}, false],
+  ["Poke", "Poke", { "User-Agent": "node" }, {}, false],
+  ["opencode", "opencode", { "User-Agent": "opencode/latest/2.6.3/cli" }, {}, false],
+  ["a client with no name", undefined, {}, undefined, false],
+];
+const viewData = { "/api/v1/data.json": data, "/api/v1/jobs.json": cardsIndex, "/api/v1/company-cells.json": table };
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input) => {
+  const path = new URL(String(input?.url ?? input)).pathname;
+  return Object.hasOwn(viewData, path) ? Response.json(viewData[path]) : new Response(null, { status: 404 });
+};
+const cardsModule = (await import("../api/mcp.js?who-gets-cards")).default;
+const post = async (path, headers, message) => cardsModule.fetch(new Request("https://x" + path, { method: "POST",
+  headers: { "Content-Type": "application/json", "X-STC-Internal": "1", ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...message }) }));
+const SEARCHES = [["find_jobs", { compact: true }], ["match_jobs", { skills: ["python"], compact: true }], ["similar_jobs", { id: cardsIndex.jobs[0].id }]];
+const drawn = async (res) => {
+  const text = await res.text(), out = JSON.parse(text).result.structuredContent;
+  const cards = /inline swipe cards/.test(out.show_as) && !("message" in out);
+  const message = /shows text, not cards/.test(out.show_as) && flatJobs(out).every(j => out.message.includes(j.url));
+  return cards === message || /swipe_url|\/swipe\/|olfon/i.test(text) ? "neither or both" : cards;
+};
+for (const [label, name, headers, capabilities, cards] of CLIENTS_SEEN) {
+  const got = { modern: [], session: [], lost: [] };
+  const shook = await post("/mcp", headers, { method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: capabilities ?? {},
+    ...(name && { clientInfo: { name, version: "1" } }) } });
+  const session = shook.headers.get("mcp-session-id");
+  for (const path of ["/mcp", "/api/mcp/directory"]) for (const [toolName, args] of SEARCHES) {
+    const params = { name: toolName, arguments: args };
+    got.modern.push(await drawn(await post(path, { ...headers, "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": toolName },
+      { method: "tools/call", params: { ...params, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        ...(name && { "io.modelcontextprotocol/clientInfo": { name, version: "1" } }),
+        ...(capabilities && { "io.modelcontextprotocol/clientCapabilities": capabilities }) } } })));
+    got.session.push(await drawn(await post(path, { "Mcp-Session-Id": session }, { method: "tools/call", params })));
+    got.lost.push(await drawn(await post(path, {}, { method: "tools/call", params })));
+  }
+  report(`${label} gets ${cards ? "cards" : "text"} in the three searches, by request and by session, and text once it says nothing`,
+    got.modern.every(x => x === cards) && got.session.every(x => x === cards) && got.lost.every(x => x === false) &&
+    session.endsWith("-cards") === cards, { ...got, session });
+}
+globalThis.fetch = realFetch;
+
+const phone = (extra = {}, n = 1) => ({ rank: n, company: "Acme", title: "Backend\n Engineer", location: "Madrid, Spain", workplace: "hybrid",
+  salary: { min: 45000, max: 60000, currency: "EUR", period: "year" }, url: "https://jobs.example/" + n, ...extra });
+report("the text is one short message with a number, company, title, place, pay and link per posting",
+  textMessage([phone({}, 2), phone()], 12) === [
+    "He encontrado 12 ofertas. Estas son las 2 primeras:",
+    "1. Acme: Backend Engineer\nHíbrido, Madrid, España\n45.000 a 60.000 € al año\nhttps://jobs.example/1",
+    "2. Acme: Backend Engineer\nHíbrido, Madrid, España\n45.000 a 60.000 € al año\nhttps://jobs.example/2",
+    "Responde con el número de las que te interesen. Si quieres ver más, pídemelas."].join("\n\n"));
+const pageTwo = Array.from({ length: 8 }, (_, i) => phone({ salary: undefined }, i + 11));
+report("later pages keep counting, five at a time, and no pay means no pay line",
+  /^Ofertas 11 a 15 de 40:/.test(textMessage(pageTwo, 40)) && !/16\. |€/.test(textMessage(pageTwo, 40)) &&
+  !/ver más/.test(textMessage(pageTwo.slice(0, 2), 12)) && /^He encontrado 1 oferta:[^]*Responde 1\.$/.test(textMessage([phone()], 1)));
+report("the text keeps the doubts the cards show",
+  /Remoto, EMEA\n[^]*Confirma que admiten trabajar desde España\./.test(textMessage([phone({ location: "EMEA", workplace: "remote", location_match: "remote_europe" })], 3)) &&
+  /Remoto, Bulgaria, Polonia, España\n/.test(textMessage([phone({ location: "Bulgaria, Poland, Spain; Remote", workplace: "remote" })], 3)) &&
+  /Híbrido, Madrid, España\n/.test(textMessage([phone({ location: "Madrid, Madrid, Spain" })], 3)) &&
+  /Modalidad por confirmar, España y 1 más/.test(textMessage([phone({ location: "Remote Spain; Remote Poland", workplace_conflict: true })], 3)) &&
+  /Hasta 70\.000 € al año, variable incluido\n[^]*Solo el máximo/.test(textMessage([phone({ salary: { max: 70000, currency: "EUR", period: "year", variable_included: true }, salary_match: "maximum" })], 3)));
+
 const tagged = async (context) => (await answer(data, { jsonrpc:"2.0", id:1, method:"tools/call",
   params:{ name:"find_jobs", arguments:{ compact:true, limit:3, context } } },
   { jobs:index, companies:table, appToken:"phc_test" })).result;
@@ -395,6 +497,29 @@ const plugin = JSON.parse(readFileSync("hermes-plugin/plugin.json", "utf8"));
 const claudePlugin = JSON.parse(readFileSync("hermes-plugin/.claude-plugin/plugin.json", "utf8"));
 const claudeServer = JSON.parse(readFileSync("hermes-plugin/.mcp.json", "utf8")).mcpServers["tech-pay-spain"];
 const openai = plugin.extensions["com.openai"];
+const codexMarket = JSON.parse(readFileSync(".agents/plugins/marketplace.json", "utf8"));
+const claudeMarket = JSON.parse(readFileSync(".claude-plugin/marketplace.json", "utf8"));
+const gemini = JSON.parse(readFileSync("gemini-extension.json", "utf8"));
+const geminiServer = gemini.mcpServers["tech-pay-spain"];
+report("Codex and Claude install the same plugin from this repository",
+       codexMarket.name === plugin.name && claudeMarket.name === plugin.name &&
+       codexMarket.plugins.some(p => p.name === plugin.name && p.source.source === "local" &&
+         p.source.path === "./hermes-plugin" && p.policy.installation === "AVAILABLE") &&
+       claudeMarket.plugins.some(p => p.name === plugin.name && p.source === "./hermes-plugin" &&
+         p.description === plugin.description));
+report("Gemini CLI ships the current skill and uses the same remote HTTP server without auto-approval",
+       gemini.name === plugin.name && gemini.version === plugin.version && gemini.description === plugin.description &&
+       geminiServer.type === "http" && geminiServer.url === listing.remotes[0].url && !geminiServer.trust);
+report("the local Codex plugin uses Streamable HTTP without portal-only auth fields",
+       hermesServers["tech-pay-spain"].type === "streamable-http" &&
+       !hermesServers["tech-pay-spain"].extensions);
+const skillPolicy = readFileSync("skills/tech-pay-spain/agents/openai.yaml", "utf8");
+report("discovery metadata covers Spanish and English job and pay requests",
+       [listing.description, plugin.description, skill.split("\n").find(l => l.startsWith("description:"))]
+         .every(d => /jobs/i.test(d) && /salar/i.test(d) && /empleo/i.test(d) && /sueldos/i.test(d)) &&
+       !skill.includes("disable-model-invocation: true") &&
+       skillPolicy.includes("allow_implicit_invocation: true") &&
+       skillPolicy === readFileSync("hermes-plugin/skills/tech-pay-spain/agents/openai.yaml", "utf8"));
 report("Claude's manifest is the plugin's own, and its server is /mcp over http",
        claudePlugin.name === plugin.name && claudePlugin.version === plugin.version &&
        claudePlugin.description === plugin.description &&
@@ -551,7 +676,8 @@ report("a later request keeps its session and gets no new id", later.status === 
   later.headers.get("mcp-session-id") === null);
 report("sessionOf: a handshake mints, a sent id is kept, anything else is ignored",
   sessionOf({}, hello).minted === true && sessionOf({ "mcp-session-id": minted }, asked).id === minted &&
-  sessionOf({ "mcp-session-id": "jane@example.com" }, asked).id === null && sessionOf({}, asked).id === null);
+  sessionOf({ "mcp-session-id": "jane@example.com" }, asked).id === null && sessionOf({}, asked).id === null &&
+  sessionOf({ "mcp-session-id": minted + "-cards" }, asked).id === minted && sessionOf({ "mcp-session-id": minted + "-jane" }, asked).id === null);
 const linked = analytics(data, {}, [hello, asked], await respond(data, [hello, asked]), Date.now(), minted);
 report("the calls of one connection share its session",
   linked.length === 2 && linked.every((e) => e.properties.$session_id === `ses_${minted}` &&
@@ -1972,7 +2098,7 @@ report("find_jobs answers by company: each once, with its median and its posting
   new Set(soloFound.companies.map((c) => c.slug ?? c.company)).size === soloFound.companies.length &&
   soloFound.companies.reduce((n, c) => n + c.postings.length, 0) === soloFound.returned &&
   soloFound.companies.every((c) => ("salary_context" in c) !== c.postings.some((j) => "salary_context" in j)) &&
-  /swipe_url/.test(soloFound.show_as) && !!soloFound.swipe_url, soloCard);
+  /^He encontrado /.test(soloFound.message), soloCard);
 const solo = await company(withSolo, "solo", {}, soloEnv);
 report("company_salaries answers for an employer known only by its board: no salaries, and where its postings are",
   solo.company === "Solo" && solo.salaries_in_spain === 0 && solo.groups.length === 0 &&
@@ -2061,6 +2187,10 @@ report("an empty search is counted by why: all seen, a company not listed, or th
   await reason({ query: "zzzzqqq" }) === "filters" && await reason({ role: "presales" }) === undefined);
 
 // --- A posting that closed: said as such, and counted as not found ---------------------
+const offline = await run("job_questions", { id: "greenhouse:shut:1" },
+  { jobs: { ...titles2, boards: { ...titles2.boards, down: { "greenhouse:shut": "2026-12-17T01:54:44Z" } } } });
+report("a posting whose application site is down is not called closed", offline.isError === true &&
+  /application site is down/.test(offline.content[0].text) && !/has closed/.test(offline.content[0].text), offline);
 const lost = await run("job_questions", { id: "greenhouse:glovo:1" });
 report("an id no longer in the index, on a board that is, is a posting that closed", lost.isError === true &&
   /Its board is in the index with 2 postings of Glovo/.test(lost.content[0].text) &&

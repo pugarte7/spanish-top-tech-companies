@@ -67,6 +67,11 @@ export function updateHistory(index, previous, prior, consulted, failures = []) 
     const byId = new Map();
     const byPage = new Map();
     const page = j => JSON.stringify([j.url, j.title]);
+    // Left out while its application site was down: back, not new.
+    const wasDown = job => {
+      const last = previous.boards?.down?.[boardKey(job.id)];
+      return Boolean(last) && !(Date.parse(job.posted_at) > Date.parse(last));
+    };
     for (const j of old) {
       byId.set(j.id, j);
       for (const alias of j.aliases ?? []) byId.set(alias.id, j);
@@ -76,7 +81,7 @@ export function updateHistory(index, previous, prior, consulted, failures = []) 
       const match = byId.get(job.id) ?? byPage.get(page(job));
       const before = old.delete(match) ? match : null;
       if (!successful(job.id)) continue;
-      if (!before) events.push(change(at, removed.has(job.id) ? "reopened" : "added", job));
+      if (!before) events.push(change(at, removed.has(job.id) || wasDown(job) ? "reopened" : "added", job));
       else if (before.workplace !== job.workplace || JSON.stringify(before.salary) !== JSON.stringify(job.salary))
         events.push(change(at, "changed", job, before));
     }

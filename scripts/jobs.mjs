@@ -87,6 +87,8 @@ const DEFAULTS = {
   // Hours within which production's index is republished instead of a crawl;
   // 0 always crawls.
   reuse: Number(process.env.JOBS_REUSE_HOURS) || 0,
+  // Seconds between attempts on a site that looks down.
+  pause: 30,
   // Hosts read side by side; each host still gets one request at a time.
   concurrency: 16,
   // Hosts that refuse the build's plain requests, read through a browser
@@ -391,14 +393,18 @@ const boardKey = (failure) => `${failure.ats}:${failure.board}`;
  * those companies. Only a board that answered loses its postings: an empty
  * list is a success, and not_found (404) means the board is gone. A board
  * carried over since before `maxDays` ago is dropped: its postings may have
- * closed. `stale_since` keeps, per board, when it was last read.
+ * closed. `stale_since` keeps, per board, when it was last read. A board
+ * already in `down` stays there until it is read again.
  */
 export function carryOver(index, failures, previous, now = Date.now(), maxDays = STALE_DAYS) {
   if (!isIndex(previous)) return index;
   const since = {};
+  const down = {};
   for (const failure of failures) {
     if (failure.code === "not_found") continue;
     const key = boardKey(failure);
+    const last = previous.boards?.down?.[key];
+    if (last) { down[key] = last; continue; }
     const read = previous.boards?.stale_since?.[key] ?? previous.generated_at;
     if (now - Date.parse(read) <= maxDays * 86_400_000) since[key] = read;
   }
@@ -408,9 +414,47 @@ export function carryOver(index, failures, previous, now = Date.now(), maxDays =
   return {
     ...index,
     boards: { ...index.boards, stale: carried.length,
-              stale_since: Object.fromEntries(carried.sort().map((key) => [key, since[key]])) },
+              stale_since: Object.fromEntries(carried.sort().map((key) => [key, since[key]])),
+              ...(Object.keys(down).length && { down }) },
     jobs: sortJobs([...index.jobs, ...kept.filter((job) => !ids.has(job.id))]),
   };
+}
+
+/** The boards that failed by turning this reader away: they work for a person.
+ * The cloud browser's own refusal (a 402 without credit) says nothing of them. */
+export const refusedUs = (failures) => new Set(failures
+  .filter(({ code, message }) => code !== "browser_error" && /\bHTTP (?:401|402|403|405|406|429)\b/.test(message))
+  .map(boardKey));
+
+/**
+ * Takes out the carried postings of the boards in `down`, a map of board to
+ * reason: nobody can apply there now. `boards.down` keeps when each was last
+ * read, so its postings come back as reopened, not as new, on the first crawl
+ * that reads it.
+ */
+export function leaveOut(index, down) {
+  if (!down.size) return index;
+  const stale = Object.entries(index.boards.stale_since);
+  const left = stale.filter(([key]) => !down.has(key));
+  return {
+    ...index,
+    boards: { ...index.boards, stale: left.length, stale_since: Object.fromEntries(left),
+              down: { ...index.boards.down, ...Object.fromEntries(stale.filter(([key]) => down.has(key))) } },
+    jobs: index.jobs.filter((job) => !down.has(job.id.split(":").slice(0, 2).join(":"))),
+  };
+}
+
+/** Opens postings of the boards carried over and leaves out those of a site that is down. */
+async function onlyOpen(index, opts, failures = []) {
+  if (!index.boards.stale) return index;
+  const { findDown } = await import("../lib/ats/applyPage.js");
+  const down = await findDown(index, { skip: refusedUs(failures), pauseMs: opts.pause * 1000 });
+  for (const [key, why] of down) {
+    const gone = index.jobs.filter((job) => job.id.startsWith(`${key}:`));
+    log(`  application site down, ${gone.length} postings left out: ` +
+        `${[...new Set(gone.map((job) => job.company))].join(", ")} (${key}) ${why}`);
+  }
+  return leaveOut(index, down);
 }
 
 /**
@@ -569,7 +613,7 @@ function args(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, "");
     if (!(key in out) && key !== "fixture") throw new Error(`unknown option ${argv[i]}`);
-    out[key] = ["minutes", "concurrency", "reuse"].includes(key) ? Number(argv[++i]) : argv[++i];
+    out[key] = ["minutes", "concurrency", "reuse", "pause"].includes(key) ? Number(argv[++i]) : argv[++i];
   }
   return out;
 }
@@ -615,8 +659,9 @@ async function main() {
 
   if (opts.reuse > 0) {
     const prior = await previous(opts.previous);
-    const kept = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
-    if (kept) {
+    const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
+    if (reused) {
+      const kept = await onlyOpen(reused, opts);
       await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);
@@ -656,6 +701,7 @@ async function main() {
         index = carryOver(index, result.failures, prior);
         log(`carried over ${index.jobs.length - result.index.jobs.length} postings of ${index.boards.stale} ` +
             `failed boards from production's index of ${prior.generated_at}`);
+        index = await onlyOpen(index, opts, result.failures);
       } else {
         log(`failed boards not carried over; previous ${opts.previous}: ${prior}`);
       }

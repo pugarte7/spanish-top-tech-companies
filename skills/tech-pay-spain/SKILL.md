@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
-description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.16.1
+description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies, compare salaries by role or company and prepare applications. Use for ofertas de empleo en España, trabajo en remoto, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
+version: 1.17.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -23,7 +23,8 @@ comes from. Euro figures are rounded to the nearest 1,000.
 
 The `tech-pay-spain` MCP server is always on at
 `https://spanishtoptechcompanies.com/mcp` (Streamable HTTP, no sign-in, open
-CORS). Connect to it once:
+CORS). If this plugin or extension provides the server, use that connection.
+Otherwise, choose the command for your client.
 
 - Hermes: add it to `~/.hermes/config.yaml` and start a new session; its
   tools show up as `mcp_tech_pay_spain_<tool>`.
@@ -34,7 +35,9 @@ CORS). Connect to it once:
       url: https://spanishtoptechcompanies.com/mcp
   ```
 
-- Claude Code: `claude mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`
+- Codex CLI uses `codex mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
+- Gemini CLI uses `gemini mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
+- Claude Code uses `claude mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
 - Any other client: the same URL as a remote (Streamable HTTP) server.
 
 Then use its tools:
@@ -79,11 +82,14 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   with `compact: true` or select `fields`. Fetch full details with `get_jobs`. Pass `next_cursor` as `cursor`
   with the same filters to read the next page. If the index changed,
   restart from the first page.
-  The answer groups `postings` under `companies`. For `find_jobs`, follow
-  `show_as`. Let the person choose by swiping. If the chat cannot show the
-  cards, return a single Markdown link using the exact `swipe_url` and a
-  label in their language. Skip tables and format choices. A selection
-  requests drafts only. Wait for explicit approval before submission.
+  For `find_jobs`, `match_jobs` and `similar_jobs`, follow `show_as`. Where the
+  chat draws swipe cards, let the person choose on them and do not repeat the
+  postings. Anywhere else (WhatsApp, Hermes, a terminal) the answer brings a
+  `message`: send it as it is, in plain text, without tables or Markdown
+  links. Translate its Spanish words if the person writes in another
+  language. They answer with a number, which is the posting's `rank`. Never
+  offer a choice of formats. A selection requests drafts only. Wait for
+  explicit approval before submission.
   Open postings, each with the company's median base for the role and its
   `keywords` (skills, tools, industries and spoken languages read from the
   description). `query` matches any of its words in the title or among those

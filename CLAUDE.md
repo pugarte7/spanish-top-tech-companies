@@ -120,6 +120,14 @@ pauses the refresh until its "Refresh paused" issue is closed.
   under both companies.
 - ATS adapters live in `lib/ats/`; `scripts/jobs.mjs` crawls every board
   daily into `/api/v1/jobs.json`, which the MCP's job tools search.
+- A posting is shown only while a person can open it. When a board's read
+  fails, the crawl opens its newest postings (`lib/ats/applyPage.js`): three
+  attempts 30 seconds apart that all find no server, a server error, a
+  maintenance page, a 404 or a redirect to a generic page take the board's
+  postings out that same day, and the first crawl that reads it brings them
+  back. A site that only turns our reader away (401, 403, 429, a captcha, a
+  silent server) works for a person: its postings stay for up to seven days.
+  Never keep postings longer because a site is down.
 - The form readers `job_questions` uses live in `api/_forms.js`, one per
   system (`FORMS`), with `api/_fields.js` for plain HTML forms. A system the
   crawl reads needs a reader there: `tests/forms.test.mjs` refuses one
@@ -202,8 +210,8 @@ pauses the refresh until its "Refresh paused" issue is closed.
   none: no title, text or link of a posting on any page. A company address
   with no page goes to the home page (`api/moved.js`).
 - `blog/<id>/es.md` and `en.md` are the guides (`scripts/blog.py`): commands
-  tested before they are written, claims about other products linked to their
-  own docs, no salary figures. `updated` moves only when the text changes.
+  tested or taken from official docs, claims about other products linked to
+  their own docs, no salary figures. `updated` moves only when the text changes.
   `blog/BRIEF.md` is what the scheduled writer follows, and its list of topics.
 - `/es/mercado/` and `/en/market/` (`scripts/market_page.py`) count the whole
   index after each crawl, and never show a posting or link to company pages.
@@ -260,6 +268,18 @@ pauses the refresh until its "Refresh paused" issue is closed.
 - Both directories review the server's texts: every tool keeps a title and
   the three hints (read-only, destructive, open-world), and no agent text
   asks for a GitHub star or a visit back.
+- `guides.yml` (Tuesdays and Fridays) has Claude write the next guide of
+  `blog/BRIEF.md` and opens its pull request. The writer reads the web, so it
+  runs nothing, writes only in `blog/<id>/` and opens only
+  `guide_check.SOURCES`; the job that opens the pull request has no model.
+  `scripts/guide_check.py` holds the rules, and CI runs it on the pull request.
+  A topic whose pull request was closed is not written again. It does nothing
+  without the secret `CLAUDE_CODE_OAUTH_TOKEN`.
+- `seo.yml` (Mondays) opens an issue with the week's search report
+  (`scripts/seo_report.py`): whether search engines and assistants can read
+  the site, visits and copies of the MCP's address by page (secret
+  `POSTHOG_PERSONAL_API_KEY`, `query:read`) and Google searches with no page
+  of their own (`ops/search-console.sh`). The issue is public: counts only.
 - `visibility.yml` (Mondays) asks NiubiGEO, a paid outside service, how often AI
   assistants name the site, and keeps the report as an artifact. It does
   nothing without the secret `NIUBIGEO_API_KEY`.
