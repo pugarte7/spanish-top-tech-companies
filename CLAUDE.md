@@ -267,6 +267,12 @@ pauses the refresh until its "Refresh paused" issue is closed.
   `scripts/guide_check.py` holds the rules, and CI runs it on the pull request.
   A topic whose pull request was closed is not written again. It does nothing
   without the secret `CLAUDE_CODE_OAUTH_TOKEN`.
+- `guides-merge.yml` publishes a guide with nobody reading it, by the
+  maintainer's choice (`scripts/guide_merge.py`, no model, main's code): a
+  pull request from this repository, by its owner or Actions, that only adds
+  one guide's two files, passes the rules and CI, and is not a draft. Two a
+  week at most. Anything else stays open with a comment that says why. A
+  draft is never published.
 - `seo.yml` (Mondays) opens an issue with the week's search report
   (`scripts/seo_report.py`): whether search engines and assistants can read
   the site, visits and copies of the MCP's address by page (secret

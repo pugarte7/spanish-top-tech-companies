@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The scheduled guides: what is refused and what their writer can do. Offline,
-with a stand-in for Claude.
+"""The guides nobody reads before they are public: what is refused, what their
+writer can do and what is published. Offline, with a stand-in for Claude.
 
     python3 tests/test_guides.py
 """
@@ -15,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import blog
 import guide_check
+import guide_merge
 import guide_write
 
 FACTS = "---\nslug: una-guia\ntitle: Una guía\ndescription: Cómo se hace.\ndate: 2026-12-22\nupdated: 2026-12-22\n---\n"
@@ -86,7 +87,7 @@ print(json.dumps(answer))
     assert not (temporary / "problems.md").exists()
 
 assert len(calls) == 3, [asked for _, asked in calls]
-assert "Una prueba" in calls[0][1] and "money" in calls[1][1] and "before the maintainer reads it" in calls[2][1]
+assert "Una prueba" in calls[0][1] and "money" in calls[1][1] and "before it is published" in calls[2][1]
 for arguments, _ in calls:
     tools = arguments[arguments.index("--tools") + 1].split(",")
     assert {"--restricted", "--strict-mcp-config", "dontAsk"} <= set(arguments) and "Bash" not in tools, arguments
@@ -94,4 +95,54 @@ for arguments, _ in calls:
 assert "Edit(/blog/stand-in/**)" in calls[0][0] and not any(a.startswith("Edit(") for a in calls[2][0])
 assert pull.startswith("Guide: Una guía\n\n"), pull
 
-print("the guides are written and checked by the rules")
+# Who may publish without being read: this repository's branches, by its owner or Actions.
+pr = {"number": 7, "title": "Guide: x", "baseRefName": "main", "isDraft": False, "isCrossRepository": False,
+      "author": {"login": "app/github-actions"}, "headRefName": "guide/x", "headRefOid": "abc", "mergeable": "MERGEABLE"}
+assert guide_merge.ours(pr) and guide_merge.ours({**pr, "author": {"login": guide_merge.AUTHORS[0]}})
+for change in ({"isCrossRepository": True}, {"isDraft": True}, {"author": {"login": "stranger"}}, {"title": "Fix"},
+               {"baseRefName": "other"}):
+    assert not guide_merge.ours({**pr, **change}), change
+
+# What it may touch: the two files of one new guide.
+two = [{"filename": f"blog/x/{lang}.md", "status": "added"} for lang in ("es", "en")]
+assert guide_merge.guide_of(two) == "x"
+for files in ([], two[:1], [*two, {"filename": "scripts/lib.py", "status": "modified"}],
+              [two[0], {**two[1], "status": "modified"}], [two[0], {**two[1], "filename": "blog/y/en.md"}], [two[0], two[0]],
+              [two[0], {**two[1], "filename": "blog/x/../../api/en.md"}], [two[0], {**two[1], "filename": "blog/x/run.py"}]):
+    assert guide_merge.guide_of(files) is None, files
+
+
+def publish(*, change=(), files=two, wrong=(), ci=("success",), week=0, dry=False) -> list[tuple]:
+    """The commands guide_merge would send that change something."""
+    sent = []
+
+    def run(*command):
+        if command[:3] == ("gh", "pr", "list"):
+            return json.dumps([{**pr, **dict(change)}] if "open" in command else [{"title": "Guide: y"}] * week)
+        if command[:2] == ("gh", "api"):
+            return json.dumps(files)
+        if command[:3] == ("gh", "run", "list"):
+            return json.dumps([{"status": "completed" if each else "in_progress", "conclusion": each} for each in ci])
+        sent.append(command)
+        return ""
+    before = guide_merge.run, guide_merge.wrong_with
+    guide_merge.run, guide_merge.wrong_with = run, lambda guide, commit: list(wrong)
+    try:
+        guide_merge.main(["--dry-run"] if dry else [])
+    finally:
+        guide_merge.run, guide_merge.wrong_with = before
+    return [command[1:4] for command in sent] if not sent or "merge" not in sent[0] else sent
+
+
+merge, deploy = publish()
+assert merge[1:4] == ("pr", "merge", "7") and merge[-2:] == ("--match-head-commit", "abc"), merge
+assert deploy[1:4] == ("workflow", "run", "deploy.yml"), deploy
+# Held, with a comment that says why.
+for held in ({"files": two[:1]}, {"wrong": ["a dead link"]}, {"ci": ("failure",)}, {"change": {"mergeable": "CONFLICTING"}}):
+    assert publish(**held) == [("pr", "comment", "7")], held
+# Left for the next run, or never looked at.
+assert publish(ci=("",)) == [] and publish(week=2) == [] and publish(dry=True) == [] and publish(ci=(), dry=True) == []
+assert publish(ci=()) == [("workflow", "run", "ci.yml")]
+assert publish(change={"isDraft": True}) == [] and publish(change={"isCrossRepository": True}) == []
+
+print("the guides are written, checked and published by the rules")
