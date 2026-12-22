@@ -412,6 +412,8 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   not open, its current board is read alone and takes their place. Last, it
   reads the labels of title and place again (`relabel`), so a change to the
   rules shows without a crawl; what came from the description stays as stored.
+  A pay typed in thousands or by the wrong period is put right (`payMeant`), and
+  one that could mean two things is dropped.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys

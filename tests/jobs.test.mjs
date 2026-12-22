@@ -1637,7 +1637,7 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
 // The labels read from the title and the place.
 {
   const { regionsOf, titleRoles, seniorityOf, townOf, workplaceEvidence } = await import("../api/_classify.js");
-  const { entry, relabel } = await import("../scripts/jobs.mjs");
+  const { payMeant, relabel } = await import("../scripts/jobs.mjs");
   const { analyzeLocation, endsOverseas } = await import("../lib/ats/ranking/location.js");
   const roleSlugs = new Set(JSON.parse(readFileSync("data/data.json", "utf8")).roles.map((r) => r.slug));
 
@@ -1698,6 +1698,19 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
   for (const office of ["Heroica Puebla de Zaragoza, Mexico", "Barcelona VE, Anzoátegui, Venezuela", "Malaga, Western Australia, Australia"])
     assert.equal(analyzeLocation([office]).locationClass, "other", office);
   assert.equal(analyzeLocation(["Zaragoza, Spain"]).locationClass, "spain");
+
+  for (const [min, max, currency, period, want] of [
+    [30, 50, "EUR", "year", [30000, 50000, "year"]], [null, 75, "EUR", "year", [null, 75000, "year"]], [35, null, "EUR", "year", [35000, null, "year"]],
+    [65, 75000, "EUR", "year", [65000, 75000, "year"]], [40000, 50000, "EUR", "month", [40000, 50000, "year"]], [0, 27000, "EUR", "year", [null, 27000, "year"]],
+    // A guess: an hour's pay, a slip of a digit, nothing at all.
+    [15, 15, "USD", "year", null], [10, 12, "EUR", "year", null], [50000, 570000, "EUR", "year", null], [0, 0, "EUR", "hour", null], [35, 50, "EUR", "month", null],
+    [30000, 45000, "EUR", "year", [30000, 45000, "year"]], [600, 600, "EUR", "month", [600, 600, "month"]], [12, 15, "EUR", "hour", [12, 15, "hour"]],
+    [32000, 220000, "USD", "year", [32000, 220000, "year"]],
+  ]) {
+    const read = payMeant({ min, max, currency, period });
+    assert.deepEqual(read && [read.min, read.max, read.period], want, `${min}-${max} ${currency} a ${period}`);
+    assert.deepEqual(payMeant(read), read);
+  }
 
   // A deploy that reuses the index reads them again and keeps the rest as stored.
   const stored = { id: "greenhouse:acme:1", company: "Acme", title: "Commissioning Engineer", location: "Leganés, Spain", location_classes: ["spain"],
