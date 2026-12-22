@@ -1,9 +1,11 @@
 name: guides
 
 # Writes the next guide of blog/BRIEF.md twice a week and opens its pull
-# request, which the maintainer reads and merges. Two jobs, so that what reads
-# the web cannot touch the repository: `write` has Claude and may only read,
-# and `propose`, with no model, opens the pull request.
+# request, which guides-merge.yml publishes when every check passes. Separate
+# jobs, so that what reads the web cannot touch the repository: `write` has
+# Claude and may only read, `propose`, with no model, opens the pull request
+# (as a draft when the second session still found problems), and the merge is
+# another workflow that runs main's code.
 #
 # Needs the secret CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`, good for a
 # year: runs count against the maintainer's Claude plan, with no bill of their
