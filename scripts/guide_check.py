@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""What a guide has to pass before anyone reads it, with no model involved.
+"""What a guide has to pass before it is published, with no model involved.
 
     python3 scripts/guide_check.py claude-conectores   # blog/claude-conectores/
 
-The guides are written by a model that reads web pages (guide_write.py), so
-this assumes the text may have been written by someone else: every address,
-package and command in it has to be one we know. blog/BRIEF.md says the same
-rules to the writer, and ci.yml runs this on a guide's pull request.
+The guides are written by a model that reads web pages (guide_write.py) and
+are published without a person reading them (guide_merge.py). So this assumes
+the text may have been written by someone else: every address, package and
+command in it has to be one we know. blog/BRIEF.md says the same rules to the
+writer, and ci.yml runs this on a guide's pull request.
 """
 
 from __future__ import annotations

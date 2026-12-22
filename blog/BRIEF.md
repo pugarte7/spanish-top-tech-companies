@@ -1,10 +1,10 @@
 # Writing a guide
 
-For whoever writes the next guide. `guides.yml` gives this to Claude on Tuesdays and Fridays, a second session checks the text against the official pages, and the maintainer reads the pull request and merges it. Leave out whatever you are not sure of.
+For whoever writes the next guide. `guides.yml` gives this to Claude on Tuesdays and Fridays, a second session checks the text against the official pages, and `guides-merge.yml` publishes it when every check passes. No person reads it before that, so leave out whatever you are not sure of.
 
 ## Topics, in order
 
-The next one is the first with no folder in `blog/` and no pull request, open or closed. When none is left, or two guides are waiting to be read, nothing is written.
+The next one is the first with no folder in `blog/` and no pull request, open or closed. When none is left, or two guides are waiting, nothing is written.
 
 1. `claude-conectores` Conectar un MCP a Claude en la web y en el móvil, con la búsqueda de empleo como ejemplo
 2. `chatgpt` Buscar trabajo con ChatGPT

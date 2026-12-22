@@ -1,5 +1,5 @@
 // The site's functions on AWS Lambda: one function behind CloudFront (edge.tf)
-// answers /mcp, /api/calls, /api/stars, /star and every address the bucket has
+// answers /mcp, /api/jobs, /api/calls, /api/stars, /star and every address the bucket has
 // no file for. Each file in api/ exports { fetch(request) } and returns a
 // Response, as any web server would call it; this turns the function URL's
 // event into that Request and the Response back.
@@ -12,6 +12,7 @@ import { timingSafeEqual } from "node:crypto";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { counter, increment } from "./client-errors.mjs";
 import calls from "../../api/calls.js";
+import jobs from "../../api/jobs.js";
 import mcp, { loadJobs } from "../../api/mcp.js";
 import { swipeResponse } from "../../api/_swipe.js";
 import moved from "../../api/moved.js";
@@ -62,6 +63,7 @@ function route(request, url) {
   const api = path.startsWith("/api/") ? path.replace(/\/$/, "") : path;
   if (/^\/(?:(?:api\/)?mcp|api\/mcp\/directory)\/?$/.test(path)) return mcp.fetch(request);
   if (api === "/api/swipe") return swipeResponse(request, () => loadJobs(url));
+  if (api === "/api/jobs") return jobs.fetch(request);
   if (api === "/api/calls") return calls.fetch(request);
   if (api === "/api/stars") return stars.fetch(request);
   const via = /^\/star(?:\/([^/]+)\/?)?$/.exec(path);
@@ -98,8 +100,9 @@ export async function answer(event, env = process.env) {
   if (!env.ORIGIN_SECRET || !same(String(sent["x-origin-secret"] ?? ""), env.ORIGIN_SECRET))
     return { statusCode: 403, headers: { "content-type": "text/plain; charset=utf-8" }, body: Buffer.from("Forbidden\n") };
   const method = event.requestContext?.http?.method ?? "GET";
-  // What the edge read of the viewer: the name asked for and the address.
-  const [host, ip] = String(sent["x-stc-edge"] ?? "").split(" ");
+  // What the edge read of the viewer: the name asked for, the address, and
+  // whether it asked for a stream, since CloudFront passes no Accept on.
+  const [host, ip, stream] = String(sent["x-stc-edge"] ?? "").split(" ");
   const headers = new Headers();
   for (const [name, value] of Object.entries(sent))
     if (!["x-origin-secret", "x-stc-edge", "x-real-ip", "host"].includes(name)) headers.set(name, value);
@@ -107,6 +110,7 @@ export async function answer(event, env = process.env) {
   // any other host, so analytics does not take the edge for the caller.
   if (headers.get("user-agent") === EDGE_AGENT) headers.delete("user-agent");
   if (ip) headers.set("x-real-ip", ip);
+  if (stream === "stream") headers.set("accept", "text/event-stream");
   const url = new URL(`https://${HOST.test(host ?? "") ? host : env.SITE_HOST}${event.rawPath || "/"}`);
   url.search = event.rawQueryString ? `?${event.rawQueryString}` : "";
   const body = method === "GET" || method === "HEAD" || event.body === undefined ? undefined

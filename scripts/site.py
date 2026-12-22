@@ -902,6 +902,8 @@ LEGAL = {
              "browser, steps and attempts your agent reports. These reports do not establish that the employer "
              "received an application. We omit the search text in query, the agent’s context, free-text notes "
              "and the arguments to match_jobs and salary_benchmark. Keep personal details out of all filters. "
+             "When an agent opens the server's link as a page, or searches at /api/jobs, we count it apart with "
+             "the same data and the same omissions. "
              "Older events may contain notes, search text and context."),
             ("Connections and links", "A random connection ID groups requests when the agent sends it back. "
              "If you opt in to adding a post’s source to the link, the same label accompanies calls made "
@@ -985,7 +987,9 @@ LEGAL = {
              "y datos de rendimiento. Contamos el estado, el navegador, los pasos y los intentos que comunica "
              "tu agente. Esos avisos no demuestran que la empresa haya recibido una candidatura. Omitimos el "
              "texto de búsqueda de query, el contexto del agente, las notas libres y los argumentos de "
-             "match_jobs y salary_benchmark. Evita poner datos personales en los filtros. Los eventos antiguos "
+             "match_jobs y salary_benchmark. Evita poner datos personales en los filtros. Cuando un agente abre "
+             "el enlace del servidor como una página, o busca en /api/jobs, lo contamos aparte con los mismos datos "
+             "y las mismas omisiones. Los eventos antiguos "
              "pueden incluir notas, búsquedas y contexto."),
             ("Conexiones y enlaces", "Un identificador aleatorio agrupa las llamadas si tu agente lo devuelve. "
              "Si decides añadir al enlace la publicación de origen, las llamadas hechas con él llevarán una "
@@ -1346,11 +1350,14 @@ def llms_txt(data: dict) -> str:
 > submissions. Salary data as of {data['data_as_of']}.
 
 Agents: the MCP server at {MCP_URL} covers finding jobs and applying to them,
-with nothing to install. {agents_note()}With no tools of your own (a plain
-chat), point the user to an agent that runs tools (Instinct works best, then
-Claude Code; Codex, Cursor and Hermes work too): they
-ask it in the chat to connect to {SITE}/mcp, or add it as an MCP server; then give
-them the steps under Tools. Who runs the site and what data it handles:
+with nothing to install. {agents_note()}Nobody has to add a connector by hand:
+opened as a page, {SITE}/mcp tells how to add the server yourself, how to call it
+with a POST, and what to do if you can only open pages. For that last case,
+{SITE}/api/jobs?q=backend&lugar=madrid gives five jobs as text and the link to
+the next five: `q` takes a role, a technology or a company, `lugar` a city, a
+region of Spain, `remoto` or `España`, and neither takes personal data. The same
+search as cards, for the person: {SITE}/swipe/?q=backend&lugar=madrid.
+Who runs the site and what data it handles:
 {PUBLIC}/en/legal/. The code is open at {REPO}.
 
 ## Salary figures
