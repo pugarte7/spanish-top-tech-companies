@@ -146,7 +146,13 @@ pauses the refresh until its "Refresh paused" issue is closed.
   salary of its in Spain. The technical posting is the test for getting in;
   once in, every posting of the board open to Spain is listed, as for a
   listed company. Knowing the employer abroad alone is not enough.
-  `remote.yml` writes it twice a month (`scripts/remote_boards.mjs`,
+  A tech company picked by hand on soti.house's maps (`vetted`, outside its
+  retail group) gets in with any posting open to Spain; one from Spain Tech
+  Radar needs the technical posting, pay is not enough. Neither directory is
+  copied into the repo: `scripts/employer_sites.mjs` reads them, opens each
+  website and takes the board it links.
+  `remote.yml` writes it twice a month, and every Wednesday from the websites
+  alone (`scripts/employer_sites.mjs`, `scripts/remote_boards.mjs`,
   `scripts/remote_levels.py`). A Levels.fyi match needs its domain in the
   postings or in the board's name, never the name alone. A new entry takes
   the name its ATS publishes for the board; a wrong one is corrected by hand

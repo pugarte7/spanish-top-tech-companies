@@ -375,6 +375,24 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   `entry()`): an office in Spain or remote work naming Spain or Europe,
   never a bare "Remote". Its pay is read as the crawl reads it, from the
   board's fields or the description.
+- Common Crawl names neither a board on the employer's own domain nor one on
+  an ATS outside `SOURCES`, and most Spanish employers have one of those.
+  `employer_sites.mjs` goes the other way: it reads the employers soti.house's
+  city maps and Spain Tech Radar (CC BY 4.0) name, opens each website and its
+  careers pages and takes the boards they link (`pageBoards()`), on any ATS
+  with an adapter. A site linking more than two boards is a portal. A board
+  whose postings, address or links do not name the website (`belongs()`) is
+  its parent's or a partner's: read all the same, under its ATS's name. About
+  one website in ten on the maps and one in thirty on the Radar links a board
+  the crawl reads; the rest have a mailbox, a form or an ATS with no adapter
+  (JOIN, ePreselec, Sesame). Rendering the pages in Chromium added 2%, so the
+  workflow does not.
+- The maps hold tech companies outside their retail group, so those need no
+  technical posting (`vetted`). The Radar also lists hospitals, hotels and
+  food makers, and takes an employer's name off GitHub: there the technical
+  posting is asked for, and the name to trust is the ATS's.
+- Bizneo and Viterbit serve a board on the employer's own subdomain, known by
+  their assets' host. On the main site the same mark is only a widget.
 - Lever refuses Common Crawl's robot, so its boards come from the older
   indexes in `OLDER`; Ashby's and Greenhouse's are read there too. The European
   Greenhouse answers at the same API; Lever's is asked when the other says 404.
@@ -405,8 +423,7 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   kept even with no posting in Spain that day ("dormant").
 - A posting on another company's account goes to the listed company its
   brand names (`ownerOf`): Glovo posts on Delivery Hero's SmartRecruiters.
-- No adapter yet: Avature, Deel's boards, Personio, Jobvite, TalentClue,
-  Beamery. Most companies still without a board run one of those or a site of
+- No adapter yet: Beamery, JOIN, ePreselec, Sesame. Most companies still without a board run one of those or a site of
   their own.
 
 ### Browser Use Cloud

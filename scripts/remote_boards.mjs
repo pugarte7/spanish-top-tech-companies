@@ -12,6 +12,11 @@
 //   node scripts/remote_boards.mjs --ats ashby,lever
 //   node scripts/remote_boards.mjs --limit 50         # per ATS, to try it out
 //   node scripts/remote_boards.mjs --minutes 60       # stop reading after an hour
+//   node scripts/remote_boards.mjs --only-sites       # only employer_sites.mjs's boards
+//
+// scripts/employer_sites.mjs adds the boards that employers in Spain link from
+// their own websites, on any ATS the crawl reads (--sites). They are read
+// first, and the ones on file again every run.
 //
 // No ATS publishes a directory of its customers, so the boards come from
 // Common Crawl's URL index: every path under jobs.ashbyhq.com names one. The
@@ -35,6 +40,7 @@ import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { gunzipSync } from "node:zlib";
+import { belongs } from "./employer_sites.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CC = "https://data.commoncrawl.org/cc-index/collections";
@@ -187,8 +193,8 @@ export function notHeld(candidates, boards) {
 
 /** Milliseconds between two boards of an ATS that gives each board its own
  * host, where the polite client's interval per host slows nothing down:
- * Personio refuses a few hundred boards read as fast as they answer. */
-const BOARD_INTERVAL_MS = { personio: 1000, bamboohr: 400 };
+ * Personio and Factorial refuse boards read as fast as they answer. */
+const BOARD_INTERVAL_MS = { personio: 1000, bamboohr: 400, workable: 2500, factorial: 1000 };
 /** How long one board may take. */
 const BOARD_MS = 120_000;
 
@@ -206,7 +212,12 @@ export function cause(error) {
 /** "gone 1020, refused 429 3", the commonest first. */
 export const causes = (missed) => [...missed].sort((a, b) => b[1] - a[1]).map(([why, n]) => `${why} ${n}`).join(", ");
 
-async function probe(kind, boards, ats, toEntry, wanted, log, deadline) {
+/** What a board on file or read off a website says beside its name: the
+ * options its adapter needs. */
+const OPTIONS = ["region", "query", "country"];
+export const optionsOf = (entry) => Object.fromEntries(OPTIONS.filter((o) => entry?.[o]).map((o) => [o, entry[o]]));
+
+async function probe(kind, boards, ats, toEntry, wanted, log, deadline, sites = new Map()) {
   const adapter = ats.adapterFor(kind);
   const found = [];
   const missed = new Map();
@@ -224,7 +235,8 @@ async function probe(kind, boards, ats, toEntry, wanted, log, deadline) {
     // A board given up on asks for nothing more.
     let live = true;
     try {
-      const company = ats.CompanySchema.parse({ name: board, ats: kind, board, active: true });
+      const site = sites.get(key({ ats: kind, board }));
+      const company = ats.CompanySchema.parse({ name: site?.name ?? board, ats: kind, board, ...optionsOf(site), active: true });
       const jobs = await Promise.race([
         adapter.listJobs(company, new Date().toISOString(), { wanted: (job) => live && wanted(job) }),
         new Promise((_, reject) => setTimeout(() => {
@@ -235,7 +247,13 @@ async function probe(kind, boards, ats, toEntry, wanted, log, deadline) {
       strikes = 0;
       read += 1;
       const verdict = judge(jobs, (job) => toEntry(job, { name: board, ats: kind, board, remote: true }));
-      if (verdict.open) found.push({ ats: kind, board, ...verdict });
+      // A website may link its parent's board, its new brand's or a partner's:
+      // an employer all the same, under the name its ATS gives it.
+      const own = site?.web && (site.onFile || belongs(site, board, jobs));
+      if (site?.web && !own) log(`${kind} ${board}: linked from ${site.web}, another employer's`);
+      if (verdict.open) found.push({ ats: kind, board, ...optionsOf(site), ...(own ? { name: site.name, web: site.web } : {}),
+                                     ...(site?.from ? { from: site.from } : {}),
+                                     ...(own && site.vetted ? { vetted: true } : {}), ...verdict });
     } catch (error) {
       const why = cause(error);
       missed.set(why, (missed.get(why) ?? 0) + 1);
@@ -253,7 +271,8 @@ async function probe(kind, boards, ats, toEntry, wanted, log, deadline) {
   return { found, read, missed, complete: true };
 }
 
-const key = (entry) => `${entry.ats}:${String(entry.board).toLowerCase()}`;
+// Factorial serves a board on .es and .com alike; two entries on file say .es.
+const key = (entry) => `${entry.ats}:${String(entry.board).toLowerCase().replace(/\.factorial\.es$/, ".factorial.com")}`;
 
 async function main() {
   const { values } = parseArgs({ options: {
@@ -265,6 +284,8 @@ async function main() {
     data: { type: "string", default: join(ROOT, "data/data.json") },
     remote: { type: "string", default: join(ROOT, "data/remote-boards.json") },
     none: { type: "string", default: join(ROOT, "data/remote-boards-none.json") },
+    sites: { type: "string", default: join(ROOT, ".cache/remote/sites.json") },
+    "only-sites": { type: "boolean", default: false },
     cache: { type: "string", default: join(ROOT, ".cache/remote") },
     out: { type: "string", default: join(ROOT, ".cache/remote/candidates.json") },
   } });
@@ -272,14 +293,15 @@ async function main() {
   process.env.ATS_MIN_INTERVAL_MS ??= "700";
   process.env.ATS_LOG_LEVEL ??= "error";
   process.env.ATS_USER_AGENT ??= UA;
-  const kinds = values.ats.split(",").map((s) => s.trim()).filter((s) => SOURCES[s]);
+  const crawled = values.ats.split(",").map((s) => s.trim()).filter((s) => SOURCES[s]);
   mkdirSync(values.cache, { recursive: true });
 
-  const collections = (await (await fetchRetry("https://index.commoncrawl.org/collinfo.json")).json())
+  const onlySites = values["only-sites"];
+  const collections = onlySites ? [] : (await (await fetchRetry("https://index.commoncrawl.org/collinfo.json")).json())
     .slice(0, Number(values.indexes)).map((c) => c.id);
-  const boards = Object.fromEntries(kinds.map((kind) => [kind, new Set()]));
-  const older = kinds.filter((kind) => SOURCES[kind].older);
-  const reads = [...collections.map((collection) => [collection, kinds]),
+  const boards = Object.fromEntries(crawled.map((kind) => [kind, new Set()]));
+  const older = onlySites ? [] : crawled.filter((kind) => SOURCES[kind].older);
+  const reads = [...collections.map((collection) => [collection, crawled]),
                  ...(older.length ? OLDER.filter((c) => !collections.includes(c)).map((c) => [c, older]) : [])];
   for (const [collection, asked] of reads) {
     const found = await boardsIn(collection, asked, values.cache);
@@ -292,12 +314,18 @@ async function main() {
   const own = JSON.parse(readFileSync(values.boards, "utf8"));
   const listed = new Set(Object.values(own).map(key));
   const onFile = existsSync(values.remote) ? Object.values(JSON.parse(readFileSync(values.remote, "utf8"))) : [];
-  for (const entry of onFile) boards[entry.ats]?.add(entry.board);
+  const linked = existsSync(values.sites) ? JSON.parse(readFileSync(values.sites, "utf8")) : [];
+  // A board read off a website may be on any ATS; on file, it is read again
+  // like the rest.
+  const sites = new Map([...linked, ...(onlySites ? [] : onFile.map((entry) => ({ ...entry, onFile: true })))]
+    .map((site) => [key(site), site]));
+  for (const site of sites.values()) (boards[site.ats] ??= new Set()).add(site.board);
   const turnedDown = existsSync(values.none) ? Object.entries(JSON.parse(readFileSync(values.none, "utf8"))) : [];
   for (const [id, day] of turnedDown) {
     const at = id.indexOf(":");
-    if (day !== "no") boards[id.slice(0, at)]?.add(id.slice(at + 1));
+    if (day !== "no" && !onlySites) boards[id.slice(0, at)]?.add(id.slice(at + 1));
   }
+  const kinds = Object.keys(boards).filter((kind) => boards[kind].size);
 
   const { loadAts, entry, openToSpain, SPAIN_CLASSES } = await import(pathToFileURL(join(ROOT, "scripts/jobs.mjs")).href);
   const ats = await loadAts();
@@ -309,9 +337,12 @@ async function main() {
   const wanted = (job) => Boolean(openToSpain(job, ats.location.analyzeLocation)?.some((c) => SPAIN_CLASSES.has(c)));
   const deadline = Date.now() + Number(values.minutes) * 60_000;
   const results = await Promise.all(kinds.map(async (kind) => {
-    let list = rotated([...boards[kind]].filter((board) => !listed.has(key({ ats: kind, board }))).sort());
+    // The websites' boards go first, so a run cut short has read them.
+    const named = (board) => Boolean(sites.get(key({ ats: kind, board }))?.web);
+    const unlisted = [...boards[kind]].filter((board) => !listed.has(key({ ats: kind, board }))).sort();
+    let list = [...unlisted.filter(named), ...rotated(unlisted.filter((board) => !named(board)))];
     if (values.limit) list = list.slice(0, Number(values.limit));
-    const result = await probe(kind, list, ats, toEntry, wanted, log, deadline);
+    const result = await probe(kind, list, ats, toEntry, wanted, log, deadline, sites);
     log(`${kind}: ${result.read} of ${list.length} boards read, ${result.found.length} candidates`
         + (result.missed.size ? `; not read: ${causes(result.missed)}` : ""));
     return { kind, ...result, asked: list.length };
@@ -321,7 +352,7 @@ async function main() {
     indexes: reads.map(([collection]) => collection),
     // An ATS cut short, or a trial run, says nothing about the boards it did
     // not reach: remote_levels.py ages nobody out on it.
-    incomplete: results.filter((r) => !r.complete || values.limit).map((r) => r.kind),
+    incomplete: results.filter((r) => !r.complete || values.limit || onlySites).map((r) => r.kind),
     read: Object.fromEntries(results.map((r) => [r.kind, r.read])),
     boards: notHeld(results.flatMap((r) => r.found), own),
   };
