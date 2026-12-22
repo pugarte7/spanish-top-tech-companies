@@ -474,7 +474,7 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const cloud = await import("../lib/ats/sources/browser-use.js");
+  const cloud = await import("../lib/ats/sources/browser.js");
   cloud.stopOnSignals();
   try {
     await main();

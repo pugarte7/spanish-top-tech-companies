@@ -85,7 +85,7 @@ jobs:
       - name: Job index
         run: |
           node tests/jobs.test.mjs
-          node --test tests/browser-use.test.mjs tests/apply-page.test.mjs
+          node --test tests/browser-use.test.mjs tests/camoufox.test.mjs tests/apply-page.test.mjs
 
       - name: Board readers
         run: node tests/readers.test.mjs

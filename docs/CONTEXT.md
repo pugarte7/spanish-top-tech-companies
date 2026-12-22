@@ -514,8 +514,34 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - No adapter yet: Beamery, JOIN, ePreselec, Sesame. Most companies still without a board run one of those or a site of
   their own.
 
+### Camoufox
+
+A Firefox with a normal person's fingerprint, opened on the runner
+(`lib/ats/sources/camoufox.js`). The project was renamed
+[Camoucat](https://github.com/daijro/camoucat) in December 2026 and the npm
+package `camoufox` is only a pointer to `camoucat`, which pins the browser
+release it was tested with. `.github/actions/camoufox` installs the X and GTK
+libraries and Xvfb, keeps the 1.3 GB download in the Actions cache, opens the
+browser once (`scripts/camoufox_check.mjs`) and sets `ATS_CAMOUFOX=1`. If any
+of that fails the run gets a warning with the reason and reads as before.
+
+`deploy.yml` (only when it crawls), `boards.yml` and `remote.yml` use it. One
+browser per run, a context per host, eight tabs at most, a window on a private
+display. No site's cookies reach another. It is reopened if it closes, four
+times at most. The launcher's telemetry is turned off. The same per-host
+interval applies as to plain requests, and a 429 is waited out.
+
+Workday answers 429 to every plain request from some runners and none from
+others, and lets Camoufox through from the same address: its hosts stay out
+of `data/browser-hosts.json`, and a run that finds one refusing reads it
+through the browser from then on. That list is for sites that refuse every
+runner, such as Viterbit's.
+
+`node --test tests/camoufox.test.mjs` uses a stand-in for the browser.
+
 ### Browser Use Cloud
 
+It comes behind Camoufox, for the hosts that refuse the runner's address.
 `deploy.yml` and `boards.yml` pass the optional Actions secret
 `BROWSER_USE_API_KEY` to the crawl and board discovery. A full-access key
 provides the CDP URL. Without one, ordinary HTTP and local `--render` still

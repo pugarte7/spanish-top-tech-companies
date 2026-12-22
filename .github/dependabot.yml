@@ -8,3 +8,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Camoufox (the camoucat package) drives its Firefox with playwright-core
+    # under 1.63. Raise the two together.
+    ignore:
+      - dependency-name: playwright-core
+        versions: [">=1.63"]

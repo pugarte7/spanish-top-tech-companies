@@ -23,10 +23,11 @@
 // 2026-11-05: "porque tenemos que hacer el rastreo de ofertas cada vez que
 // hacemos un deploy?"). An older or unreadable index means a crawl. It never
 // fails the build. A host that refuses is retried with growing waits and slowed down;
-// with BROWSER_USE_API_KEY, one still refusing (a bot wall, a rate limit,
-// Cloudflare's challenge) gets one more try in a Browser Use cloud browser,
-// and the hosts in data/browser-hosts.json are read there from the start
-// (lib/ats/sources/browser-use.js). The log names the hosts that needed it.
+// one still refusing (a bot wall, a rate limit, Cloudflare's challenge) gets
+// one more try in a browser, and the hosts in data/browser-hosts.json are read
+// there from the start (lib/ats/sources/browser.js: Camoufox with
+// ATS_CAMOUFOX=1, then Browser Use with BROWSER_USE_API_KEY). The log names
+// the hosts that needed it.
 // A board that still fails is counted under boards.issues, and its postings
 // in production's previous jobs.json are carried over unchanged for up to a
 // week (boards.stale, boards.stale_since); a board that answers 404 or with
@@ -39,7 +40,7 @@
 // `forms` holds each distinct list of fields once, and a posting on such a
 // site carries `form` (its place in that list) and `form_read` (the day it was
 // read). Each form is read once, the first day its posting is in the index,
-// through the cloud browser; after that production's previous jobs.json keeps
+// through the browser; after that production's previous jobs.json keeps
 // it. Only Viterbit's application page has a reader (api/_viterbit.js).
 //
 // A posting whose board gives no date carries `seen`, the day it first appeared
@@ -50,7 +51,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import * as cloud from "../lib/ats/sources/browser-use.js";
+import * as cloud from "../lib/ats/sources/browser.js";
 import { updateHistory } from "../api/_history.js";
 import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
@@ -90,8 +91,8 @@ const DEFAULTS = {
   pause: 30,
   // Hosts read side by side; each host still gets one request at a time.
   concurrency: 16,
-  // Hosts that refuse the build's address, read through the cloud browser
-  // from the first request when BROWSER_USE_API_KEY is set.
+  // Hosts that refuse the build's plain requests, read through a browser
+  // from the first one where there is any.
   browser: "data/browser-hosts.json",
 };
 
@@ -840,8 +841,8 @@ async function main() {
     const direct = existsSync(opts.browser) ? JSON.parse(readFileSync(opts.browser, "utf8")) : [];
     cloud.readDirectly(direct);
     log(cloud.browserEnabled()
-      ? `Browser Use on (Spain): ${direct.length} hosts read through it, any other that refuses tried there`
-      : "cloud browser off (no BROWSER_USE_API_KEY): hosts that refuse fail as before");
+      ? `browser on (${cloud.browserNames()}): ${direct.length} hosts read through it, any other that refuses tried there`
+      : "no browser (no ATS_CAMOUFOX, no BROWSER_USE_API_KEY): hosts that refuse fail");
     const result = await crawl(boardsList, data, await loadAts(), opts);
     const learned = cloud.learnedBrowserHosts();
     if (learned.length) log(`  refused plain requests, answered the browser (for ${opts.browser}): ${learned.join(", ")}`);

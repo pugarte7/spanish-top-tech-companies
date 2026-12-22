@@ -180,7 +180,7 @@ async function main() {
     .filter((_, i) => i % parts === part);
   if (values.limit) list = list.slice(0, Number(values.limit));
 
-  // A site that refuses is not worth the cloud browser, whose minutes are billed.
+  // A site that refuses is not worth a browser.
   const fetchPage = (url) => fetchText(url, { retries: 0, timeoutMs: 12_000, maxBytes: 4 * 1024 * 1024, browser: false }).catch(() => null);
   const found = new Map();
   let next = 0;

@@ -12,6 +12,7 @@ import { carryOver, crawl, stampSeen, storeForms, fresh, isIndex, loadAts, owner
 import { KEYWORDS } from "../api/_classify.js";
 
 delete process.env.BROWSER_USE_API_KEY;
+delete process.env.ATS_CAMOUFOX;
 process.env.ATS_MIN_INTERVAL_MS = "0";
 process.env.ATS_LOG_LEVEL = "error";
 
@@ -1446,7 +1447,7 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
 
 // --- Cloudflare's challenge and the cloud browser ---------------------------------
 {
-  const { isChallenge, browserEnabled } = await import("../lib/ats/sources/browser-use.js");
+  const { isChallenge, browserEnabled } = await import("../lib/ats/sources/browser.js");
   const res = (status, headers) => new Response("", { status, headers });
   assert.ok(isChallenge(res(403, { "cf-mitigated": "challenge" })));
   assert.ok(isChallenge(res(403, { server: "cloudflare", "server-timing": 'chlray;desc="a5dfefc7393b013e"' })));
