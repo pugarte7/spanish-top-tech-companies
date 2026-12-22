@@ -364,8 +364,18 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - A host answering 402/403/405/429/503 or 5xx is throttling: its boards are
   retried with backoff and after five refusals in a row the host is left for
   the run. A board that still fails keeps its postings from production's
-  previous index for up to seven days (`boards.stale`). A board that
-  answered keeps nothing: an empty list is a success and a 404 means gone.
+  previous index for up to seven days (`boards.stale`), if a person can still
+  open them. A board that answered keeps nothing: an empty list is a success
+  and a 404 means gone.
+- `lib/ats/applyPage.js` tells a site that is down from one that refuses this
+  reader. It opens up to three postings of each board carried over, the newest
+  first, 30 seconds apart; one attempt that is not a failure for everyone
+  settles it. A board that answered the crawl with a 401, 403 or 429 is not
+  asked again. A connection the server drops or leaves without an answer is
+  taken as a refusal, since bot walls do both. What is down goes to
+  `boards.down` with the day it was last read, `job_questions` says so for its
+  postings, and `job_changes` reports them as reopened when they return. A
+  push deploy, which reuses production's index, makes the same check.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys

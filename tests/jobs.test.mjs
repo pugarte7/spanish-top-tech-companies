@@ -423,7 +423,7 @@ const perRole = Object.values(brief.roles);
 assert.ok(perRole.length && perRole.every((n, i) => n > 0 && n <= brief.postings && (!i || n <= perRole[i - 1])));
 
 let answer = { status: 200, body: JSON.stringify(fixture) };
-const server = createServer((req, res) => { res.writeHead(answer.status); res.end(answer.body); });
+const server = createServer((req, res) => { res.writeHead(req.url === "/shut" ? 500 : answer.status); res.end(answer.body); });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const previous = `http://127.0.0.1:${server.address().port}/api/v1/jobs.json`;
 const script = (...args) => new Promise((resolve, reject) => {
@@ -438,12 +438,20 @@ assert.deepEqual(JSON.parse(readFileSync(join(tmp, "kept.json"), "utf8")), fixtu
 // A board that fails (here one with no adapter, so nothing touches the
 // network) gets its postings from production's index, and the run says so.
 writeFileSync(join(tmp, "boards.json"), JSON.stringify({ companies: [{ name: "Nowhere", ats: "nope", board: "x" }] }));
-const nowhere = { ...fixture.jobs[0], id: "nope:x:1", company: "Nowhere" };
+const nowhere = { ...fixture.jobs[0], id: "nope:x:1", company: "Nowhere", url: previous };
 answer = { status: 200, body: JSON.stringify({ ...fixture, generated_at: new Date().toISOString(), jobs: [nowhere] }) };
 await script("--boards", join(tmp, "boards.json"), "--data", "data/data.json", "--out", join(tmp, "stale.json"));
 const stale = JSON.parse(readFileSync(join(tmp, "stale.json"), "utf8"));
 assert.deepEqual(stale.jobs, [nowhere]);
 assert.deepEqual([stale.boards.failed, stale.boards.stale, Object.keys(stale.boards.stale_since)], [1, 1, ["nope:x"]]);
+// The same board with its postings on a site that is down: they leave at once, in a crawl and in a push deploy.
+const shut = { ...nowhere, url: `http://127.0.0.1:${server.address().port}/shut` };
+answer = { status: 200, body: JSON.stringify({ ...fixture, generated_at: new Date().toISOString(), jobs: [shut, fixture.jobs[1]],
+  boards: { ...fixture.boards, stale: 1, stale_since: { "nope:x": "2026-11-01T04:20:00Z" } } }) };
+await script("--reuse", "36", "--pause", "0", "--out", join(tmp, "shut.json"));
+const without = JSON.parse(readFileSync(join(tmp, "shut.json"), "utf8"));
+assert.deepEqual(without.jobs, [fixture.jobs[1]]);
+assert.deepEqual([without.boards.stale, without.boards.down], [0, { "nope:x": "2026-11-01T04:20:00Z" }]);
 answer = { status: 500, body: "" };
 await script("--boards", join(tmp, "boards.json"), "--data", "data/data.json", "--out", join(tmp, "empty.json"));
 assert.ok(!existsSync(join(tmp, "empty.json")), "no board read and none carried over: no index");
@@ -1194,7 +1202,25 @@ assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3"
   assert.deepEqual(rendered, [], "no browser when the HTML links a board");
 }
 // --- Remote boards: employers with no salary in Spain on file ---------------
-const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
+const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, probe: probeBoards, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
+// An ATS that says how long to wait is asked again after that, from the board it
+// refused; one whose wait outlasts the run stops it as any refusal does.
+{
+  const { retryAfterMs } = await import("../lib/ats/sources/http.js");
+  assert.deepEqual([retryAfterMs("502"), retryAfterMs("Thu, 01 Jan 1970 00:01:00 GMT", 0), retryAfterMs(null), retryAfterMs("soon")],
+                   [502000, 60000, undefined, undefined]);
+  const asked = [], lines = [];
+  let refusals = 1;
+  const fake = { CompanySchema: { parse: (c) => c }, adapterFor: () => ({ listJobs: async ({ board }) => {
+    asked.push(board);
+    if (board === "b" && refusals-- > 0) throw Object.assign(new Error("HTTP 429"), { code: "retryable_http", details: { status: 429, retryAfterMs: 20 } });
+    return [];
+  } }) };
+  const realTimer = globalThis.setTimeout;
+  globalThis.setTimeout = (run, ms, ...rest) => realTimer(run, Math.min(ms, 1), ...rest);
+  const run = await probeBoards("gem", ["a", "b", "c"], fake, () => null, () => true, (line) => lines.push(line), Date.now() + 60_000).finally(() => { globalThis.setTimeout = realTimer; });
+  assert.deepEqual([asked, run.read, run.complete, lines.length], [["a", "b", "b", "c"], 3, true, 1]);
+}
 assert.deepEqual([{ code: "not_found" }, { code: "timeout" }, { code: "retryable_http", details: { status: 429 } },
                   { code: "http_error", details: { status: 403 } }, new TypeError("no jobs")].map(cause),
                  ["gone", "timeout", "refused 429", "refused 403", "unread TypeError"],
