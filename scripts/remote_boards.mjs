@@ -57,15 +57,17 @@ export const SOURCES = {
   smartrecruiters: { prefixes: ["com,smartrecruiters,jobs)/", "com,smartrecruiters,careers)/"], in: "path" },
   recruitee: { prefixes: ["com,recruitee,"], in: "host" },
   bamboohr: { prefixes: ["com,bamboohr,"], in: "host" },
-  personio: { prefixes: ["de,personio,jobs,", "com,personio,jobs,"], in: "host" },
+  personio: { prefixes: ["de,personio,jobs,", "com,personio,jobs,"], in: "host", older: true },
   pinpoint: { prefixes: ["com,pinpointhq,"], in: "host", board: (slug) => `${slug}.pinpointhq.com` },
   rippling: { prefixes: ["com,rippling,ats)/"], in: "path" },
   gem: { prefixes: ["com,gem,jobs)/"], in: "path" },
-  factorial: { prefixes: ["com,factorial,", "es,factorial,"], in: "host", board: (slug) => `${slug}.factorial.com` },
+  factorial: { prefixes: ["com,factorial,", "es,factorial,", "com,factorialhr,", "es,factorialhr,"], in: "host",
+               older: true, board: (slug) => `${slug}.factorial.com` },
 };
 /** Indexes read too for the ATS marked `older`. Lever refuses Common Crawl's
  * robot and Ashby's pages are crawled less than they were, so the newest
- * indexes name few or none of their boards. */
+ * indexes name few or none of their boards; Factorial's and Personio's differ
+ * a lot from one index to the next. */
 export const OLDER = ["CC-MAIN-2026-34", "CC-MAIN-2025-26", "CC-MAIN-2024-51", "CC-MAIN-2024-26"];
 const NOT_A_BOARD = new Set(["embed", "api", "v1", "jobs", "job_app", "job_board", "boards", "careers", "www", "j",
                              "robots.txt", "favicon.ico", "sitemap.xml", "app", "assets", "static"]);
