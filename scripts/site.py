@@ -664,7 +664,8 @@ def job_boards(data: dict, cells: dict) -> dict:
         if (entry["ats"], entry["board"].lower()) in boards_taken or name.casefold() in names_taken:
             continue
         out.append({"name": name, "ats": entry["ats"], "board": entry["board"],
-                    "remote": True, "tags": ["remote"]})
+                    "remote": True, "tags": ["remote"],
+                    **{k: entry[k] for k in ("region", "query", "country") if entry.get(k)}})
     return {"version": 1, "data_as_of": data["data_as_of"],
             "companies": sorted(out, key=lambda e: e["name"].casefold())}
 

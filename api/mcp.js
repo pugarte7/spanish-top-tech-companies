@@ -36,7 +36,7 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.12.1" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.12.2" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -128,7 +128,7 @@ const TOOLS = {
   find_jobs: {
     define: (data) => ({ title: "Open job postings", _meta: jobsUI,
       description: "Open postings at the companies on this site, and at employers with no salaries here " +
-                   "that post work open to Spain and have a technical role among it, state its pay or have a " +
+                   "that post work open to Spain and are tech companies, have a technical role among it, state its pay or have a " +
                    "salary in Spain on Levels.fyi, " +
                    "from their public job boards " +
                    "(Greenhouse, Lever, Ashby, Workday and others), refreshed daily. Filter by text, " +
@@ -1997,7 +1997,7 @@ export function applicationGuide(args = {}, env = {}) {
     "either, give the person the document at the end of the session to paste back next time.";
   return {
     summary: "find_jobs searches the daily index of open postings at the companies on this site and at " +
-      "employers with no salaries here that post work open to Spain and have a technical role among " +
+      "employers with no salaries here that post work open to Spain and are tech companies, have a technical role among " +
       "it, state its pay or have a salary in Spain on Levels.fyi; " +
       "job_questions reads one posting's application form live from its board; this guide is the " +
       "procedure. Keep the person's details with the agent in a " +
