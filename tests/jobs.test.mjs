@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { carryOver, crawl, stampSeen, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
 import { KEYWORDS } from "../api/_classify.js";
 
+delete process.env.BROWSER_USE_API_KEY;
 process.env.ATS_MIN_INTERVAL_MS = "0";
 process.env.ATS_LOG_LEVEL = "error";
 
@@ -715,9 +716,6 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   const { jobLocationClasses } = await import("../lib/ats/ranking/location.js");
   const posted = [];
   const API = {
-    "https://cg-jobstream-api.azurewebsites.net/api/job-search": { count: 1, data: [
-      { id: "1-es_ES_SAPBTP", title: "Senior Data Engineer", location: "Valencia", country_code: "es-es",
-        description: "<p>Data</p>", apply_job_url: "https://careers.capgemini.com/job/1/", indexed_at: "2026-10-28T17:11:57.000Z" }] },
     "https://www.sage.com/api/sagedotcom/careersearch/getcareersearchdata/": { vacancies: { TotalSize: 2, Records: [
       { Id: "VN1", Name: "Director of Engineering", Url: "https://sagehr.example/apply?vacancyNo=VN1",
         OfficeLocation: "Barcelona", Country: "Spain", ActiveDate: "2026-11-05", Description: "x" },
@@ -756,9 +754,6 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   const read = (name, ats, board) =>
     adapterFor(ats).listJobs(CompanySchema.parse({ name, ats, board }), "2026-11-09T00:00:00Z");
   const inSpain = (jobs) => jobs.filter((j) => jobLocationClasses(j).some((c) => ["spain", "remote-spain", "remote-europe"].includes(c)));
-  const cap = await read("Capgemini", "jsonapi", "capgemini-es");
-  assert.deepEqual(cap.map((j) => [j.title, j.locationsRaw, j.url]),
-                   [["Senior Data Engineer", ["Valencia, Spain"], "https://careers.capgemini.com/job/1/"]]);
   const sage = await read("Sage", "jsonapi", "sage");
   assert.deepEqual(inSpain(sage).map((j) => j.externalId), ["VN1"], "Sage lists every country; Spain is filtered after");
   const sd = await read("Schwarz Digits", "jsonapi", "schwarz-digits");
@@ -819,6 +814,26 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200 });
 };
 const sfCompany = (name, board) => ({ name, ats: "successfactors", board, query: "", tier: "B", tags: [] });
+// Capgemini splits its Spain results by posting locale. A vacancy in two lists is one job.
+{
+  const { adapterFor } = await import("../lib/ats/sources/registry.js");
+  const board = { name: "Capgemini", ats: "jsonapi", board: "capgemini-es" };
+  const host = "https://careers.capgemini.com";
+  const list = (locale) => `${host}/search/?q=&locationsearch=Spain&locale=${locale}&sortColumn=sort_title&sortDirection=asc`;
+  for (const [locale, id] of [["es_ES", "100001"], ["en_US", "200002"], ["en_GB", "300003"]]) {
+    SF[list(locale)] = `Resultados <b>1 – 1</b> de <b>1</b>${sfRow(id, "Data Engineer", "Valencia, ES")}`;
+    SF[`${host}/job/Madrid-${id}/${id}/`] = `<script data-company-job-code="${id.slice(0, 3)}-${locale}"></script>
+      <span itemprop="description">Build pipelines.</span>`;
+  }
+  SF[list("en_US")] = SF[list("en_US")].replace("de <b>1", "de <b>2") + sfRow("100001", "Data Engineer", "Valencia, ES");
+  const jobs = await adapterFor(board.ats).listJobs(board, "2026-12-22T00:00:00Z");
+  assert.deepEqual(jobs.map((j) => [j.ats, j.board, j.externalId]), [
+    ["jsonapi", "capgemini-es", "100-es_ES_SAPBTP"], ["jsonapi", "capgemini-es", "200-en_US_SAPBTP"],
+    ["jsonapi", "capgemini-es", "300-en_GB_SAPBTP"]], "keep the old job IDs and all three locales");
+  assert.deepEqual([jobs[0].title, jobs[0].locationsRaw, jobs[0].url, jobs[0].descriptionText],
+                   ["Data Engineer", ["Valencia, Spain"], `${host}/job/Madrid-100001/100001/`, "Build pipelines."]);
+  assert.ok(sfSeen.every(([url]) => new URL(url).origin === host));
+}
 // Only the first posting page is read; the others keep what the table says.
 process.env.ATS_SUCCESSFACTORS_MAX_DETAILS = "1";
 const sfJobs = await sf.successfactorsAdapter.listJobs(sfCompany("Acme", "careers.acme.example"), "2026-11-09T00:00:00Z");
@@ -886,6 +901,57 @@ assert.deepEqual([phenomJobs[0].descriptionText, phenomJobs[1].descriptionText],
 assert.equal(phenomJobs[0].workplaceType, "hybrid");
 assert.equal(phenomJobs[0].postedAt, "2026-10-13T00:00:00.000Z");
 assert.match(phenomJobs[0].applyUrl, /myworkdayjobs\.com/);
+// iCIMS took Career Sites offline on 17 Dec. Read each board once while it
+// reports a major outage, including any employer already back online.
+{
+  const savedFetch = globalThis.fetch, savedNow = Date.now;
+  const portal = (host) => careerSite(host.endsWith(".icims.com") ? "icimsclassic" : "icims", host);
+  const companies = ["careers.keysight.com", "empty.example", "missing.example", "down.icims.com",
+                     "offline.icims.com", "redirect.example"].map(portal);
+  let status = "major_outage", checks = 0, requests = 0;
+  let time = savedNow() - 3 * 3600_000;
+  Date.now = () => time;
+  globalThis.fetch = async (url, init) => {
+    if (url === "https://statuspage.icims.com/api/v2/components.json") {
+      checks++;
+      if (status === "unknown") return new Response("status unreadable", { status: 503 });
+      return Response.json({ components: [{ name: "Career Sites", status }, { name: "Video Studio", status: "major_outage" }] });
+    }
+    requests++;
+    switch (new URL(url).hostname) {
+      case "empty.example": return Response.json({ jobs: [], totalCount: 0 });
+      case "missing.example": return new Response("", { status: 404 });
+      case "down.icims.com": return new Response("<h1>Temporarily unavailable</h1>");
+      case "offline.icims.com": throw new TypeError("fetch failed");
+      case "redirect.example": return Response.redirect("https://elsewhere.example/");
+      default: return savedFetch(url, init);
+    }
+  };
+  try {
+    const run = await crawl({ companies }, data, await loadAts(), fast);
+    assert.deepEqual([checks, requests, run.retries], [1, companies.length, 0], "one shared status check, no retries or foreign redirects");
+    assert.deepEqual(run.index.boards.issues, { "icims:provider_outage": 2, "icims:source_host_not_allowed": 1,
+                                               "icimsclassic:provider_outage": 2 });
+    assert.equal(run.index.jobs.length, 2, "a board that has recovered is read as usual");
+    const id = "icims:missing.example:42";
+    const prior = { ...previousIndex, jobs: [old(id, "Missing", "Engineer")] };
+    const kept = carryOver(run.index, run.failures, prior, Date.parse(prior.generated_at) + 6 * 86400_000);
+    assert.equal(kept.boards.stale_since["icims:missing.example"], prior.generated_at);
+    const expired = carryOver(run.index, run.failures, kept, Date.parse(prior.generated_at) + 8 * 86400_000);
+    assert.ok(!expired.jobs.some((j) => j.id === id), "an outage does not extend the seven-day limit");
+
+    for (status of ["operational", "unknown"]) {
+      time += 3600_000;
+      const back = await crawl({ companies: companies.slice(1, 3) }, data, await loadAts(), fast);
+      assert.deepEqual(back.index.boards.issues, { "icims:not_found": 1 }, "empty and 404 are authoritative without a confirmed outage");
+      assert.equal(back.index.boards.failed, 1);
+    }
+    assert.equal(checks, 3, "the status expires even when the process lives on");
+  } finally {
+    globalThis.fetch = savedFetch;
+    Date.now = savedNow;
+  }
+}
 const icimsJobs = await adapterFor("icims").listJobs(careerSite("icims", "careers.keysight.com"), "2026-11-09T00:00:00Z");
 assert.deepEqual(icimsJobs.map((j) => j.url), ["53254", "53300"].map((id) => `https://careers.keysight.com/jobs/${id}?lang=en-us`));
 assert.deepEqual(inSpain(icimsJobs), ["53254", "53300"], "a second location in Spain counts");
@@ -1221,22 +1287,19 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
 
 // --- Cloudflare's challenge and the cloud browser ---------------------------------
 {
-  const { isChallenge, browserbaseEnabled } = await import("../lib/ats/sources/browserbase.js");
+  const { isChallenge, browserEnabled } = await import("../lib/ats/sources/browser-use.js");
   const res = (status, headers) => new Response("", { status, headers });
   assert.ok(isChallenge(res(403, { "cf-mitigated": "challenge" })));
   assert.ok(isChallenge(res(403, { server: "cloudflare", "server-timing": 'chlray;desc="a5dfefc7393b013e"' })));
   assert.ok(!isChallenge(res(403, { server: "cloudflare" })), "a plain Cloudflare 403 is a refusal, not a challenge");
   assert.ok(!isChallenge(res(429, { "cf-mitigated": "challenge" })));
   // Without the key a challenge stays the HTTP 403 it always was.
-  const key = process.env.BROWSERBASE_API_KEY;
-  delete process.env.BROWSERBASE_API_KEY;
-  assert.ok(!browserbaseEnabled());
+  assert.ok(!browserEnabled());
   const saved = globalThis.fetch;
   globalThis.fetch = async () => new Response("<title>Just a moment...</title>", { status: 403, headers: { "cf-mitigated": "challenge" } });
   const { fetchText } = await import("../lib/ats/sources/http.js");
   await assert.rejects(fetchText("https://www.revolut.com/careers/", { allowedHosts: ["www.revolut.com"], retries: 0 }), /HTTP 403/);
   globalThis.fetch = saved;
-  if (key !== undefined) process.env.BROWSERBASE_API_KEY = key;
 }
 
 // --- Undated postings keep the day the index first listed them --------------------

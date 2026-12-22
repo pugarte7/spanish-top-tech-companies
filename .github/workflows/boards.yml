@@ -5,7 +5,7 @@ name: boards
 # refresh, so a company that arrives with the feed is probed the same day, and
 # by hand. Headless Chromium reads the careers pages whose HTML links no board.
 # It touches nothing private: it reads data/data.json. With the secret
-# BROWSERBASE_API_KEY, pages and boards that refuse the runner get one more
+# BROWSER_USE_API_KEY, pages and boards that refuse the runner get one more
 # try in a cloud browser, and the hosts that needed it are added to
 # data/browser-hosts.json, which the daily crawl then reads there directly.
 # The daily deploy crawls the new boards; a push with GITHUB_TOKEN starts no
@@ -53,13 +53,13 @@ jobs:
         run: npm ci -q && npx playwright install --with-deps chromium
 
       # Pages and boards that refuse the runner are tried again in a
-      # Browserbase cloud browser, and data/browser-hosts.json goes there at
+      # Browser Use cloud browser, and data/browser-hosts.json goes there at
       # once; without the secret they are left boardless, as before.
       - name: Find boards
         env:
           ONLY: ${{ inputs.only }}
           ALL: ${{ inputs.all }}
-          BROWSERBASE_API_KEY: ${{ secrets.BROWSERBASE_API_KEY }}
+          BROWSER_USE_API_KEY: ${{ secrets.BROWSER_USE_API_KEY }}
         run: |
           args=(--render)
           [ -n "$ONLY" ] && args+=(--only "$ONLY")
