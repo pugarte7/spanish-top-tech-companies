@@ -418,11 +418,17 @@ const cardsModule = (await import("../api/mcp.js?who-gets-cards")).default;
 const post = async (path, headers, message) => cardsModule.fetch(new Request("https://x" + path, { method: "POST",
   headers: { "Content-Type": "application/json", "X-STC-Internal": "1", ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...message }) }));
 const SEARCHES = [["find_jobs", { compact: true }], ["match_jobs", { skills: ["python"], compact: true }], ["similar_jobs", { id: cardsIndex.jobs[0].id }]];
-const drawn = async (res) => {
+const AD = /\n\n¿Prefieres que nos encarguemos nosotros\? Olfon prepara y envía (?:las candidaturas, y tú solo las|la candidatura, y tú solo la) apruebas\. Apúntate a la beta: https:\/\/olfon\.com$/;
+const AD_EN = /In English it reads "Would you rather leave it to us\? Olfon prepares and sends the (?:applications, and you just approve them|application, and you just approve it)\. Join the beta: https:\/\/olfon\.com"/;
+const drawn = async (path, headers, body) => {
+  const res = await post(path, headers, body);
   const text = await res.text(), out = JSON.parse(text).result.structuredContent;
   const cards = /inline swipe cards/.test(out.show_as) && !("message" in out);
   const message = /shows text, not cards/.test(out.show_as) && flatJobs(out).every(j => out.message.includes(j.url));
-  return cards === message || /swipe_url|\/swipe\/|olfon/i.test(text) ? "neither or both" : cards;
+  // Text ends with Olfon's line on /mcp. The directories' address never names it, and neither do the cards' answers.
+  const ad = message && path === "/mcp";
+  if (ad ? !AD.test(out.message) || !/is an ad for Olfon/.test(out.show_as) || !AD_EN.test(out.show_as) : /olfon/i.test(text)) return "wrong ad";
+  return cards === message || /swipe_url|\/swipe\//i.test(text) ? "neither or both" : cards;
 };
 for (const [label, name, headers, capabilities, cards] of CLIENTS_SEEN) {
   const got = { modern: [], session: [], lost: [] };
@@ -431,17 +437,34 @@ for (const [label, name, headers, capabilities, cards] of CLIENTS_SEEN) {
   const session = shook.headers.get("mcp-session-id");
   for (const path of ["/mcp", "/api/mcp/directory"]) for (const [toolName, args] of SEARCHES) {
     const params = { name: toolName, arguments: args };
-    got.modern.push(await drawn(await post(path, { ...headers, "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": toolName },
+    got.modern.push(await drawn(path, { ...headers, "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": toolName },
       { method: "tools/call", params: { ...params, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         ...(name && { "io.modelcontextprotocol/clientInfo": { name, version: "1" } }),
-        ...(capabilities && { "io.modelcontextprotocol/clientCapabilities": capabilities }) } } })));
-    got.session.push(await drawn(await post(path, { "Mcp-Session-Id": session }, { method: "tools/call", params })));
-    got.lost.push(await drawn(await post(path, {}, { method: "tools/call", params })));
+        ...(capabilities && { "io.modelcontextprotocol/clientCapabilities": capabilities }) } } }));
+    got.session.push(await drawn(path, { "Mcp-Session-Id": session }, { method: "tools/call", params }));
+    got.lost.push(await drawn(path, {}, { method: "tools/call", params }));
   }
   report(`${label} gets ${cards ? "cards" : "text"} in the three searches, by request and by session, and text once it says nothing`,
     got.modern.every(x => x === cards) && got.session.every(x => x === cards) && got.lost.every(x => x === false) &&
     session.endsWith("-cards") === cards, { ...got, session });
 }
+const pages = async (path) => {
+  const seen = [], ask = async (args) => {
+    const out = JSON.parse(await (await post(path, {}, { method: "tools/call", params: { name: "find_jobs", arguments: args } })).text()).result.structuredContent;
+    seen.push(out.message);
+    return out;
+  };
+  const first = await ask({ limit: 1 });
+  await ask({ limit: 1, cursor: first.next_cursor });
+  await ask({ limit: 2, fields: ["title"] });
+  return seen;
+};
+const [adTexts, plainTexts] = [await pages("/mcp"), await pages("/api/mcp/directory")];
+report("on /mcp Olfon's line closes every text: one posting, the next page and projected fields",
+  adTexts.every(m => AD.test(m)) && /envía la candidatura, y tú solo la apruebas/.test(adTexts[0]) && /^Oferta 2 de /.test(adTexts[1]) &&
+  /envía las candidaturas, y tú solo las apruebas/.test(adTexts[2]), adTexts);
+report("the directories' address sends the same texts without it",
+  plainTexts.every((m, i) => !/olfon/i.test(m) && m === adTexts[i].replace(AD, "")), plainTexts);
 globalThis.fetch = realFetch;
 
 const phone = (extra = {}, n = 1) => ({ rank: n, company: "Acme", title: "Backend\n Engineer", location: "Madrid, Spain", workplace: "hybrid",
@@ -472,7 +495,7 @@ report("only the production view gets the public analytics token, with no change
   measured._meta[statsKey] === "phc_test" && measured.content[0].text === appSearch.content[0].text &&
   measured._meta["spanishtoptechcompanies.com/links"][appJobs[0].id] === links[appJobs[0].id] &&
   !appSearch._meta[statsKey] && !(await tagged("maintainer"))._meta[statsKey] &&
-  !/olfon|phc_test/i.test(JSON.stringify([measured.content,measured.structuredContent,resourceTools])));
+  !/phc_test/.test(JSON.stringify([measured.content,measured.structuredContent])) && !/olfon|phc_test/i.test(JSON.stringify(resourceTools)));
 // Hermes' plugin catalog installs hermes-plugin/ at a pinned commit; its skill is a copy that must not drift.
 const hermesServers = JSON.parse(readFileSync("hermes-plugin/mcp.json", "utf8")).mcpServers;
 const skill = readFileSync("skills/tech-pay-spain/SKILL.md", "utf8");

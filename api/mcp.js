@@ -18,7 +18,7 @@
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
-import { SHOW_CARDS, SHOW_TEXT, showsCards, textMessage } from "./_show.js";
+import { SHOW_CARDS, showsCards, showText, textMessage } from "./_show.js";
 import { cardContext } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
@@ -2257,7 +2257,7 @@ async function callTool(data, id, params, extra, env) {
       if (!cards && links) for (const c of out.companies) for (const j of c.postings) j.url = links[j.id];
       // Some hosts truncate large tool results. Put the entry point first.
       out = cards ? { show_as: SHOW_CARDS, ...out }
-        : { show_as: SHOW_TEXT, message: textMessage(page, out.matches), ...out };
+        : { show_as: showText(!env.directory, page.length), message: textMessage(page, out.matches, !env.directory), ...out };
       if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
         extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }

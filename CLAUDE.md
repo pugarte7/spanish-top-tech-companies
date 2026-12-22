@@ -236,10 +236,11 @@ pauses the refresh until its "Refresh paused" issue is closed.
   (`hermes-plugin/assets/catalog-card.png`) are drawn by
   `tests/site/og-image.mjs` (`npm run og`); run it after a change to the
   headline or the mascot.
-- `/api/mcp/directory` is the same server with no Olfon offer in the cards. It
-  is the address the Claude and OpenAI directories get, since both refuse
-  advertising. `/mcp` keeps the offer, by the maintainer's choice: Olfon is
-  what earns money. `scripts/openai_zip.sh` builds OpenAI's upload with it.
+- `/api/mcp/directory` is the same server with no Olfon offer, in the cards or
+  in the text. It is the address the Claude and OpenAI directories get, since
+  both refuse advertising. `/mcp` keeps the offer, by the maintainer's choice:
+  Olfon is what earns money. There every text message with postings ends with
+  its line, which says Olfon is ours, and the agent drops it if asked. `scripts/openai_zip.sh` builds OpenAI's upload with it.
 - `api/mcp.js` is the only MCP implementation. `server.json`'s version must
   equal `SERVER.version` there.
 
