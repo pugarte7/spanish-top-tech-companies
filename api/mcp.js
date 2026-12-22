@@ -18,7 +18,7 @@
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
 import { jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
-import { swipeUrl } from "./_swipe.js";
+import { cardContext, swipeUrl } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
@@ -1627,8 +1627,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     if ((minSalary !== null && salaryMode === "compatible") || advanced.sort === "salary" ||
         (advanced.fields.includes("salary_context") && shown.some(j => j.salary_context?.people === 1)))
       response.salary_note = `Estimates require at least two reports for this role and company in Spain. Quote the sample size (people). few marks fewer than ${data.min_group} people. Never recommend a job based on a single report. Verify pay with the employer.`;
-    // Compact replies omit URLs from the model context. Only the view gets
-    // the links, keyed by id because grouping changes the order of the page.
+    // Keep links and card details out of the model's compact output. Only
+    // the view gets them, keyed by id because grouping changes page order.
     if (!advanced.fields.length && jobs.length) env.onCompactPage?.(jobs);
     const shorten = j => project(j, advanced.fields);
     response.companies = byCompany(jobs.map(shorten));
@@ -2228,7 +2228,10 @@ async function callTool(data, id, params, extra, env) {
   try {
     const schema = tool.define(data).inputSchema;
     const toolEnv = name === "find_jobs" ? { ...env, onCompactPage(jobs) {
-      extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])) };
+      extra._meta = { ...extra._meta,
+        "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])),
+        "spanishtoptechcompanies.com/card-context": Object.fromEntries(jobs.map(j => [j.id, cardContext(j)])),
+      };
     } } : env;
     let out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), toolEnv);
     if (name === "find_jobs" && out.returned) {

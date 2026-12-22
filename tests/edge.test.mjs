@@ -189,7 +189,8 @@ test("short swipe links remember just the ordered public IDs and warnings for a 
   };
   const a = { id:"workday:site:a", company:"A", title:"First", ats:"workday", url:"https://example.org/a" };
   const b = { id:"ashby:site:b", company:"B", title:"Second" };
-  const c = { id:"ashby:site:c", company:"A", title:"Third" };
+  const c = { id:"ashby:site:c", company:"A", title:"Third", years:[2,null],
+    keywords:["typescript","react"], conditions:{ contract_type:"permanent", office_days:2 } };
   const jobs = [{ ...c, salary_match:"maximum", location_match:"remote_global" }, b,
     { ...a, salary_basis:"estimate", location_match:"remote_europe" }];
   const link = new URL(await swipeUrl(jobs, cache));
@@ -209,6 +210,10 @@ test("short swipe links remember just the ordered public IDs and warnings for a 
   assert.deepEqual(cards.map(j=>j.id),[c.id,a.id]);
   assert.deepEqual(cards.map(j=>j.location_match),["remote_global","remote_europe"]);
   assert.deepEqual(cards.map(j=>j.salary_match),["maximum","estimate"]);
+  assert.deepEqual(cards[0].years_asked,c.years);
+  assert.deepEqual(cards[0].keywords,c.keywords);
+  assert.deepEqual(cards[0].conditions,c.conditions);
+  assert.equal(cards[1].years_asked,undefined);
   assert.equal(cards[1].manual_step,"sign_in");
   assert.equal(cards[1].url,a.url);
   assert.equal((await swipeResponse(request(),()=>{throw Error();},cache)).status,503);

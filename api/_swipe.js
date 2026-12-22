@@ -13,6 +13,17 @@ const ttl = 7 * 86400;
 // Shared boards append one #employer-slug to the posting ID (scripts/jobs.mjs).
 const idPattern = /^[a-z]+:(?=.{1,200}$)[A-Za-z0-9._~:%+@?=&/-]+(?:#[a-z0-9][a-z0-9-]*)?$/;
 
+// The index calls the range "years", the search result "years_asked".
+// Keep this allowlist shared by compact tool metadata and the web view.
+export function cardContext(job) {
+  const years = job.years_asked ?? job.years;
+  return {
+    ...(years && { years_asked: years }),
+    ...(job.keywords?.length && { keywords: job.keywords }),
+    ...(job.conditions && { conditions: job.conditions }),
+  };
+}
+
 // Keep only public posting IDs and the warnings that depend on the search.
 // No search text, salary target, CV, session, selections or employer URLs.
 export async function swipeUrl(page, store = process.env.STC_CACHE_TABLE ? cache : null) {
@@ -71,7 +82,7 @@ export async function swipeResponse(request, loadIndex, store = cache) {
     companies.push({ company, postings: [{
       id, title, url, location, workplace, workplace_conflict, salary, seniority, posted_at,
       rank: companies.length + 1, first_seen: job.seen,
-      ...accountStep(job), ...ageFields(freshness(job, index, Date.parse(index.generated_at))),
+      ...cardContext(job), ...accountStep(job), ...ageFields(freshness(job, index, Date.parse(index.generated_at))),
       ...(pay && { salary_match: pay === 1 ? "maximum" : "estimate" }),
       ...(remote && { location_match: remote === 1 ? "remote_europe" : "remote_global" }),
     }] });

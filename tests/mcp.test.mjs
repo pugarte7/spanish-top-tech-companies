@@ -284,21 +284,22 @@ report("the self-contained UI uses MCP Apps with no external data dependencies",
   appDocument.uri === resource.uri &&
   appDocument._meta.ui.csp.connectDomains.length === 0 && appDocument._meta.ui.csp.resourceDomains.length === 0 &&
   appDocument.text.includes("ui/initialize") && appDocument.text.includes("ui/notifications/tool-result") &&
-  !/__FONT__|__MASCOT__|__LICENSE__|__OLFON__/.test(appDocument.text) && !appDocument.text.includes(index.jobs[0].id));
+  !/__FONT__|__MASCOT__|__LICENSE__|__DM_FONT__|__DM_LICENSE__|__OLFON__/.test(appDocument.text) && !appDocument.text.includes(index.jobs[0].id));
 const appRead = await mcp.fetch(new Request("https://x/mcp", { method: "POST",
   headers: h("2026-07-28", "resources/read", resource.uri), body: body(modern("resources/read", { uri: resource.uri })) }));
 const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-const previousUri = "ui://jobs/explorer-v9.html";
-const olderApp = (await appReply("resources/read", { uri: "ui://jobs/explorer-v7.html" })).result.contents[0];
-const previousApp = (await appReply("resources/read", { uri: previousUri })).result.contents[0];
-report("cached tool lists get the fixed metadata at the previous URI",
-  previousUri !== resource.uri && previousApp.uri === previousUri && previousApp.text === appDocument.text &&
-  !Object.hasOwn(previousApp._meta.ui, "domain") && olderApp.text === appDocument.text);
+for (const version of [7, 8, 9, 10, 11]) {
+  const uri = `ui://jobs/explorer-v${version}.html`;
+  const previous = (await appReply("resources/read", { uri })).result.contents[0];
+  report(`cached tool lists still load the current app at v${version}`,
+    uri !== resource.uri && previous.uri === uri && previous.text === appDocument.text &&
+    !Object.hasOwn(previous._meta.ui, "domain"));
+}
 report("only known UI URIs can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
-  (await appReply("resources/read", { uri: previousUri + "?other" })).error.code === -32002 &&
+  (await appReply("resources/read", { uri: resource.uri + "?other" })).error.code === -32002 &&
   (await appReply("resources/read")).error.code === -32602 && !(await appReply("resources/templates/list")).result.resourceTemplates.length);
 const appSearch = (await appReply("tools/call", { _meta: META, name: "find_jobs", arguments: { compact: true, limit: 3 } })).result;
 const appJobs = flatJobs(appSearch.structuredContent);
@@ -308,6 +309,20 @@ report("only the current page's compact links go into view metadata, preserving 
   appSearch.content[0].text === JSON.stringify(appSearch.structuredContent) &&
   appJobs.length === 3 && Object.keys(links).length === 3 &&
   appJobs.every(j => !("url" in j) && links[j.id] === index.jobs.find(i => i.id === j.id).url));
+const contextKey = "spanishtoptechcompanies.com/card-context";
+const indexed = { ...index.jobs[0], years:[3,5], keywords:["java","spring","sql"], conditions:{ office_days:2 } };
+const contextJob = async compact => (await answer(data, { jsonrpc:"2.0", id:1, ...tool("find_jobs",{compact}) },
+  { jobs:{ ...index, jobs:[indexed] }, companies:table })).result;
+const contextCompact = await contextJob(true), contextFull = await contextJob(false);
+const fullJob = flatJobs(contextFull.structuredContent)[0];
+report("compact results pass only the current cards' experience, keywords and conditions to the view",
+  Object.keys(appSearch._meta[contextKey]).sort().join() === appJobs.map(j=>j.id).sort().join() &&
+  contextCompact.content[0].text === JSON.stringify(contextCompact.structuredContent) &&
+  !/"(years_asked|keywords|conditions)":/.test(contextCompact.content[0].text) &&
+  JSON.stringify(contextCompact._meta[contextKey][indexed.id]) === JSON.stringify({
+    years_asked:indexed.years, keywords:indexed.keywords, conditions:indexed.conditions }) &&
+  fullJob.years_asked.join() === "3,5" && fullJob.keywords.join() === "java,spring,sql" &&
+  fullJob.conditions.office_days === 2 && !contextFull._meta?.[contextKey]);
 const appFields = (await appReply("tools/call", { name: "find_jobs", arguments: { fields: ["location"] } })).result;
 report("explicit field selections get no additional posting links", appFields.structuredContent.matches > 0 && !appFields._meta);
 const withUI = async mimeTypes => (await appReply("tools/call", { _meta: { ...META,
