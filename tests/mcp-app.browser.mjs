@@ -536,7 +536,6 @@ try {
   await web.locator("#review").click();
   assert.equal(await web.locator("#search").isVisible(),false);
   assert.equal(await web.locator(".review-list article").count(),2);
-  assert.equal(await web.locator("#claude").count(),0);
   assert.equal(await web.locator("#beta").count(),1);
   const shownMessage = await web.locator("textarea").inputValue();
   await web.locator("#prepare").click();
@@ -547,8 +546,7 @@ try {
   assert.match(handed,/No envíes nada hasta que te diga que sí/);
   assert.match(handed,/Si no, sigue solo con los enlaces/);
   assert.doesNotMatch(handed,/olfon/i);
-  assert.equal(await web.locator("#claude").getAttribute("href"),"https://claude.ai/customize/connectors?modal=add-custom-connector" +
-    "&connectorName=Spanish%20Top%20Tech%20Companies&connectorUrl=https%3A%2F%2Fspanishtoptechcompanies.com%2Fmcp");
+  assert.doesNotMatch(await web.locator("body").innerHTML(),/custom-connector|Añadir a Claude/);
   assert(await web.locator("body").evaluate(b => b.scrollWidth <= 320));
   await web.goto(site+"/swipe/?q=camarero&lugar=soria");
   await web.getByText("Sin el lugar hay 7.").waitFor();
