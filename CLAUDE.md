@@ -147,8 +147,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   request stands. The daily crawl logs the hosts that needed it; `boards.mjs`
   adds them to the file. Slug guesses never use the browser, and a captcha is
   a failure, never solved.
-- `camoucat` needs `playwright-core` under 1.63: raise them together. It
-  changes the fingerprint, not the address: measure on an Actions runner.
+- `camoucat` needs `playwright-core` under 1.63: raise them together. The
+  tests and board discovery's Chromium use `@playwright/test`, which goes
+  its own way. Camoufox changes the fingerprint, not the address: measure on
+  an Actions runner.
 - Browser Use: the Actions secret, session ID and CDP URL stay out of logs.
   Use the Spanish proxy and a 15-minute timeout. Always stop the session
   through the API, including after a failed CDP connection. Test a blocked
