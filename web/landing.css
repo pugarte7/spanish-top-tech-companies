@@ -149,6 +149,26 @@ mark { background: none; color: var(--accent); }
 /* The board's button carries the company's name, and a long one takes two lines. */
 .btn2 { text-align: center; text-wrap: balance; }
 
+/* With no mascot above it, the headline takes the air itself. */
+.center > h1:first-child { margin-top: 48px; }
+
+/* A guide (scripts/blog.py): the column of the sections, text to read. */
+.post { max-width: 780px; margin: 40px auto 0; }
+.post > * { max-width: 66ch; }
+.post h1 { margin: 0 0 12px; font-size: clamp(32px, 6vw, 44px); }
+.post time { display: block; margin-bottom: 32px; font-size: 14px; color: var(--grey); }
+.post h2 { font-size: 22px; font-weight: 500; letter-spacing: -.01em; margin: 48px 0 10px; }
+.post p, .post ul, .post ol { margin: 0 0 16px; line-height: 1.6; }
+.post ul, .post ol { padding-left: 24px; }
+.post li { margin-bottom: 8px; }
+.post strong { font-weight: 500; }
+.post a, .guides a { color: var(--accent); }
+.post p a, .post li a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.post code { font: 500 .88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.post pre { margin: 0 0 20px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
+.post pre code { white-space: pre-wrap; font-size: 15px; }
+.guides { margin-top: 48px; }
+
 /* At the end of the page, and at the bottom of the window when the page is
    shorter than it: never over the content. */
 .foot { margin-top: auto; padding: 18px 0 22px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap;

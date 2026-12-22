@@ -1,0 +1,46 @@
+name: visibility
+
+# How often ChatGPT, Claude, Gemini and Perplexity name the site, who they name
+# instead and which pages they cite, measured by NiubiGEO (niubigeo.ai). It is a
+# paid service: a run costs 8 to 25 credits by its docs, MAX_CREDITS is the cap
+# asked for, and without the secret NIUBIGEO_API_KEY nothing runs. It is sent
+# the site's domain and nothing else.
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NIUBIGEO_API_KEY: ${{ secrets.NIUBIGEO_API_KEY }}
+      MAX_CREDITS: "25"
+      # v1.0.0's linux-x64 binary, pinned: a new release is a change to review here.
+      BINARY: https://github.com/Albert-Weasker/niubigeo/releases/download/v1.0.0/niubigeo-linux-x64
+      SHA256: 264992d204072c4082df75d200079bc7e653ac7d6895b38f93da453df48d42f1
+    steps:
+      - name: No key
+        if: env.NIUBIGEO_API_KEY == ''
+        run: echo "::notice::NIUBIGEO_API_KEY is not set, nothing measured."
+
+      - name: Diagnose
+        if: env.NIUBIGEO_API_KEY != ''
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "$BINARY" -o niubigeo
+          echo "$SHA256  niubigeo" | sha256sum -c -
+          chmod +x niubigeo
+          ./niubigeo diagnose spanishtoptechcompanies.com --max-credits "$MAX_CREDITS" --out report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: env.NIUBIGEO_API_KEY != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-visibility
+          path: report.md
+          retention-days: 90

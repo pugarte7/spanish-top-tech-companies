@@ -9,7 +9,8 @@ live figures, the copy button and the theme.
 
 site.py owns the head (icons, analytics, link previews) and passes it in, so
 this module needs nothing from it and can be previewed on its own.
-company_pages.py writes its pages inside the same shell().
+company_pages.py, market_page.py and blog.py write their pages inside the
+same shell().
 """
 
 from __future__ import annotations
@@ -91,6 +92,7 @@ TEXT = {
                 ("No me funciona, ¿qué hago?", "En {readme} está explicado paso a paso cómo conectarlo y cómo "
                  "usarlo bien.")),
         "readme": "GitHub", "legal": "Aviso legal y privacidad",
+        "guides": "Guías", "market": ("Ofertas de hoy", "/es/mercado/"),
     },
     "en": {
         "name": "Spanish Top Tech Companies",
@@ -136,6 +138,7 @@ TEXT = {
                 ("It is not working. What do I do?", "{readme} explains step by step how to connect it and how "
                  "to use it well.")),
         "readme": "GitHub", "legal": "Legal and privacy",
+        "guides": "Guides", "market": ("Jobs today", "/en/market/"),
     },
 }
 
@@ -196,16 +199,21 @@ def connect(lang: str) -> str:
 
 
 def shell(lang: str, *, title: str, share: str, description: str, head: str, version: str,
-          paths: dict[str, str], header: str, sections: str) -> str:
+          paths: dict[str, str], header: str, sections: str, guides: bool = False) -> str:
     """A whole document around one page's `header` and `sections`: the top bar,
     the footer, the stylesheet and the scripts. `title` is the <title> and
     `share` the headline of a link preview; `head` is everything site.py puts
     in <head> after them; `paths` is the page's address in each language, for
-    the switch; `version` goes on the asset URLs."""
+    the switch; `version` goes on the asset URLs. `guides` puts the guides and
+    the market page in the footer: every page but the company ones, on trial."""
     t = TEXT[lang]
     e = html.escape
     langs = " / ".join(f'<b>{code.upper()}</b>' if code == lang else f'<a href="{path}" hreflang="{code}">{code.upper()}</a>'
                        for code, path in paths.items())
+    more = (f'<a href="/{lang}/blog/">{e(t["guides"])}</a><a href="{t["market"][1]}">{e(t["market"][0])}</a>'
+            if guides else "")
+    # A guide has its headline inside its own column.
+    top = f'<header class="center">\n{header}\n</header>\n' if header else ""
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
@@ -230,13 +238,10 @@ def shell(lang: str, *, title: str, share: str, description: str, head: str, ver
   <a class="brand" href="/{lang}/">{e(t['name'])}</a>
   <button type="button" id="theme" class="ph-no-capture" title="{e(t['theme'])}" aria-label="{e(t['theme'])}"><span class="sun">{SUN_ICON}</span>/<span class="moon">{MOON_ICON}</span></button>
 </nav>
-<header class="center">
-{header}
-</header>
-<main>
+{top}<main>
 {sections}
 </main>
-<footer class="foot wrap"><span>{e(t['name'])}</span><span><a href="{REPO}" target="_blank" rel="noopener">GitHub</a><a href="/{lang}/legal/">{e(t['legal'])}</a></span></footer>
+<footer class="foot wrap"><span>{e(t['name'])}</span><span>{more}<a href="{REPO}" target="_blank" rel="noopener">GitHub</a><a href="/{lang}/legal/">{e(t['legal'])}</a></span></footer>
 </div>
 <script src="/mascot.js?v={version}" defer></script>
 <script src="/landing.js?v={version}" defer></script>
@@ -279,4 +284,4 @@ def page(lang: str, *, head: str, stars: int | None, version: str) -> str:
   {faq}
 </section>"""
     return shell(lang, title=t["search"], share=t["title"], description=t["description"], head=head,
-                 version=version, paths={"es": "/es/", "en": "/en/"}, header=header, sections=sections)
+                 version=version, paths={"es": "/es/", "en": "/en/"}, header=header, sections=sections, guides=True)

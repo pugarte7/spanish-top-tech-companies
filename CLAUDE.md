@@ -184,6 +184,15 @@ pauses the refresh until its "Refresh paused" issue is closed.
   and a link to its own job board. The site counts postings and republishes
   none: no title, text or link of a posting on any page. A company address
   with no page goes to the home page (`api/moved.js`).
+- `blog/<id>/es.md` and `en.md` are the guides (`scripts/blog.py`): commands
+  tested before they are written, claims about other products linked to their
+  own docs, no salary figures. `updated` moves only when the text changes.
+- `/es/mercado/` and `/en/market/` (`scripts/market_page.py`) count the whole
+  index after each crawl, and never show a posting or link to company pages.
+  The home page links to them and to the guides in its footer and nowhere else,
+  by the maintainer's choice: nothing for SEO goes into its content.
+- `scripts/indexnow.py` announces changed pages after a deploy, company pages
+  excluded.
 - Anything new on the site (a page, a section, an image, a line of copy)
   follows [docs/STYLE.md](docs/STYLE.md): colours, type, components, the
   mascot, motion and how the copy is written.
@@ -229,6 +238,9 @@ pauses the refresh until its "Refresh paused" issue is closed.
 - Both directories review the server's texts: every tool keeps a title and
   the three hints (read-only, destructive, open-world), and no agent text
   asks for a GitHub star or a visit back.
+- `visibility.yml` (Mondays) asks NiubiGEO, a paid outside service, how often AI
+  assistants name the site, and keeps the report as an artifact. It does
+  nothing without the secret `NIUBIGEO_API_KEY`.
 - `release.yml` tags `main` every Monday, one bullet per merged PR title, so
   keep titles short. A PR into `main` needs a label, which a hook enforces:
   `major` (breaks consumers: `data/` format, MCP tool names or arguments,
