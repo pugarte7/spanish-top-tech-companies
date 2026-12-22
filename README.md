@@ -14,20 +14,20 @@
 
 ## Conéctalo
 
-Pega este enlace en el chat de tu agente y él se conecta solo.
+Pega este enlace en el chat de tu agente, o añádelo como servidor MCP.
 
 ```text
 https://spanishtoptechcompanies.com/mcp
 ```
 
-Sin registro, sin claves y sin instalar nada. Funciona con cualquier agente que admita MCP: Claude Code, Codex, Cursor, Hermes, Grok, Instinct y los demás.
+Sin registro, sin claves y sin instalar nada. Funciona con cualquier agente que admita MCP: Claude, ChatGPT, Claude Code, Codex, Cursor, Hermes, Grok, Instinct, Muse y los demás.
 
 ## Cómo funciona
 
 Tu agente hace el trabajo, tú decides.
 
-1. **Conéctalo.** Un enlace en tu agente. Sin registro, sin claves y sin instalar nada.
-2. **Pídele ofertas.** «Backend en remoto por encima de 60k». Busca ofertas con ese mínimo publicado y te enseña referencias salariales cuando hay datos.
+1. **Conéctalo.** Un enlace en tu agente.
+2. **Pídele ofertas.** «Backend en remoto» o «data engineer en Barcelona». Te enseña las que encajan, con el sueldo cuando la oferta lo publica.
 3. **Aplica con tu sí.** Rellena el formulario con tu CV, te pregunta lo que no sabe y envía solo cuando lo apruebas.
 
 <p align="center"><img alt="La mascota conecta el MCP con un enlace, pide ofertas de software engineer en remoto por encima de 80k, ve lo que paga cada empresa, rellena el formulario con el CV y envía solo con tu sí" src="docs/img/mcp-video.es.gif" width="320"></p>
@@ -36,34 +36,46 @@ Para que aplique bien, dale una vez tu CV, dónde y cómo quieres trabajar, el s
 
 > Aplica a 5 ofertas de backend en Barcelona.
 
-> Aplica a las ofertas en remoto que pueda hacer desde España y que paguen 60.000 € o más.
+> Busca ofertas de datos en remoto que pueda hacer desde España y prepárame las tres que mejor encajen.
 
-<img alt="Más de 800 portales y más de 1.000 ofertas al día llegan a find_jobs; con tu CV, find_jobs encuentra ofertas con el sueldo de la empresa, job_questions lee el formulario, el agente escribe la carta y las respuestas y, si das el sí, la envía con su navegador y lo anota con report_application" src="docs/img/apply-flow.es.svg" width="100%">
+<img alt="Más de 1.000 portales, leídos cada día, llegan a find_jobs; con tu CV y lo que buscas, find_jobs encuentra las ofertas que te encajan, job_questions lee el formulario, el agente escribe la carta y las respuestas y, si das el sí, la envía con su navegador y lo anota con report_application" src="docs/img/apply-flow.es.svg" width="100%">
 
 ## Preguntas frecuentes
 
 <details>
 <summary>¿Es gratis?</summary>
 
-Sí. No hay registro, claves ni nada que instalar: es un enlace que añades a tu agente.
+Sí, sin registro ni claves. Lo único que puede costarte dinero es tu propio agente.
 </details>
 
 <details>
-<summary>¿Para qué roles hay ofertas?</summary>
+<summary>¿Para qué puestos hay ofertas?</summary>
 
 Para todos los que las empresas tienen abiertos: ingeniería, datos, producto, diseño, ventas, marketing y los demás.
 </details>
 
 <details>
-<summary>¿De dónde salen las ofertas?</summary>
+<summary>¿Qué empresas salen?</summary>
 
-De los portales de empleo de las empresas. La portada muestra la fecha del índice y el total de ofertas. Confirma la disponibilidad en España cuando el anuncio solo indique Europa o todo el mundo. Tu agente puede omitir las ofertas que ya has visto pasando sus identificadores en `exclude`.
+Las que tienen ofertas en España, o en remoto abiertas a España o Europa. La mayoría son tecnológicas o buscan perfiles técnicos. No hace falta que publiquen el sueldo. Buscamos empresas nuevas cada semana.
 </details>
 
 <details>
-<summary>¿De dónde salen los sueldos?</summary>
+<summary>¿De dónde salen las ofertas?</summary>
 
-El sueldo publicado sale de la oferta. Cuando hay datos, se añade como referencia la mediana del sueldo base de la empresa en España y el tamaño de la muestra de [Levels.fyi](https://www.levels.fyi). Comprueba si corresponde al mismo puesto. Las reglas están en [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
+De los portales de empleo de las empresas, que leemos cada día. Por defecto, la búsqueda omite las de más de 90 días. Si un puesto en remoto es para Europa o todo el mundo, confirma que puedas trabajar desde España.
+</details>
+
+<details>
+<summary>¿Cómo me enseña las ofertas?</summary>
+
+Depende del programa. Claude y ChatGPT las enseñan como tarjetas: a la derecha las que te interesan, a la izquierda las que no. Los demás, como Claude Code, Codex, Hermes, Muse o un asistente en WhatsApp, te las escriben numeradas, de cinco en cinco, y respondes con el número.
+</details>
+
+<details>
+<summary>¿Sabré cuánto pagan?</summary>
+
+A veces. Muchas ofertas no publican el sueldo, y salen igual. Cuando hay datos de [Levels.fyi](https://www.levels.fyi), tu agente te da la mediana de la empresa en España como referencia, que no es lo que paga esa oferta. Si pides un sueldo mínimo, por defecto solo salen las ofertas que publican uno igual o mayor. Las reglas están en [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
 </details>
 
 <details>
@@ -79,21 +91,15 @@ No. Rellena con lo que dice tu CV y te pregunta lo que falta, todo en un mensaje
 </details>
 
 <details>
+<summary>¿Cómo envía las candidaturas?</summary>
+
+Con su navegador, en el portal de la empresa. Si no tiene, instala uno al ir a enviar y lo usa en segundo plano, sin ventana. Solo si no puede, te da el enlace y las respuestas para que la envíes tú. Si el portal pide una cuenta o un CAPTCHA, esa parte la haces tú. Si la empresa manda un código por correo, lo lee de tu correo si se lo conectas, o te lo pide.
+</details>
+
+<details>
 <summary>¿Qué datos míos se guardan?</summary>
 
 Tu CV y tus respuestas se quedan con tu agente hasta que decidas enviarlos a una empresa. Medimos el uso de la web y de las herramientas, algunos filtros, las ofertas consultadas y el estado que comunica tu agente. Evita poner datos personales en los filtros. Consulta [qué se registra y durante cuánto tiempo](https://spanishtoptechcompanies.com/es/legal/).
-</details>
-
-<details>
-<summary>¿Y si mi agente no tiene navegador?</summary>
-
-Instala uno al ir a enviar y lo usa en segundo plano, sin ventana. Solo si no puede, te da el enlace y las respuestas para que la envíes tú. Si un formulario pide un CAPTCHA, te pasa la página. Si una empresa manda un código por correo, lo lee de tu correo si se lo conectas, o te lo pide.
-</details>
-
-<details>
-<summary>¿Cómo añado mi sueldo?</summary>
-
-Súbelo a [Levels.fyi](https://www.levels.fyi/salaries/add). Es anónimo y cuenta desde la siguiente actualización, cada semana.
 </details>
 
 ## Para desarrolladores
@@ -134,8 +140,8 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 
 - Streamable HTTP en `https://spanishtoptechcompanies.com/mcp`, sin autenticación y con CORS abierto.
 - El mismo servidor por stdio, con Node 22 o posterior y sin dependencias: `node scripts/mcp-stdio.mjs`.
-- Los datos en [data.json](https://spanishtoptechcompanies.com/api/v1/data.json), las ofertas en [jobs.json](https://spanishtoptechcompanies.com/api/v1/jobs.json) y un resumen en [llms.txt](https://spanishtoptechcompanies.com/llms.txt).
-- Una [skill para agentes](skills/tech-pay-spain/SKILL.md) con cómo leer las cifras.
+- Las ofertas en [jobs.json](https://spanishtoptechcompanies.com/api/v1/jobs.json), los sueldos agregados en [data.json](https://spanishtoptechcompanies.com/api/v1/data.json) y un resumen en [llms.txt](https://spanishtoptechcompanies.com/llms.txt).
+- Una [skill para agentes](skills/tech-pay-spain/SKILL.md) con cómo buscar, aplicar y leer las cifras.
 
 </details>
 
