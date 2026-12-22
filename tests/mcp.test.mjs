@@ -323,7 +323,7 @@ report("the directories' address lists the same tools with a view of its own",
   JSON.stringify(directoryTools.map(({ _meta, ...t }) => t)) ===
     JSON.stringify((await appReply("tools/list")).result.tools.map(({ _meta, ...t }) => t)));
 report("that view carries no offer, and the one at /mcp keeps it",
-  !/olfon\.com|Usar Olfon|<\/?offer>/.test(directoryDocument.text) && directoryDocument.text.includes('id="job"') &&
+  !/olfon\.com|Usar Olfon|<\/?offer>/.test(directoryDocument.text) && directoryDocument.text.includes('function drawJob') &&
   appDocument.text.includes("https://olfon.com/") &&
   (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
 report("a directory's cached v12 loads the current view without the offer at either address",

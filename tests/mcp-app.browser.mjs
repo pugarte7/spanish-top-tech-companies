@@ -64,7 +64,9 @@ try {
   assert.match(await app.locator(".summary").textContent(),/5 de 110/);
   assert.equal(await app.locator("#beta, #review, #layout, input[data-index], .row").count(),0);
   assert(await app.locator("#metrics").isHidden());
-  assert.equal(await app.locator("article").count(),1);
+  assert.equal(await app.locator("article:not([inert])").count(),1);
+  // The next card waits behind, already drawn, out of reach of the finger and of screen readers.
+  assert.equal(await app.locator('#job-next[inert][aria-hidden="true"]').count(),1);
   assert.equal(await job.locator("h2").textContent(),"Engineer");
   assert.match(await job.locator(".meta").innerText(),/3–5 años de experiencia/);
   const tags = job.locator(".tags span:visible");
@@ -497,7 +499,7 @@ try {
   assert.match(await web.locator("#job-extra").textContent(),/Indefinido.*2 días a la semana/s);
   await web.locator("#job-close").click();
   await web.locator("#choose").click();
-  await web.getByText("Engineer",{exact:true}).waitFor();
+  await web.locator("#job").getByText("Engineer",{exact:true}).waitFor();
   assert.equal(await web.locator("#job-tags").count(),0);
   assert.equal(await web.locator("#job-extra[open]").count(),0);
   assert.equal(await web.locator("#review strong").textContent(),"1");
@@ -540,7 +542,7 @@ try {
   await web.goto(site+"/swipe/");
   await web.locator("html.dark #job").waitFor();
   assert.equal(previewCalls,1);
-  assert.equal(await web.locator("article").count(),1);
+  assert.equal(await web.locator("article:not([inert])").count(),1);
   assert.equal(asked.at(-1).sort_by,"newest");
 
   // A person with no MCP: the search comes in the address, and what they saved outlives the next one.
