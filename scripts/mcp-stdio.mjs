@@ -12,7 +12,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { respond } from "../api/mcp.js";
+import { respond, sessionOf } from "../api/mcp.js";
 
 const BUILT = new URL("../_site/api/v1/data.json", import.meta.url);
 const source = process.argv[2] ?? process.env.TECH_PAY_DATA
@@ -45,6 +45,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }) + "\n");
     continue;
   }
+  if (msg?.method === "initialize") env.cards = sessionOf({}, msg).cards; // one client per process
   const reply = await respond(data, msg, env);
   if (reply) process.stdout.write(JSON.stringify(reply) + "\n");
 }

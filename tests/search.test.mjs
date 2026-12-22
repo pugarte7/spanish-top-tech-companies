@@ -355,6 +355,24 @@ for (const options of [{}, { compact: true }, { fields: ["salary"] }]) {
 }
 for (const tool of ["get_jobs", "compare_jobs"])
   assert.equal((await call(tool, { ids: [wd.id] }, mixed([wd]))).results[0].manual_step, "sign_in");
+// A site that usually asks for an account or a CAPTCHA says so everywhere, as a habit
+// and not a requirement, and its postings stay where they were.
+const asks = { "successfactors:acme:9": "account", "phenom:acme:9": "account", "amazon:amazon:9": "account",
+  "icims:acme:9": "account", "radancy:acme:9": "account", "jsonapi:revolut:9": "captcha",
+  "jsonapi:mckinsey:9": undefined, "bamboohr:acme:9": undefined };
+for (const [id, often] of Object.entries(asks)) {
+  const usual = { ...b, id, ats: id.split(":")[0] }, plain = { ...b, id: "lever:acme:9", ats: "lever" };
+  for (const options of [{}, { compact: true }, { fields: ["salary"] }]) {
+    const response = await call("find_jobs", options, mixed([usual, a, c]));
+    const row = flatJobs(response).find(j => j.id === id);
+    assert.equal(row.often_asks, often, id);
+    assert(!row.manual_step && !row.account_required, id);
+    assert.equal(/never leave a posting out.*Never ask for or type a password/.test(response.often_asks_note ?? ""), Boolean(often), id);
+    const order = r => flatJobs(r).map(j => [j.rank, j.id === id || j.id === plain.id ? "it" : j.id]);
+    assert.deepEqual(order(response), order(await call("find_jobs", options, mixed([plain, a, c]))), id);
+  }
+  assert.equal((await call("get_jobs", { ids: [id] }, mixed([usual]))).results[0].often_asks, often, id);
+}
 const teams = Array.from({ length: 10 }, (_, n) => job(n + 11, ["python"], {
   company: n < 6 ? "First" : "Team " + n,
   salary: { ...a.salary, min: 70000 - n * 1000, max: 90000 - n * 1000 }, posted_at: a.posted_at,

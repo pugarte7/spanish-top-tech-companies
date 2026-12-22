@@ -14,20 +14,20 @@
 
 ## Connect it
 
-Paste this link into your agent's chat and it connects itself.
+Paste this link into your agent's chat, or add it as an MCP server.
 
 ```text
 https://spanishtoptechcompanies.com/mcp
 ```
 
-No sign-up, no keys, nothing to install. It works with any agent that supports MCP: Claude Code, Codex, Cursor, Hermes, Grok, Instinct and the rest.
+No sign-up, no keys, nothing to install. It works with any agent that supports MCP: Claude, ChatGPT, Claude Code, Codex, Cursor, Hermes, Grok, Instinct, Muse and the rest.
 
 ## How it works
 
 Your agent does the work, you decide.
 
-1. **Connect it.** One link in your agent. No sign-up, no keys, nothing to install.
-2. **Ask it for jobs.** “Remote backend above 60k”. It looks for that published minimum and shows pay benchmarks when available.
+1. **Connect it.** One link in your agent.
+2. **Ask it for jobs.** “Remote backend” or “data engineer in Barcelona”. It shows you the ones that fit, with the pay when the posting states it.
 3. **Apply with your yes.** It fills in the form from your CV, asks you what it does not know and sends only when you approve.
 
 <p align="center"><img alt="The mascot connects the MCP with a link, asks for remote software engineer jobs above 80k, sees what each company pays, fills in the form from the CV and sends only with your yes" src="docs/img/mcp-video.en.gif" width="320"></p>
@@ -36,16 +36,16 @@ For it to apply well, give it once your CV, where and how you want to work, the 
 
 > Apply to 5 backend openings in Barcelona.
 
-> Apply to the remote openings I can do from Spain that pay 60,000 € or more.
+> Find remote data jobs I can do from Spain and prepare the three that fit me best.
 
-<img alt="More than 800 job boards and more than 1,000 postings a day feed find_jobs; with your CV, find_jobs finds postings with the company's salary, job_questions reads the form, the agent writes the cover letter and the answers and, if you say yes, sends it with its own browser and records it with report_application" src="docs/img/apply-flow.en.svg" width="100%">
+<img alt="More than 1,000 job boards, read every day, feed find_jobs; with your CV and what you want, find_jobs finds the jobs that fit you, job_questions reads the form, the agent writes the cover letter and the answers and, if you say yes, sends it from a browser and records it with report_application" src="docs/img/apply-flow.en.svg" width="100%">
 
 ## Questions
 
 <details>
 <summary>Is it free?</summary>
 
-Yes. No sign-up, no keys and nothing to install: it is a link you add to your agent.
+Yes, with no sign-up and no keys. The only thing that may cost you money is your own agent.
 </details>
 
 <details>
@@ -55,15 +55,27 @@ Every role the companies have open: engineering, data, product, design, sales, m
 </details>
 
 <details>
-<summary>Where do the postings come from?</summary>
+<summary>Which companies are in it?</summary>
 
-From employers’ job boards. The homepage shows the index date and total. Check eligibility in Spain when a posting mentions only Europe or worldwide work. Your agent can skip jobs you have seen by passing their IDs in `exclude`.
+Those with jobs in Spain, or remote jobs open to Spain or Europe. Most are tech companies or hire for technical roles. They do not have to publish the pay. We look for new companies every week.
 </details>
 
 <details>
-<summary>Where do the salaries come from?</summary>
+<summary>Where do the postings come from?</summary>
 
-Published pay comes from the job posting. Where available, the company’s median base salary in Spain and sample size from [Levels.fyi](https://www.levels.fyi) provide a benchmark. Check whether it covers the same role. The rules are in [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
+From the companies' own job boards, which we read every day. Searches leave out postings older than 90 days by default. If a remote job is for Europe or the whole world, check that you can work from Spain.
+</details>
+
+<details>
+<summary>How does it show me the jobs?</summary>
+
+It depends on the app. Claude and ChatGPT show them as cards: right for the ones you like, left for the ones you don't. The others, such as Claude Code, Codex, Hermes, Muse or an assistant on WhatsApp, write them as a numbered list, five at a time, and you answer with the number.
+</details>
+
+<details>
+<summary>Will I know what they pay?</summary>
+
+Sometimes. Many postings do not state the pay, and they are listed all the same. When there is [Levels.fyi](https://www.levels.fyi) data, your agent gives you the company's median in Spain as a reference, which is not what that job pays. If you ask for a minimum, by default you only get postings that state that much or more. The rules are in [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server).
 </details>
 
 <details>
@@ -79,21 +91,15 @@ No. It fills in what your CV says and asks you for the rest, all in one message.
 </details>
 
 <details>
+<summary>How does it send applications?</summary>
+
+On the company's job board, and only with your yes. When it is time to send, it asks to use your Chrome, where you are already signed in, and works in tabs of its own without taking your screen. If you would rather not, it uses the browser it comes with or sets one up. Only if it cannot, it gives you the link and the answers to send it yourself. If the board asks for an account, you sign in and the agent carries on. If a CAPTCHA comes up, it leaves the form filled in, and you solve it and send it. If the company emails a code, it reads it from your mail if you connect it, or asks you.
+</details>
+
+<details>
 <summary>What data of mine is stored?</summary>
 
 Your CV and answers stay with your agent until you choose to send them to an employer. We measure website and tool usage, some filters, postings viewed and the outcome your agent reports. Keep personal details out of filters. See [what is recorded and for how long](https://spanishtoptechcompanies.com/en/legal/).
-</details>
-
-<details>
-<summary>What if my agent has no browser?</summary>
-
-It sets one up when it is time to send and runs it in the background, with no window. Only if it cannot, it gives you the link and the answers to send it yourself. If a form asks for a CAPTCHA, it hands you the page. If a company emails a code, it reads it from your mail if you connect it, or asks you.
-</details>
-
-<details>
-<summary>How do I add my salary?</summary>
-
-Submit it to [Levels.fyi](https://www.levels.fyi/salaries/add). It is anonymous and counts from the next refresh, every week.
 </details>
 
 ## For developers
@@ -134,8 +140,8 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 
 - Streamable HTTP at `https://spanishtoptechcompanies.com/mcp`, no authentication, CORS open.
 - The same server over stdio, with Node 22 or later and no dependencies: `node scripts/mcp-stdio.mjs`.
-- The data in [data.json](https://spanishtoptechcompanies.com/api/v1/data.json), the postings in [jobs.json](https://spanishtoptechcompanies.com/api/v1/jobs.json) and a summary in [llms.txt](https://spanishtoptechcompanies.com/llms.txt).
-- A [skill for agents](skills/tech-pay-spain/SKILL.md) on how to read the figures.
+- The postings in [jobs.json](https://spanishtoptechcompanies.com/api/v1/jobs.json), the salary aggregates in [data.json](https://spanishtoptechcompanies.com/api/v1/data.json) and a summary in [llms.txt](https://spanishtoptechcompanies.com/llms.txt).
+- A [skill for agents](skills/tech-pay-spain/SKILL.md) on how to search, apply and read the figures.
 
 </details>
 

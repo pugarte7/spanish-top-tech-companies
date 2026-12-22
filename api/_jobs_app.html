@@ -395,7 +395,7 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * data-say="right|left" show which way it is going. `enabled()` says whether it can be taken now.
  * `onMove(x, p)` gets its offset and how far to the line (0 to 1), every frame, for the cards behind.
  * `onLeave(dir)` when it is decided (-1 left, 1 right); `onGone()` when it is out of sight.
- * `dragging` is a class put on it while dragged. Returns { throw(dir), enter(dir), reset(), flying }.
+ * `dragging` is a class put on it while dragged. Returns { throw(dir), finish(), enter(dir), reset(), flying }.
  */
 function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeave = () => {}, onGone = () => {}, dragging = "" } = {}) {
   const says = [...el.querySelectorAll("[data-say]")];
@@ -543,10 +543,12 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
   };
   el.addEventListener("pointerup", end, { signal });
   el.addEventListener("pointercancel", end, { signal });
-  signal?.addEventListener("abort", () => cancelAnimationFrame(raf));
+  signal?.addEventListener("abort", stop);
 
   return {
     get flying() { return (mode === "out" || mode === "fading") && !committed; },
+    // Reviewing or changing filters can outpace the exit animation.
+    finish() { if (this.flying) { stop(); gone(); } },
     /** a button or a key: it leaves as a flick would */
     throw(dir, { instant = false } = {}) {
       if (mode === "drag" || mode === "gone" || committed) return false;
@@ -896,6 +898,10 @@ function checks(j) {
     notes.push(t("Confirma si puedes trabajar desde España.", "Check whether you can work from Spain."));
   if (j.manual_step === "sign_in")
     notes.push(t("Tendrás que iniciar sesión en el portal.", "You’ll need to sign in on the job site."));
+  if (j.often_asks === "account")
+    notes.push(t("Este portal suele pedir una cuenta.", "This job site usually asks for an account."));
+  if (j.often_asks === "captcha")
+    notes.push(t("Al enviar suele salir un captcha.", "Sending usually brings up a CAPTCHA."));
   if (j.salary_match === "maximum")
     notes.push(t("Solo el máximo alcanza tu objetivo.", "Only the upper end meets your target."));
   if (j.salary_match === "estimate" || j.salary_basis === "estimate")
@@ -1253,6 +1259,7 @@ function refresh(selector) {
 }
 view.addEventListener("change", event => {
   const target = event.target;
+  gesture?.finish();
   moves.length = 0;
   if (target.matches("select")) {
     if (target.id === "mode") mode = target.value;
@@ -1284,6 +1291,7 @@ document.querySelector("main").addEventListener("click", async event => {
     moveCard(button.id === "choose" ? 1 : -1);
     return;
   }
+  gesture?.finish();
   if (button.id === "undo") { rewind(); return; }
   if (button.id === "again") {
     expanded = null;
@@ -1401,7 +1409,7 @@ if (!standalone && window.parent !== window) {
   window.addEventListener("message", receive);
   window.addEventListener("openai:set_globals", useOpenAI);
   send({ id:1, method:"ui/initialize", params:{
-    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.7.0" },
+    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.7.1" },
   } });
   useOpenAI();
 }

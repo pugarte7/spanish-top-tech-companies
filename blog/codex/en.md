@@ -36,11 +36,13 @@ Once you choose, it reads each job's form and sorts the questions. It drafts the
 
 ## Give it a browser
 
-To send, it has to open the company's job board. If your Codex has no browser, add Playwright and restart it:
+To send, it has to open the company's job board. Your own Chrome works best, because you are already signed in there. Codex asks before using it and works in tabs of its own. Install Playwright Extension from the Chrome Web Store, add Playwright and restart Codex:
 
 ```
-codex mcp add playwright -- npx @playwright/mcp@0.0.86 --headless
+codex mcp add playwright -- npx @playwright/mcp@0.0.86 --extension --background
 ```
+
+When it connects, Chrome asks you to allow it. If you would rather not use your Chrome, use the browser your Codex comes with. If it has none, add Playwright without `--extension --background` and it opens a separate one, without your sessions.
 
 It shows you the complete application before each one it sends. You solve the CAPTCHAs.
 

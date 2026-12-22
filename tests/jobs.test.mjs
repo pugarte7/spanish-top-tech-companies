@@ -423,7 +423,7 @@ const perRole = Object.values(brief.roles);
 assert.ok(perRole.length && perRole.every((n, i) => n > 0 && n <= brief.postings && (!i || n <= perRole[i - 1])));
 
 let answer = { status: 200, body: JSON.stringify(fixture) };
-const server = createServer((req, res) => { res.writeHead(answer.status); res.end(answer.body); });
+const server = createServer((req, res) => { res.writeHead(req.url === "/shut" ? 500 : answer.status); res.end(answer.body); });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const previous = `http://127.0.0.1:${server.address().port}/api/v1/jobs.json`;
 const script = (...args) => new Promise((resolve, reject) => {
@@ -438,12 +438,20 @@ assert.deepEqual(JSON.parse(readFileSync(join(tmp, "kept.json"), "utf8")), fixtu
 // A board that fails (here one with no adapter, so nothing touches the
 // network) gets its postings from production's index, and the run says so.
 writeFileSync(join(tmp, "boards.json"), JSON.stringify({ companies: [{ name: "Nowhere", ats: "nope", board: "x" }] }));
-const nowhere = { ...fixture.jobs[0], id: "nope:x:1", company: "Nowhere" };
+const nowhere = { ...fixture.jobs[0], id: "nope:x:1", company: "Nowhere", url: previous };
 answer = { status: 200, body: JSON.stringify({ ...fixture, generated_at: new Date().toISOString(), jobs: [nowhere] }) };
 await script("--boards", join(tmp, "boards.json"), "--data", "data/data.json", "--out", join(tmp, "stale.json"));
 const stale = JSON.parse(readFileSync(join(tmp, "stale.json"), "utf8"));
 assert.deepEqual(stale.jobs, [nowhere]);
 assert.deepEqual([stale.boards.failed, stale.boards.stale, Object.keys(stale.boards.stale_since)], [1, 1, ["nope:x"]]);
+// The same board with its postings on a site that is down: they leave at once, in a crawl and in a push deploy.
+const shut = { ...nowhere, url: `http://127.0.0.1:${server.address().port}/shut` };
+answer = { status: 200, body: JSON.stringify({ ...fixture, generated_at: new Date().toISOString(), jobs: [shut, fixture.jobs[1]],
+  boards: { ...fixture.boards, stale: 1, stale_since: { "nope:x": "2026-11-01T04:20:00Z" } } }) };
+await script("--reuse", "36", "--pause", "0", "--out", join(tmp, "shut.json"));
+const without = JSON.parse(readFileSync(join(tmp, "shut.json"), "utf8"));
+assert.deepEqual(without.jobs, [fixture.jobs[1]]);
+assert.deepEqual([without.boards.stale, without.boards.down], [0, { "nope:x": "2026-11-01T04:20:00Z" }]);
 answer = { status: 500, body: "" };
 await script("--boards", join(tmp, "boards.json"), "--data", "data/data.json", "--out", join(tmp, "empty.json"));
 assert.ok(!existsSync(join(tmp, "empty.json")), "no board read and none carried over: no index");
@@ -739,6 +747,16 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
         locations: [{ name: "Remote", country: "Spain", countryCode: "ES", workplaceType: "REMOTE" }] },
       { id: "b2", name: "Japanese Translator ", url: "https://ats.rippling.com/chess/jobs/b2",
         locations: [{ name: "Remote", country: "Japan", countryCode: "JP", workplaceType: "REMOTE" }] }] },
+    "https://revolutpeople.com/api/huspy/external/v2/postings": [
+      { id: "p1", title: "Product Owner", locations: [{ name: "Madrid", type: "office", country: { name: "Spain" } },
+        { name: "Dubai", type: "office", country: { name: "United Arab Emirates" } }] },
+      { id: "p2", title: "Property Consultant", locations: [{ name: "Riyadh", type: "office", country: { name: "Saudi Arabia" } }] }],
+    "https://revolutpeople.com/api/huspy/external/v2/postings/p1": { description: "<p>Own it</p>" },
+    "https://careers.servicenow.com/jobs/xml/": ["Spain", "India"].map((country, i) => `<job>
+      <title><![CDATA[Sales R&D Lead]]></title><date><![CDATA[Wed, 25 Nov 2026 00:00:00 GMT]]></date>
+      <referencenumber><![CDATA[JBR${i + 1}]]></referencenumber><url><![CDATA[https://careers.servicenow.com/jobs/jbr${i + 1}/lead/]]></url>
+      <city><![CDATA[Madrid]]></city><country><![CDATA[${country}]]></country><description><![CDATA[<p>Sell</p>]]></description>
+      <remotetype><![CDATA[]]></remotetype></job>`).join(""),
     "https://api.rippling.com/platform/api/ats/v2/board/chess/jobs/a1": { description: { role: "<p>Run it</p>" } },
     "https://api.rippling.com/platform/api/ats/v2/board/chess/jobs/b2": { description: { role: "<p>Translate</p>" } },
   };
@@ -750,7 +768,7 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
     if (body) posted.push(body);
     asked.push(key);
     const answer = typeof API[key] === "function" ? API[key](body) : API[key];
-    return answer ? new Response(JSON.stringify(answer), { status: 200 }) : new Response("not found", { status: 404 });
+    return answer ? new Response(typeof answer === "string" ? answer : JSON.stringify(answer), { status: 200 }) : new Response("not found", { status: 404 });
   };
   const read = (name, ats, board) =>
     adapterFor(ats).listJobs(CompanySchema.parse({ name, ats, board }), "2026-11-09T00:00:00Z");
@@ -766,6 +784,12 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
     ["Data Engineer", ["Remote, Spain"], "https://careers.epam.com/en/vacancy/data-engineer-blt2_en"]]);
   assert.equal(inSpain(epam).length, 2);
   assert.match(epam[0].descriptionText, /5\+ years of Java/);
+  const huspy = await read("Huspy", "jsonapi", "huspy");
+  assert.deepEqual(huspy.map((j) => [j.title, j.locationsRaw, j.url, j.descriptionText]),
+    [["Product Owner", ["Madrid, Spain"], "https://revolutpeople.com/huspy/public/careers/position/p1", "Own it"]]);
+  const now = await read("ServiceNow", "jsonapi", "servicenow-es");
+  assert.deepEqual(now.map((j) => [j.externalId, j.title, j.locationsRaw, j.postedAt.slice(0, 10)]),
+    [["JBR1", "Sales R&D Lead", ["Madrid, Spain"], "2026-11-25"]]);
   await assert.rejects(read("X", "jsonapi", "nobody"), /no jsonapi mapping/);
   const chess = await read("Chess.com", "rippling", "chess");
   assert.deepEqual(inSpain(chess).map((j) => [j.title, j.workplaceType]), [["Site Reliability Engineer", "remote"]]);
@@ -1113,6 +1137,28 @@ assert.equal(ldJobs[0].compensation.period, "year");
 assert.equal(jobPostings('<script type="application/ld+json">{"@type":"JobPosting","title":"A\nB"}</script>').length, 1,
              "raw line breaks inside JSON-LD strings are tolerated");
 assert.throws(() => jsonldAdapter.listUrl({ ...acme, query: "everything" }), /unknown jsonld option/);
+{
+  // Career pages with no JobPosting: `place`, `at` and `item` say how to read them.
+  const PLAIN = {
+    "https://plain.example/careers": `<a href="/careers/engineer">x</a><a href="/careers/anywhere">x</a>`,
+    "https://plain.example/careers/engineer": "<title>Software Engineer — Madrid | Plain</title><nav>Careers</nav><p>Build it.</p>",
+    "https://plain.example/careers/anywhere": "<title>Designer | Plain</title><p>Draw it.</p>",
+    "https://plain.example/list": `<!-- <b>Closed</b><i>Madrid</i> -->
+      /* Archived <b>Older</b><i>Madrid</i> */ <b>AI Engineer</b><i>Madrid</i> <b>Data Engineer</b><i>Boston</i>`,
+  };
+  globalThis.fetch = async (url) => String(url) in PLAIN ? new Response(PLAIN[String(url)], { status: 200 }) : new Response("gone", { status: 404 });
+  const plain = async (board, query) => (await jsonldAdapter.listJobs({ ...acme, board, query }, "2026-12-22T00:00:00Z"))
+    .map((j) => [j.title, j.locationsRaw[0], j.url]).sort();
+  const match = "match=^/careers/[^/]+$";
+  const engineer = ["Software Engineer", "Madrid", "https://plain.example/careers/engineer"];
+  assert.deepEqual(await plain("plain.example/careers", match), [], "no markup and no option: nothing is guessed");
+  assert.deepEqual(await plain("plain.example/careers", `${match};place=— ([^|]+?) \\| Plain`), [engineer], "a page that names no place is left out");
+  assert.deepEqual(await plain("plain.example/careers", `${match};place=— ([^|]+?) \\| Plain;at=Sevilla, Spain`),
+                   [["Designer", "Sevilla, Spain", "https://plain.example/careers/anywhere"], engineer], "`at` is only for a page that names none");
+  assert.deepEqual((await plain("plain.example/list", "item=<b>(?<title>[^<]+)</b><i>(?<place>[^<]+)</i>")).map((j) => j[0]),
+                   ["AI Engineer", "Data Engineer"], "postings commented out are closed");
+  globalThis.fetch = realFetch;
+}
 const { pageLinks } = await import("../lib/ats/sources/jsonld.js");
 assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3">3</a><a href="/blog/page/2/">x</a>' +
                            '<a href="/jobs/page/99/">99</a>', new URL("https://acme.example/jobs/")),
@@ -1156,7 +1202,25 @@ assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3"
   assert.deepEqual(rendered, [], "no browser when the HTML links a board");
 }
 // --- Remote boards: employers with no salary in Spain on file ---------------
-const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
+const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, probe: probeBoards, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
+// An ATS that says how long to wait is asked again after that, from the board it
+// refused; one whose wait outlasts the run stops it as any refusal does.
+{
+  const { retryAfterMs } = await import("../lib/ats/sources/http.js");
+  assert.deepEqual([retryAfterMs("502"), retryAfterMs("Thu, 01 Jan 1970 00:01:00 GMT", 0), retryAfterMs(null), retryAfterMs("soon")],
+                   [502000, 60000, undefined, undefined]);
+  const asked = [], lines = [];
+  let refusals = 1;
+  const fake = { CompanySchema: { parse: (c) => c }, adapterFor: () => ({ listJobs: async ({ board }) => {
+    asked.push(board);
+    if (board === "b" && refusals-- > 0) throw Object.assign(new Error("HTTP 429"), { code: "retryable_http", details: { status: 429, retryAfterMs: 20 } });
+    return [];
+  } }) };
+  const realTimer = globalThis.setTimeout;
+  globalThis.setTimeout = (run, ms, ...rest) => realTimer(run, Math.min(ms, 1), ...rest);
+  const run = await probeBoards("gem", ["a", "b", "c"], fake, () => null, () => true, (line) => lines.push(line), Date.now() + 60_000).finally(() => { globalThis.setTimeout = realTimer; });
+  assert.deepEqual([asked, run.read, run.complete, lines.length], [["a", "b", "b", "c"], 3, true, 1]);
+}
 assert.deepEqual([{ code: "not_found" }, { code: "timeout" }, { code: "retryable_http", details: { status: 429 } },
                   { code: "http_error", details: { status: 403 } }, new TypeError("no jobs")].map(cause),
                  ["gone", "timeout", "refused 429", "refused 403", "unread TypeError"],
@@ -1500,6 +1564,9 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     "Project Controls Manager - Data Centres": "", "Python Teacher": "", "AI Trainers Network - Greek": "",
     "Vigilantes Seguridad Monistrol": "", "Clinical Data Coordinator": "", "Head of AI Expansion": "",
     "Experto de Códigos de Red y Sistemas Eléctricos de Potencia": "",
+    // These developers sell.
+    "Senior Business Developer – ServiceNow": "business-development", "AI Sales Developer - UK Market": "sales",
+    "Salesforce Developer": "software-engineer", "Business Central Developer": "software-engineer",
     // A title an earlier rule reads keeps its roles.
     "Kubernetes Engineer": "software-engineer", "Java Project Manager": "project-manager",
   };
@@ -1548,4 +1615,21 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     "Data Analyst - Retail stores": false };
   assert.deepEqual(Object.keys(front).map((t) => frontline(t)), Object.values(front));
   assert.equal(frontline("Store Manager", ["sales"]), false, "a title with a role is kept");
+}
+
+// An employer's trial of its own system is not a job, and jobs about tests are.
+{
+  const { entry, isTest, withoutTests } = await import("../scripts/jobs.mjs");
+  const at = (title, company = "Acme", board = "acme") => ({ id: `smartrecruiters:${board}:1`, title, company });
+  for (const title of ["My Test Job for SHRS Spain - 26.06.2024", "PRUEBA 2 ESTHER", "Prueba Encuesta", "Copy of TPL_SHRS_SPAIN_ES",
+    "Experto 3D Experience - Prueba", "Programador/a java prueba", "Template Job Description 1 1", "Test", "Backend Engineer - do not apply"]) assert.ok(isTest(at(title)), title);
+  for (const title of ["Test Lead Sap", "Software Engineer in Test", "Test Manager", "Ingeniero/a Test", "Engineering Manager, Sandbox", "Test Scheduling Engineer",
+    "Dummy Preparation  Technician- Passive Safety", "Ingeniero/a RF y Bancos de Prueba", "Desarrollador/a LabVIEW para Bancos de Prueba",
+    "Profesionales de pruebas de Radiofrecuencia", "Copy of English Teacher", "Test Bench Technician", "Prueba de Concepto Engineer"]) assert.ok(!isTest(at(title)), title);
+  assert.ok(isTest(at("Programador", "SopraSteriaSandbox", "soprasteria2")));
+  assert.ok(isTest(at("Dev Back-End H/F", "Rhaegal", "rhaegalsandbox")));
+  for (const [company, board] of [["SandboxAQ", "sandboxaq"], ["The Sandbox", "thesandbox"], ["Sandbox", "sandbox"]]) assert.ok(!isTest(at("Engineer", company, board)), company);
+  const kept = withoutTests({ jobs: [at("Prueba salario"), at("Test Manager")], boards: {} });
+  assert.deepEqual(kept.jobs.map((job) => job.title), ["Test Manager"]);
+  assert.equal(entry({ ats: "smartrecruiters", board: "rhaegalsandbox", title: "Dev" }, { name: "Rhaegal" }, null, null), null, "discovery finds nothing in it");
 }

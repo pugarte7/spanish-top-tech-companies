@@ -1,0 +1,69 @@
+name: seo
+
+# The week's search report as an issue, for the maintainer
+# (scripts/seo_report.py says what is in it). The check that search engines and
+# assistants can read the site needs nothing. The visits need the secret
+# POSTHOG_PERSONAL_API_KEY, and Google's searches the variables GOOGLE_PROVIDER
+# and GOOGLE_ACCOUNT, which ops/search-console.sh prints: GitHub's own token is
+# traded for a read-only one, so no Google key is stored. Each part says so
+# when its access is missing.
+
+on:
+  schedule:
+    # GitHub starts this repo's schedules 7 to 9 hours late (see deploy.yml).
+    - cron: "30 1 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: seo
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+  id-token: write   # the token Google trades for a read-only one
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Ask Google for a read-only token
+        id: google
+        if: vars.GOOGLE_PROVIDER != ''
+        continue-on-error: true
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
+          access_token_lifetime: 600s
+          create_credentials_file: false
+
+      - name: Write the report
+        env:
+          POSTHOG_PERSONAL_API_KEY: ${{ secrets.POSTHOG_PERSONAL_API_KEY }}
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+        run: |
+          python3 scripts/seo_report.py > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      # One open at a time: directories read old open issues as a maintainer
+      # who never answers.
+      - name: Open the week's issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue list --state open --limit 100 --json number,title,author \
+            --jq '.[] | select(.author.is_bot) | select(.title | startswith("SEO: semana del ")) | .number' |
+            while read -r number; do gh issue close "$number" --reason completed; done
+          gh issue create --title "SEO: semana del $(date -u +%F)" --body-file report.md

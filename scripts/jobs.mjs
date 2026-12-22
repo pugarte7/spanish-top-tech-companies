@@ -86,6 +86,8 @@ const DEFAULTS = {
   // Hours within which production's index is republished instead of a crawl;
   // 0 always crawls.
   reuse: Number(process.env.JOBS_REUSE_HOURS) || 0,
+  // Seconds between attempts on a site that looks down.
+  pause: 30,
   // Hosts read side by side; each host still gets one request at a time.
   concurrency: 16,
   // Hosts that refuse the build's address, read through the cloud browser
@@ -104,6 +106,14 @@ const MAX_TRIES = 4;
 const HOST_STRIKES = 5;
 /** Days a failing board's postings are carried over from the previous index. */
 const STALE_DAYS = 7;
+
+// Postings found closed since the last crawl. A push deploy opens each and
+// takes out the ones that are; the next crawl no longer brings them.
+const REPORTED = ["teamtailor:avantio.teamtailor.com:8694643"];
+/** Time for opening a posting of every board after a crawl, and the share of
+ * boards that can be down at once before it is taken for a mistake. */
+const CHECK_MS = 20 * 60_000;
+const MAX_DOWN = 0.05;
 /** Most application forms read in one run: each is a page in the cloud browser,
  * whose minutes are billed. A posting left over is read the next day. */
 const MAX_FORM_READS = 250;
@@ -185,6 +195,7 @@ function salary(comp) {
  * in Spain could take it. `location` is lib/ats's ranking/location module,
  * `known` the role slugs data.json has, which the posting's roles come from. */
 export function entry(job, board, slug, location, known = new Set()) {
+  if (isTest({ title: job.title, company: board.name, id: `${job.ats}:${job.board}:` })) return null;
   const classes = openToSpain(job, location.analyzeLocation);
   if (!classes) return null;
   // A board that is here for its remote postings (data/remote-boards.json)
@@ -222,6 +233,22 @@ export function entry(job, board, slug, location, known = new Set()) {
   // Shop, warehouse and hospitality postings are not listed.
   if (frontline(row.title, read.roles)) return null;
   return { ...row, ...read };
+}
+
+/** An employer's trial of its own system, by the board's name or address or by
+ * the title. "Test Lead", "Engineer in Test" and "Banco de Prueba" are jobs,
+ * and SandboxAQ and The Sandbox employers. */
+const SANDBOX = /^(?!the\W*sandbox).*[a-z].*sandbox\W*\d*$/i;
+const TEST_TITLE = new RegExp(["^\\W*(?:my )?test(?: job| posting|\\W*\\d*$)", "^\\W*template job description\\b", "\\btpl_",
+  "^\\W*prueba\\b(?! de\\b)", "(?<!\\bde )\\bprueba\\W*\\d*$", "\\b(?:do not apply|no inscribirse)\\b"].join("|"), "i");
+export const isTest = ({ title, company, id }) =>
+  SANDBOX.test(company) || SANDBOX.test(id.split(":")[1]) || TEST_TITLE.test(title);
+
+/** For a deploy that reuses production's index, which may still hold some. */
+export function withoutTests(index) {
+  const tests = index.jobs.filter(isTest);
+  for (const job of tests) log(`  a test, left out: ${job.company}: ${job.title} (${job.id})`);
+  return tests.length ? { ...index, jobs: index.jobs.filter((job) => !tests.includes(job)) } : index;
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>
@@ -383,6 +410,7 @@ export function throttled(issue) {
 }
 
 const boardKey = (failure) => `${failure.ats}:${failure.board}`;
+const boardOf = (job) => job.id.split(":").slice(0, 2).join(":");
 
 /**
  * Carries over, unchanged, the postings production's previous index had for
@@ -390,14 +418,18 @@ const boardKey = (failure) => `${failure.ats}:${failure.board}`;
  * those companies. Only a board that answered loses its postings: an empty
  * list is a success, and not_found (404) means the board is gone. A board
  * carried over since before `maxDays` ago is dropped: its postings may have
- * closed. `stale_since` keeps, per board, when it was last read.
+ * closed. `stale_since` keeps, per board, when it was last read. A board
+ * already in `down` stays there until it is read again.
  */
 export function carryOver(index, failures, previous, now = Date.now(), maxDays = STALE_DAYS) {
   if (!isIndex(previous)) return index;
   const since = {};
+  const down = {};
   for (const failure of failures) {
     if (failure.code === "not_found") continue;
     const key = boardKey(failure);
+    const last = previous.boards?.down?.[key];
+    if (last) { down[key] = last; continue; }
     const read = previous.boards?.stale_since?.[key] ?? previous.generated_at;
     if (now - Date.parse(read) <= maxDays * 86_400_000) since[key] = read;
   }
@@ -407,9 +439,77 @@ export function carryOver(index, failures, previous, now = Date.now(), maxDays =
   return {
     ...index,
     boards: { ...index.boards, stale: carried.length,
-              stale_since: Object.fromEntries(carried.sort().map((key) => [key, since[key]])) },
+              stale_since: Object.fromEntries(carried.sort().map((key) => [key, since[key]])),
+              ...(Object.keys(down).length && { down }) },
     jobs: sortJobs([...index.jobs, ...kept.filter((job) => !ids.has(job.id))]),
   };
+}
+
+/** The boards that failed by turning this reader away: they work for a person.
+ * The cloud browser's own refusal (a 402 without credit) says nothing of them. */
+export const refusedUs = (failures) => new Set(failures
+  .filter(({ code, message }) => code !== "browser_error" && /\bHTTP (?:401|402|403|405|406|429)\b/.test(message))
+  .map(boardKey));
+
+/**
+ * Takes out the carried postings of the boards in `down`, a map of board to
+ * reason: nobody can apply there now. `boards.down` keeps when each was last
+ * read, so its postings come back as reopened, not as new, on the first crawl
+ * that finds them open.
+ */
+export function leaveOut(index, down) {
+  if (!down.size) return index;
+  const since = index.boards.stale_since;
+  const left = Object.entries(since).filter(([key]) => !down.has(key));
+  return {
+    ...index,
+    boards: { ...index.boards, stale: left.length, stale_since: Object.fromEntries(left),
+              down: { ...index.boards.down, ...Object.fromEntries([...down.keys()].map((key) => [key, since[key] ?? index.generated_at])) } },
+    jobs: index.jobs.filter((job) => !down.has(job.id.split(":").slice(0, 2).join(":"))),
+  };
+}
+
+/** Opens postings of the boards carried over and leaves out those of a site that is down. */
+async function onlyOpen(index, opts, failures = []) {
+  if (!index.boards.stale) return index;
+  const { findDown } = await import("../lib/ats/applyPage.js");
+  return withoutDown(index, await findDown(index, { skip: refusedUs(failures), pauseMs: opts.pause * 1000 }));
+}
+
+/**
+ * After a crawl, opens a posting of every board it read. A board can go on
+ * answering its API when the company has left it, with links that lead to a
+ * general page (Deutsche Telekom, 2026-12-22): those postings leave too.
+ */
+export async function onlyReal(index, opts) {
+  const { findDown, pageViewer, seePosting } = await import("../lib/ats/applyPage.js");
+  const boards = [...new Set(index.jobs.map(boardOf))].filter((key) => !index.boards.stale_since[key]);
+  if (!boards.length) return index;
+  const viewer = opts.open ? null : await pageViewer();
+  if (!viewer && !opts.open) log("  no Chromium here: pages drawn by scripts are not checked");
+  const started = Date.now();
+  const unsure = new Map();
+  const down = await findDown(index, { boards, unsure, open: opts.open ?? ((job) => seePosting(job, viewer)), workers: 40,
+    pauseMs: opts.pause * 1000, until: started + CHECK_MS }).finally(() => viewer?.close());
+  const refused = [...unsure.values()].filter((result) => !result.answered).length;
+  log(`${boards.length} boards checked on a posting each in ${Math.round((Date.now() - started) / 1000)}s: ${down.size} lead ` +
+      `nowhere, ${refused} would not let us look, ${unsure.size - refused} did not name the posting`);
+  for (const [key, { why, answered }] of unsure) if (answered) log(`  posting not named on its page: ${key} (${why})`);
+  // So many at once is this machine's network or a mistake here, not the boards.
+  if (down.size > Math.max(5, boards.length * MAX_DOWN)) {
+    process.stderr.write(`::warning::${down.size} boards look down at once, so none is left out\n`);
+    return index;
+  }
+  return withoutDown(index, down);
+}
+
+function withoutDown(index, down) {
+  for (const [key, why] of down) {
+    const gone = index.jobs.filter((job) => job.id.startsWith(`${key}:`));
+    log(`  application site down, ${gone.length} postings left out: ` +
+        `${[...new Set(gone.map((job) => job.company))].join(", ")} (${key}) ${why}`);
+  }
+  return leaveOut(index, down);
 }
 
 /**
@@ -423,6 +523,45 @@ export function stampSeen(index, previous) {
     ...index,
     jobs: index.jobs.map(({ seen: _, ...job }) => job.posted_at ? job : { ...job, seen: before.get(job.id) ?? today }),
   };
+}
+
+/**
+ * For a push deploy, which reuses production's index: a company whose board
+ * changed since that crawl still has the old one's postings. When nobody can
+ * open those any more, they give way to the postings of its current board, the
+ * only one read. Old postings that still open wait for the next crawl.
+ */
+export async function onlyCurrent(index, companies, data, opts) {
+  const listed = new Set(companies.map(boardKey));
+  const left = [...new Set(index.jobs.map(boardOf))].filter((key) => !listed.has(key));
+  if (!left.length) return index;
+  const { findDown } = await import("../lib/ats/applyPage.js");
+  const down = await findDown(index, { boards: left, pauseMs: opts.pause * 1000 });
+  if (!down.size) return index;
+  const gone = index.jobs.filter((job) => down.has(boardOf(job)));
+  const names = new Set(gone.map((job) => job.company));
+  // A deploy pays for no browser.
+  delete process.env.BROWSER_USE_API_KEY;
+  const read = await crawl({ companies: companies.filter((c) => names.has(c.name)) }, data, await loadAts(), { ...opts, minutes: 3 });
+  const jobs = index.jobs.filter((job) => !down.has(boardOf(job)));
+  const ids = new Set(jobs.map((job) => job.id));
+  const added = read.index.jobs.filter((job) => !ids.has(job.id));
+  log(`  board changed: ${[...names].join(", ")}, ${gone.length} postings nobody can open out, ${added.length} in` +
+      read.failures.map((f) => `; ${f.ats}:${f.board} not read (${f.code})`).join(""));
+  return stampSeen({ ...index, jobs: sortJobs([...jobs, ...added]) }, index);
+}
+
+/** Without the postings of `ids` that nobody can open any more; the rest of their boards stays. */
+export async function withoutClosed(index, ids, opts) {
+  const { findDown } = await import("../lib/ats/applyPage.js");
+  const closed = new Set();
+  for (const job of index.jobs.filter(({ id }) => ids.includes(id))) {
+    const down = await findDown({ ...index, jobs: [job] }, { boards: [boardOf(job)], pauseMs: opts.pause * 1000 });
+    if (!down.size) continue;
+    closed.add(job.id);
+    log(`  reported closed, left out: ${job.company} (${job.id}) ${[...down.values()]}`);
+  }
+  return closed.size ? { ...index, jobs: index.jobs.filter(({ id }) => !closed.has(id)) } : index;
 }
 
 const hostOf = (url) => { try { return new URL(url).hostname; } catch { return ""; } };
@@ -568,7 +707,7 @@ function args(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, "");
     if (!(key in out) && key !== "fixture") throw new Error(`unknown option ${argv[i]}`);
-    out[key] = ["minutes", "concurrency", "reuse"].includes(key) ? Number(argv[++i]) : argv[++i];
+    out[key] = ["minutes", "concurrency", "reuse", "pause"].includes(key) ? Number(argv[++i]) : argv[++i];
   }
   return out;
 }
@@ -612,10 +751,22 @@ async function main() {
     return;
   }
 
+  // Says who is asking: these reads are the site's.
+  process.env.ATS_USER_AGENT ??= `spanishtoptechcompanies-jobs/${VERSION} (+${SITE}; daily job index)`;
+  process.env.ATS_LOG_LEVEL ??= "error";
+
   if (opts.reuse > 0) {
     const prior = await previous(opts.previous);
-    const kept = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
-    if (kept) {
+    const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
+    if (reused) {
+      let kept = await onlyOpen(withoutTests(reused), opts);
+      try {
+        const { companies } = JSON.parse(readFileSync(opts.boards, "utf8"));
+        kept = await onlyCurrent(kept, companies, JSON.parse(readFileSync(opts.data, "utf8")), opts);
+      } catch (error) {
+        log(`boards that changed not looked at: ${error.message}`);
+      }
+      kept = await withoutClosed(kept, REPORTED, opts);
       await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);
@@ -630,9 +781,6 @@ async function main() {
   try {
     const boardsList = JSON.parse(readFileSync(opts.boards, "utf8"));
     const data = JSON.parse(readFileSync(opts.data, "utf8"));
-    // Says who is asking: this crawl is the site's.
-    process.env.ATS_USER_AGENT ??= `spanishtoptechcompanies-jobs/${VERSION} (+${SITE}; daily job index)`;
-    process.env.ATS_LOG_LEVEL ??= "error";
     const direct = existsSync(opts.browser) ? JSON.parse(readFileSync(opts.browser, "utf8")) : [];
     cloud.readDirectly(direct);
     log(cloud.browserEnabled()
@@ -655,10 +803,12 @@ async function main() {
         index = carryOver(index, result.failures, prior);
         log(`carried over ${index.jobs.length - result.index.jobs.length} postings of ${index.boards.stale} ` +
             `failed boards from production's index of ${prior.generated_at}`);
+        index = await onlyOpen(index, opts, result.failures);
       } else {
         log(`failed boards not carried over; previous ${opts.previous}: ${prior}`);
       }
     }
+    index = await onlyReal(index, opts);
     index = stampSeen(index, prior);
     // An index with no board read and nothing carried over would read as "no
     // openings anywhere"; no file says the truth.

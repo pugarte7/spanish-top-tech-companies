@@ -24,6 +24,8 @@ export function cardContext(job) {
   };
 }
 
+// No answer hands these links out since chats without cards get the postings as
+// text (api/_show.js). The ones already sent last a week.
 // Keep only public posting IDs and the warnings that depend on the search.
 // No search text, salary target, CV, session, selections or employer URLs.
 export async function swipeUrl(page, store = process.env.STC_CACHE_TABLE ? cache : null) {

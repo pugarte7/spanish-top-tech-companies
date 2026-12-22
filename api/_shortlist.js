@@ -95,7 +95,7 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
     application_requirements: collection("Preview application requirements", "Inspect up to five forms for account, uploads and required questions. Unknown details remain null. Sends nothing.", 5,
       (job, env) => check(job, env, true), true),
     similar_jobs: {
-      define: () => ({ title: "Similar openings", description: "Alternatives sharing the posting's primary role and preferably its skills. Excludes the original posting.",
+      define: () => ({ title: "Similar openings", description: "Use this when finding jobs similar to an existing posting ID. Alternatives sharing the posting's primary role and preferably its skills. Excludes the original posting.",
         inputSchema: { type: "object", required: ["id"], properties: similarProperties } }),
       run: async (data, input, env) => {
         const { args: { id, ...filters }, applied } = searchArguments(input, similarProperties);
