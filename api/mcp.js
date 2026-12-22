@@ -2257,7 +2257,7 @@ async function callTool(data, id, params, extra, env) {
       if (!cards && links) for (const c of out.companies) for (const j of c.postings) j.url = links[j.id];
       // Some hosts truncate large tool results. Put the entry point first.
       out = cards ? { show_as: SHOW_CARDS, ...out }
-        : { show_as: showText(!env.directory), message: textMessage(page, out.matches, !env.directory), ...out };
+        : { show_as: showText(!env.directory, page.length), message: textMessage(page, out.matches, !env.directory), ...out };
       if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
         extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }
