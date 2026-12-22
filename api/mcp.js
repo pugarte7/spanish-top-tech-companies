@@ -28,7 +28,7 @@ import { accountStep, byPostingId, successor, uniqueIndex } from "./_postings.js
 import { after, appToken, capture, cut, event, origin, redact, uuidv7 } from "./_track.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
-  officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, workplaceEvidence, words } from "./_classify.js";
+  officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
 const MODERN = "2026-07-28";
@@ -389,6 +389,8 @@ function resolvePlace(data, region) {
     if ([norm(code), norm(n.en), norm(n.es)].includes(want)) return { code, city: null };
   const place = PLACES.find(([n, code]) => n === plainWords(region) && data.regions[code]);
   if (place) return { code: place[1], city: place[2] };
+  const town = townOf(region);
+  if (town && data.regions[town.code]) return { code: town.code, city: town.name };
   for (const [code, n] of entries)
     if (norm(n.en).includes(want) || norm(n.es).includes(want)) return { code, city: null };
   throw unknown();
@@ -896,7 +898,8 @@ function regionFilter(data, region, workplace, scope = "auto") {
     const classes = p.job.location_classes ?? [];
     const inside = country ? inSpain(p) : p.regions.includes(code);
     if (inside && !city) return country ? "spain" : "region";
-    if (city && names.some(n => hasPhrase(p.where, n))) return "city";
+    // Santiago in Chile and San Sebastián de los Reyes hold a city's name too.
+    if (city && inside && names.some(n => hasPhrase(p.where, n))) return "city";
     if (wider && p.workplace === "remote") {
       if (classes.includes("remote-spain") ||
           (!p.regions.length && /^(?:remote )?(?:spain|espana|esp)(?: remote)?$/.test(p.where)))
@@ -1122,7 +1125,7 @@ function prepared(data, index) {
       seniority: "seniority" in job ? (SENIORITIES.includes(job.seniority) ? job.seniority : null)
         : seniorityOf(job.title),
       years: Array.isArray(job.years) && Number.isFinite(job.years[0]) ? job.years : null,
-      regions: Array.isArray(job.regions) ? job.regions : regionsOf(job.location),
+      regions: Array.isArray(job.regions) ? job.regions : regionsOf(job.location, job.location_classes),
       workplace: job.workplace ?? null, eur: annualBase(job.salary),
       // One opening posted once per office or country is one result: same company, same
       // title once the places it names are left out.

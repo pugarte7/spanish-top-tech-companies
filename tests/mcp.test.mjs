@@ -895,7 +895,7 @@ const rolesOf = Object.entries({
   "Ingeniero/a de Software": "software-engineer", "Jefe/a de Proyecto": "project-manager",
   "Delegad@ Comercial": "sales", "Landing Gear Engineer - System & Structure Design": "aerospace-engineer",
   "Industrial Means Engineer": "", "Flight Software Engineer": "software-engineer",
-  "Ingeniero/a de Infraestructuras Eléctricas": "", "Ingeniero/a Eléctrico - Bilbao": "electrical-engineer",
+  "Ingeniero/a de Infraestructuras Eléctricas": "electrical-engineer", "Ingeniero/a Eléctrico - Bilbao": "electrical-engineer",
   "Derivatives Electrical Installation Designer": "", "Senior Product Designer": "product-designer",
   "Associate Sales Engineering Director": "sales-engineer", "Manager I, Engineering - Husky": "software-engineering-manager",
   "Senior Applied AI Scientist": "data-scientist", "Legal Counsel - Privacy": "legal",
