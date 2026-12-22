@@ -330,8 +330,15 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().then(() => process.exit(0), (error) => {
+  const cloud = await import("../lib/ats/sources/browser-use.js");
+  cloud.stopOnSignals();
+  try {
+    await main();
+  } catch (error) {
     process.stderr.write(`remote_boards: ${error?.stack ?? error}\n`);
-    process.exit(1);
-  });
+    process.exitCode = 1;
+  } finally {
+    await cloud.shutdownBrowser();
+  }
+  process.exit();
 }

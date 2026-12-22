@@ -84,15 +84,14 @@ async function fetchPage(url) {
 // One browser for the run, one context per page. Images, fonts and media are
 // never loaded: the board shows in the DOM and in the page's API calls.
 // A page the local browser cannot load (a bot challenge, a 403) is tried once
-// more in a Browserbase cloud browser when BROWSERBASE_API_KEY is set, and a
-// page on a host in data/browser-hosts.json goes there at once: one session
-// for the run, opened at the first such page.
+// more in a Browser Use cloud browser when BROWSER_USE_API_KEY is set, and a
+// page on a host in data/browser-hosts.json goes there at once.
 const CHALLENGE_TITLE = /just a moment|un momento|attention required|checking your browser/i;
 async function openBrowser() {
   const { chromium } = await import("@playwright/test");
-  const bb = await import("../lib/ats/sources/browserbase.js");
-  const local = await chromium.launch();
-  let remote = null;
+  const { BROWSER_USE_API_KEY: _key, ...env } = process.env;
+  // Playwright’s default SIGINT handler exits before the cloud stop can finish.
+  const local = await chromium.launch({ env, handleSIGINT: false });
   const SKIP = new Set(["image", "media", "font"]);
   const render = async (page, url) => {
     await page.route("**/*", (route) => (SKIP.has(route.request().resourceType()) ? route.abort() : route.continue()));
@@ -111,28 +110,10 @@ async function openBrowser() {
     await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
     return { url: page.url(), html: await page.content(), requests: [...requests, ...page.frames().map((frame) => frame.url())] };
   };
-  const inCloud = async (url) => {
-    remote ??= bb.createSession(3600).then((session) => chromium.connectOverCDP(session.connectUrl).then(
-      (browser) => ({ session, browser }),
-      async (error) => { await bb.releaseSession(session.id); throw error; }));
-    let page;
-    try {
-      const { browser } = await remote;
-      const context = browser.contexts()[0];
-      page = await context.newPage();
-      const cdp = await context.newCDPSession(page);
-      const agent = await page.evaluate(() => navigator.userAgent);
-      await cdp.send("Network.setUserAgentOverride", { userAgent: `${agent} ${process.env.ATS_USER_AGENT}` });
-      return await render(page, url);
-    } catch {
-      return null;
-    } finally {
-      await page?.close().catch(() => {});
-    }
-  };
+  const inCloud = (url) => cloud.renderThroughBrowser(url, process.env.ATS_USER_AGENT, render).catch(() => null);
   return {
     async renderPage(url) {
-      if (bb.browserbaseEnabled() && bb.readsDirectly(new URL(url).hostname)) return inCloud(url);
+      if (cloud.browserEnabled() && cloud.readsDirectly(new URL(url).hostname)) return inCloud(url);
       let context;
       let rendered = null;
       try {
@@ -143,18 +124,12 @@ async function openBrowser() {
       } finally {
         await context?.close().catch(() => {});
       }
-      if (rendered || !bb.browserbaseEnabled()) return rendered;
-      const cloud = await inCloud(url);
-      if (cloud) bb.noteReadThroughBrowser(new URL(url).hostname);
-      return cloud;
+      if (rendered || !cloud.browserEnabled()) return rendered;
+      const remote = await inCloud(url);
+      if (remote) cloud.noteReadThroughBrowser(new URL(url).hostname);
+      return remote;
     },
-    async close() {
-      await local.close();
-      if (!remote) return;
-      const { session, browser } = await remote.catch(() => ({}));
-      await browser?.close().catch(() => {});
-      if (session) await bb.releaseSession(session.id);
-    },
+    close: () => local.close(),
   };
 }
 
@@ -197,9 +172,9 @@ const done = new Set(reports.map((report) => report.name));
 // Hosts known to refuse plain clients are read through the cloud browser at
 // once; any other that refuses gets one more try there (lib/ats/sources/http.js),
 // and the ones that answered it are added to the list at the end.
-const bb = await import("../lib/ats/sources/browserbase.js");
+const cloud = await import("../lib/ats/sources/browser-use.js");
 const browserHosts = existsSync(values.browser) ? readJson(values.browser) : [];
-bb.readDirectly(browserHosts);
+cloud.readDirectly(browserHosts);
 
 const capturedAt = nowIso();
 const deps = {
@@ -210,27 +185,29 @@ const deps = {
 const browser = values.render && !values["no-websites"] ? await openBrowser() : null;
 if (browser) deps.renderPage = browser.renderPage;
 
-let index = 0;
-for (const company of companies) {
-  index += 1;
-  if (done.has(company.name)) continue;
-  // A board that pages through thousands of postings must not hold up the run.
-  // The probe is abandoned, not cancelled, so its last requests may still finish.
-  let timer;
-  const report = await Promise.race([
-    spain.probeCompany(company, snapshot.rules, deps),
-    new Promise((resolve) => {
-      timer = setTimeout(() => resolve({ name: company.name, candidates: [], kept: null, timedOut: true }), Number(values.timeout) * 1000);
-    }),
-  ]);
-  clearTimeout(timer);
-  reports.push(report);
-  writeFileSync(values.report, `${JSON.stringify({ dataAsOf: snapshot.rules.dataAsOf, companies: reports }, null, 2)}\n`);
-  const kept = report.timedOut ? "timed out, left as it was" : report.kept ? `${report.dormant ? "dormant" : "kept"} ${report.kept.ats}/${report.kept.board}` : "none";
-  process.stderr.write(`[${index}/${companies.length}] ${company.name}: ${report.candidates.length} board(s), ${kept}\n`);
+cloud.stopOnSignals();
+try {
+  let index = 0;
+  for (const company of companies) {
+    index += 1;
+    if (done.has(company.name)) continue;
+    // A board that pages through thousands of postings must not hold up the run.
+    // The probe is abandoned, not cancelled, so its last requests may still finish.
+    let timer;
+    const report = await Promise.race([
+      spain.probeCompany(company, snapshot.rules, deps),
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve({ name: company.name, candidates: [], kept: null, timedOut: true }), Number(values.timeout) * 1000);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    reports.push(report);
+    writeFileSync(values.report, `${JSON.stringify({ dataAsOf: snapshot.rules.dataAsOf, companies: reports }, null, 2)}\n`);
+    const kept = report.timedOut ? "timed out, left as it was" : report.kept ? `${report.dormant ? "dormant" : "kept"} ${report.kept.ats}/${report.kept.board}` : "none";
+    process.stderr.write(`[${index}/${companies.length}] ${company.name}: ${report.candidates.length} board(s), ${kept}\n`);
+  }
+} finally {
+  await Promise.all([cloud.shutdownBrowser(), browser?.close()]);
 }
-
-await browser?.close();
 
 const preset = spain.assemblePreset(reports);
 const slugOf = new Map(snapshot.companies.map((company) => [company.name, company.levelsSlug]));
@@ -267,7 +244,7 @@ const lines = Object.keys(boards)
 writeFileSync(values.boards, `{\n${lines.join(",\n")}\n}\n`);
 const noneLines = Object.keys(none).sort().map((slug) => `  ${JSON.stringify(slug)}: ${JSON.stringify(none[slug])}`);
 writeFileSync(values.none, `{\n${noneLines.join(",\n")}\n}\n`);
-const learned = bb.learnedBrowserHosts();
+const learned = cloud.learnedBrowserHosts();
 if (learned.length) {
   writeFileSync(values.browser, `${JSON.stringify([...new Set([...browserHosts, ...learned])].sort(), null, 2)}\n`);
   process.stderr.write(`Hosts that needed the cloud browser, added to ${values.browser}: ${learned.join(", ")}\n`);

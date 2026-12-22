@@ -128,14 +128,15 @@ pauses the refresh until its "Refresh paused" issue is closed.
   their application forms stored in jobs.json by the crawl (`forms`), read
   once per posting through the cloud browser, never again; `job_questions`
   serves them. Only Viterbit's page has a reader (`api/_viterbit.js`).
-- With `BROWSERBASE_API_KEY`, a host that still refuses after the retries
+- With `BROWSER_USE_API_KEY`, a host that still refuses after the retries
   (403, 405, 429, 503, a challenge, a dropped connection) gets one more try
-  in a Browserbase cloud browser (`lib/ats/sources/browserbase.js`), and the
+  in Browser Use Cloud (`lib/ats/sources/browser-use.js`), and the
   hosts in `data/browser-hosts.json` go there from the first request. The
   daily crawl logs the hosts that needed it; `boards.mjs` adds them to the
-  file. Slug guesses never use the browser. The key is an Actions secret and
-  in the Keychain (service `browserbase`); never commit, print or log it.
-  Test a "blocked" site with Node's fetch, not macOS curl.
+  file. Slug guesses never use the browser. The Actions secret, session ID
+  and CDP URL stay out of logs. Use the Spanish proxy and a 15-minute
+  timeout. Always stop the session through the API, including after a
+  failed CDP connection. Test a blocked site with Node's fetch.
 - `data/remote-boards.json` adds employers with no salary in Spain to that
   crawl: a board with a posting open to Spain (an office or hybrid job in
   Spain, or remote work naming Spain or Europe) is kept when one of them is

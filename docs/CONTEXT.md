@@ -409,6 +409,30 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   Beamery. Most companies still without a board run one of those or a site of
   their own.
 
+### Browser Use Cloud
+
+`deploy.yml` and `boards.yml` pass the optional Actions secret
+`BROWSER_USE_API_KEY` to the crawl and board discovery. A full-access key
+provides the CDP URL. Without one, ordinary HTTP and local `--render` still
+work, and the crawl keeps postings from failed boards for up to seven days.
+Keep the key, CDP and live URLs, and session IDs out of logs.
+
+`lib/ats/sources/browser-use.js` opens [managed Chrome](https://docs.browser-use.com/cloud/browser/quickstart)
+on demand. The REST v4 request uses `proxyCountryCode: "es"` and
+`timeout: 15` (minutes). The ATS readers and the renderer share a Playwright
+CDP connection. One tab per host keeps its cookies, with 16 tabs at most.
+The crawler waits for reads to finish before rotating a session. It calls
+[stop](https://docs.browser-use.com/cloud/api-v4/browsers/update-browser-session)
+after 20 idle seconds, at shutdown and on a lost connection. Closing CDP
+alone leaves Chrome running. A process killed without cleanup or a lost
+create response can leave the browser running until its timeout. Check the
+dashboard if a stop cannot be confirmed. The run opens no further sessions
+in that case.
+
+`node --test tests/browser-use.test.mjs` uses local Chromium and a stub
+provider after `npm ci` and `npx playwright install chromium --only-shell`.
+The daily deploy needs only `npm ci --omit=dev`.
+
 ## Known gaps
 
 - **One-person medians** are listed in the companies table, with the count
