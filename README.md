@@ -38,7 +38,7 @@ Para que aplique bien, dale una vez tu CV, dónde y cómo quieres trabajar, el s
 
 > Busca ofertas de datos en remoto que pueda hacer desde España y prepárame las tres que mejor encajen.
 
-<img alt="Más de 1.000 portales, leídos cada día, llegan a find_jobs; con tu CV y lo que buscas, find_jobs encuentra las ofertas que te encajan, job_questions lee el formulario, el agente escribe la carta y las respuestas y, si das el sí, la envía con su navegador y lo anota con report_application" src="docs/img/apply-flow.es.svg" width="100%">
+<img alt="Más de 1.000 portales, leídos cada día, llegan a find_jobs; con tu CV y lo que buscas, find_jobs encuentra las ofertas que te encajan, job_questions lee el formulario, el agente escribe la carta y las respuestas y, si das el sí, la envía desde el navegador y lo anota con report_application" src="docs/img/apply-flow.es.svg" width="100%">
 
 ## Preguntas frecuentes
 

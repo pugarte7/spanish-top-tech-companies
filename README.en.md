@@ -38,7 +38,7 @@ For it to apply well, give it once your CV, where and how you want to work, the 
 
 > Find remote data jobs I can do from Spain and prepare the three that fit me best.
 
-<img alt="More than 1,000 job boards, read every day, feed find_jobs; with your CV and what you want, find_jobs finds the jobs that fit you, job_questions reads the form, the agent writes the cover letter and the answers and, if you say yes, sends it with its own browser and records it with report_application" src="docs/img/apply-flow.en.svg" width="100%">
+<img alt="More than 1,000 job boards, read every day, feed find_jobs; with your CV and what you want, find_jobs finds the jobs that fit you, job_questions reads the form, the agent writes the cover letter and the answers and, if you say yes, sends it from a browser and records it with report_application" src="docs/img/apply-flow.en.svg" width="100%">
 
 ## Questions
 
