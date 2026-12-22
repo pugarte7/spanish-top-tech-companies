@@ -15,11 +15,12 @@
 // board's public API (job_questions). The agent keeps the CV and application
 // answers. Analytics records usage and reported outcomes.
 
-import { activity, methodOf, requestSample, thinned } from "./_activity.js";
+import { activity, clientFamily, methodOf, requestSample, thinned } from "./_activity.js";
 import { MAINTAINER, internalRequest, toolEvents } from "./_analytics.js";
 import { JOB_ID, REPORT_BROWSERS, REPORT_NOTES, REPORT_REASONS, REPORT_STATUS, REPORT_STEPS, applicationGuide, reportApplication } from "./_apply.js";
 import { Unavailable, companyTable, jobIndex, siteReader } from "./_data.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
+import { guidePage } from "./_open.js";
 import { SHOW_CARDS, showsCards, showText, textMessage } from "./_show.js";
 import { cardContext } from "./_swipe.js";
 import { historyTools } from "./_history.js";
@@ -28,11 +29,11 @@ import { LEGACY, META, MODERN, callFacts, paramsOf, protocolVersion } from "./_p
 import { QueryError, ageFields, annualBase, byCompany, constraints, extraFilters, flatJobs, freshness, indexQuality, invalid, listOf,
   openingTitle, pageOf, project, rankPostings, searchArguments, strings } from "./_search.js";
 import { accountStep, byPostingId, successor } from "./_postings.js";
-import { after, appToken, capture, event, origin, uuidv7 } from "./_track.js";
+import { after, appToken, capture, cut, event, origin, uuidv7 } from "./_track.js";
 import { blank, isObject, whole } from "./_values.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
-  officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, workplaceEvidence, words } from "./_classify.js";
+  officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
 export { flatJobs, openingTitle };
@@ -371,6 +372,8 @@ function resolvePlace(data, region) {
     if ([norm(code), norm(n.en), norm(n.es)].includes(want)) return { code, city: null };
   const place = PLACES.find(([n, code]) => n === plainWords(region) && data.regions[code]);
   if (place) return { code: place[1], city: place[2] };
+  const town = townOf(region);
+  if (town && data.regions[town.code]) return { code: town.code, city: town.name };
   for (const [code, n] of entries)
     if (norm(n.en).includes(want) || norm(n.es).includes(want)) return { code, city: null };
   throw unknown();
@@ -850,7 +853,8 @@ function regionFilter(data, region, workplace, scope = "auto") {
     const classes = p.job.location_classes ?? [];
     const inside = country ? inSpain(p) : p.regions.includes(code);
     if (inside && !city) return country ? "spain" : "region";
-    if (city && names.some(n => hasPhrase(p.where, n))) return "city";
+    // Santiago in Chile and San Sebastián de los Reyes hold a city's name too.
+    if (city && inside && names.some(n => hasPhrase(p.where, n))) return "city";
     if (wider && p.workplace === "remote") {
       if (classes.includes("remote-spain") ||
           (!p.regions.length && /^(?:remote )?(?:spain|espana|esp)(?: remote)?$/.test(p.where)))
@@ -990,8 +994,7 @@ const CLASSIFICATION_NOTE = "roles (from the title, best first; salary_context l
 
 const salaryNote = (data, table) => "salary is the pay the posting states, gross, in its own currency and period: from the " +
   "board's pay fields or, with source: description, from its text. A null min or max means \"up to\" or \"from\"; " +
-  "variable_included: true counts bonus or stock, and min_salary_eur does not check it; adjusted: true is a figure whose " +
-  "unit this site put right (35 to 40 a year read as 35,000 to 40,000): say so. Quote it as published: a month " +
+  "variable_included: true counts bonus or stock, and min_salary_eur does not check it. Quote it as published: a month " +
   "is not made a year, since Spain pays 12 or 14 times, and another currency, or a posting open to several countries, is " +
   "often another country's range, never pay in Spain. null does not mean the posting names no pay: job_questions " +
   "quotes its text in conditions.pay. min_salary_eur checks a published annual EUR base minimum; in compatible mode, " +
@@ -1065,7 +1068,7 @@ function prepared(data, index) {
       seniority: "seniority" in job ? (SENIORITIES.includes(job.seniority) ? job.seniority : null)
         : seniorityOf(job.title),
       years: Array.isArray(job.years) && Number.isFinite(job.years[0]) ? job.years : null,
-      regions: Array.isArray(job.regions) ? job.regions : regionsOf(job.location),
+      regions: Array.isArray(job.regions) ? job.regions : regionsOf(job.location, job.location_classes),
       workplace: job.workplace ?? null, eur: annualBase(job.salary),
       ...freshness(job, index, asOf),
     });
@@ -1953,7 +1956,7 @@ const CORS = {
   "Access-Control-Max-Age": "86400",
 };
 
-// The body of a 405, for a person or an agent who opened the URL to see what it is.
+// The body of a 405. Whoever opens the URL to see what it is gets a page instead (api/_open.js).
 const about = (origin) => ({
   error: "This is an MCP server: POST JSON-RPC to it (Streamable HTTP, no sign-in).",
   server: SERVER, endpoint: `${origin}/mcp`, docs: `${origin}/llms.txt`, protocolVersions: SUPPORTED,
@@ -2043,7 +2046,8 @@ export const analytics = (...request) => toolEvents({ SERVER, TOOLS, JOB_SEARCHE
 // The data a request needs: none to keep a connection open, the public
 // instructions and thresholds to list the tools, and all of it for a call.
 const site = siteReader();
-export const loadJobs = site.jobs;
+// api/jobs.js answers its searches from the same copies.
+export const { data: load, companies: loadCompanies, jobs: loadJobs } = site;
 let catalog;
 function requestData(url, method) {
   if (method === "ping" || method === "notifications/initialized" || method.startsWith("resources/")) return {};
@@ -2053,12 +2057,32 @@ function requestData(url, method) {
 // The address given to the plugin directories: the same server, no offer in the cards.
 const DIRECTORY = /^\/api\/mcp\/directory\/?$/;
 
+// An MCP client's GET asks for a stream of server messages, which there is none
+// of: the spec's answer is 405. Any other GET is someone opening the link. The
+// session and version headers tell a client too, for a host that drops Accept.
+const wantsStream = (headers) => {
+  const accept = headers.get("accept") ?? "";
+  return (accept.includes("text/event-stream") && !accept.includes("text/html")) ||
+    ["mcp-session-id", "mcp-protocol-version", "last-event-id"].some((name) => headers.has(name));
+};
+
+async function opened(request, url) {
+  const headers = Object.fromEntries(request.headers), directory = DIRECTORY.test(url.pathname);
+  try {
+    await after(capture([event("link_opened", { ...origin(headers), internal: internalRequest(headers),
+      stc_address: directory ? "directory" : "mcp", client: clientFamily(headers["user-agent"]),
+      $mcp_client_user_agent: cut(headers["user-agent"]) })]));
+  } catch { console.error("MCP analytics unavailable"); }
+  return guidePage(url.origin, directory);
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    // No server-initiated stream: the spec's answer for GET is 405.
-    if (request.method !== "POST") return json(about(url.origin), 405, { Allow: "POST, OPTIONS" });
+    if (["GET", "HEAD"].includes(request.method) && !wantsStream(request.headers)) return opened(request, url);
+    // no-store: CloudFront keeps the page and this answer under one key.
+    if (request.method !== "POST") return json(about(url.origin), 405, { Allow: "POST, OPTIONS", "Cache-Control": "no-store" });
     let msg;
     try {
       msg = JSON.parse(await request.text());

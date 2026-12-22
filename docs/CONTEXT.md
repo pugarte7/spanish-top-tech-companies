@@ -228,8 +228,8 @@ log means a write failed. The response still goes through.
 
 Compare these best-effort counts with Lambda URL 4xx over the same minutes.
 CloudFront also counts cached responses, its own denials and other origins.
-The two totals need not match. GET /mcp returns 405 for clients checking
-for a server stream. POST /mcp with invalid JSON or incompatible protocol
+The two totals need not match. GET /mcp returns 405 to a client asking
+for a server stream and a page to anyone else. POST /mcp with invalid JSON or incompatible protocol
 headers returns 400. An expired swipe batch returns 410. Count errors in
 tool results separately in PostHog, since those can travel over HTTP 200.
 
@@ -288,6 +288,23 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - The page searches through `/mcp` as the client `stc-web`. Those calls are
   `web_job_search` in PostHog, never `$mcp_tool_call`, so the home page's
   count of agents' calls leaves them out.
+- Pasting `/mcp` in a chat has to be enough: nobody is asked to add a
+  connector. A GET answers a page (`api/_open.js`) that tells the agent how to
+  add the server itself, how to call it with a POST, and which address to open
+  if it can only open pages. It states facts and gives no orders, since an
+  agent refused the tool once for a hidden one. A GET with
+  `Accept: text/event-stream`, or with an MCP session or version header, still
+  gets the 405 the protocol asks for.
+- `/api/jobs?q=backend&lugar=madrid` (`api/jobs.js`) is that address: five
+  jobs in the same `message` a chat without cards gets, and the link to the
+  next five. `from=directory` leaves out the ad and the cards. It is `noindex`.
+- CloudFront's key for the function leaves the query out, so an answer that
+  depends on it says `private, no-store`, and a failed search is a 200 with a
+  sentence: a 5xx would be kept ten seconds for every search. `Accept` reaches
+  the function only as the third word of `x-stc-edge`, which needs
+  `viewer-request.js` applied with Terraform.
+- PostHog gets `link_opened` for the page and `link_job_search` for a search.
+  Neither is a `$mcp_tool_call`.
 - A `/swipe/` link with a fragment is a chat's batch. It resolves
   through `POST /api/swipe` against the current index, in the original order.
   The shared store holds public IDs and match warnings for seven days after
@@ -362,7 +379,14 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   read for `keywords` and `years` and never stored. `api/_classify.js` holds
   the classification rules for both `jobs.mjs` and the server. A title that
   names a technology and no job ("Kubernetes Specialist", "SOC L2") is read
-  by the last rules, only when no other rule read it.
+  by the last rules, only when no other rule read it. Engineering that is not
+  software (`HARDWARE_ONLY`: railways, chassis, radar, commissioning) is never
+  `software-engineer` unless the title names code too. A region is read per
+  office: the town from INE's list, then the city or region named, then a code
+  such as "B" or "MD", only where the office says Spain. A country after the
+  city wins ("Córdoba, Argentina"), and a town whose name is also a city abroad
+  counts only in an office in Spain. "100% remote" in a title beats the
+  board's box, which stays in `workplace_conflict`.
 - `job_questions` reads forms only from allow-listed hosts. A board whose
   form needs an account returns `account_required`; one with no public form
   returns the description and an unread marker. Those are by design, not
@@ -392,9 +416,6 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   previous index for up to seven days (`boards.stale`), if a person can still
   open them. A board that answered keeps nothing: an empty list is a success
   and a 404 means gone.
-- A board's pay typed in thousands ("35 to 40 a year") or a year's under the
-  month is put right in `salary()` and marked `adjusted`, euros only. A zero
-  is an empty field.
 - `onlyReal` in `jobs.mjs` opens the newest posting of every board after a
   crawl, one per host every 0.7 seconds and one every 3 for Factorial and
   Workable, which count requests over all their boards. It stops after 20
@@ -413,7 +434,11 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   postings, and `job_changes` reports them as reopened when they return. A
   push deploy, which reuses production's index, makes the same check. It also
   makes it on boards no longer in the list: when a company's old postings do
-  not open, its current board is read alone and takes their place.
+  not open, its current board is read alone and takes their place. Last, it
+  reads the labels of title and place again (`relabel`), so a change to the
+  rules shows without a crawl; what came from the description stays as stored.
+  A pay typed in thousands or by the wrong period is put right (`payMeant`), and
+  one that could mean two things is dropped.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys

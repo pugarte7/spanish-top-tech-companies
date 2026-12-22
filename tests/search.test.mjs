@@ -164,13 +164,14 @@ const conflicting = { ...jobs, jobs: [
   { ...c, title: "Analista | Presencial Madrid" }, job(4, [], { title: "Analista 100% remoto", workplace: "hybrid" }),
 ] };
 const fixed = uniqueIndex(conflicting);
-assert.deepEqual(fixed.jobs.map(j => j.workplace), ["hybrid", "remote", "onsite", "hybrid"]);
+assert.deepEqual(fixed.jobs.map(j => j.workplace), ["hybrid", "remote", "onsite", "remote"], "a title that says 100% remote wins over the board's box");
+assert.deepEqual(fixed.jobs[3].workplace_conflict, { source: "index", workplace: "hybrid" });
 assert.equal(fixed.jobs[0].workplace_conflict.workplace, "remote");
 assert.equal(fixed.jobs[1].workplace_source, "title");
 assert.deepEqual(uniqueIndex(JSON.parse(JSON.stringify(fixed))), fixed);
-assert.deepEqual(ids(await call("find_jobs", { remote: true }, { ...env, jobs: conflicting })), [b.id]);
+assert.deepEqual(ids(await call("find_jobs", { remote: true }, { ...env, jobs: conflicting })), [b.id, fixed.jobs[3].id]);
 const corrected = updateHistory(fixed, null, updateHistory(conflicting, null, null, new Set()), new Set());
-assert.equal(corrected.daily[0].remote, 1);
+assert.equal(corrected.daily[0].remote, 2);
 assert.deepEqual(corrected.events, []);
 // A local search may also take nationwide remote work. European and
 // global labels by themselves only qualify with explicit opt-in.

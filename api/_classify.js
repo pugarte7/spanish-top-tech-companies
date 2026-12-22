@@ -8,6 +8,8 @@
 // location, for a posting stored before they existed. Not a function of its
 // own: files starting with _ in api/ answer no address.
 
+import MUNICIPALITIES from "./_municipalities.json" with { type: "json" };
+
 // Run over every posting's title, company and place when an instance first reads the index, so
 // each step is taken only by a text that needs it.
 export const norm = (text) => {
@@ -33,28 +35,28 @@ export const words = (text) => {
 // unlike their capital or their region), and its main cities; "/" joins names of one city,
 // and the first is the one reported back.
 export const REGION_NAMES = {
-  AN: "Andalucía, Andalusia", AR: "Aragón, Aragon", AS: "Asturias", CB: "Cantabria",
+  AN: "Andalucía, Andalusia, Andalousie", AR: "Aragón, Aragon", AS: "Asturias", CB: "Cantabria",
   CE: "Ceuta", CL: "Castilla y León, Castile and León", CM: "Castilla La Mancha, Castile La Mancha",
-  CN: "Canary Islands, Canarias", CT: "Catalunya, Catalonia, Cataluña", EX: "Extremadura",
+  CN: "Canary Islands, Canarias", CT: "Catalunya, Catalonia, Cataluña, Catalogne", EX: "Extremadura",
   GA: "Galicia", IB: "Balearic Islands, Illes Balears, Islas Baleares, Baleares",
   MD: "Madrid, Comunidad de Madrid, Community of Madrid", ML: "Melilla",
-  MU: "Murcia, Región de Murcia, Region of Murcia", NC: "Navarra, Navarre",
+  MU: "Murcia, Región de Murcia, Region of Murcia, Murcie", NC: "Navarra, Navarre",
   PV: "Euskadi, Basque Country, País Vasco, Gipuzkoa, Guipúzcoa, Bizkaia, Vizcaya, Biscay, Álava, Araba", RI: "La Rioja",
   VC: "Comunidad Valenciana, Comunitat Valenciana, Valencian Community, C. Valenciana",
 };
 export const CITIES = {
-  AN: "Sevilla/Seville, Málaga, Granada, Córdoba, Cádiz, Almería, Huelva, Jaén, Jerez, Marbella",
-  AR: "Zaragoza, Huesca, Teruel", AS: "Oviedo, Gijón", CB: "Santander", CE: "Ceuta",
+  AN: "Sevilla/Seville, Málaga, Granada/Grenade, Córdoba/Cordoue, Cádiz, Almería, Huelva, Jaén, Jerez, Marbella",
+  AR: "Zaragoza/Saragossa, Huesca, Teruel", AS: "Oviedo, Gijón", CB: "Santander", CE: "Ceuta",
   CL: "Valladolid, León, Burgos, Salamanca, Segovia, Ávila, Soria, Palencia, Zamora",
   CM: "Toledo, Albacete, Ciudad Real, Cuenca, Guadalajara",
-  CN: "Las Palmas/Las Palmas de Gran Canaria, Santa Cruz de Tenerife, Tenerife, Gran Canaria",
-  CT: "Barcelona, Girona/Gerona, Lleida/Lérida, Tarragona, Sabadell, Terrassa, Sant Cugat/Sant Cugat del Vallès",
+  CN: "Las Palmas/Las Palmas de Gran Canaria, Santa Cruz de Tenerife, Tenerife, Gran Canaria, Lanzarote/Playa Blanca/Puerto Calero, Fuerteventura, La Palma, La Gomera/Gomera, El Hierro",
+  CT: "Barcelona/Barcelone, Girona/Gerona, Lleida/Lérida, Tarragona, Sabadell, Terrassa, Sant Cugat/Sant Cugat del Vallès",
   EX: "Badajoz, Cáceres, Mérida",
   GA: "A Coruña/La Coruña/Coruña, Vigo, Santiago de Compostela/Santiago, Pontevedra, Lugo, Ourense",
-  IB: "Palma/Palma de Mallorca, Mallorca/Majorca, Ibiza/Eivissa, Menorca",
-  MD: "Alcobendas, Las Rozas, Pozuelo/Pozuelo de Alarcón, Getafe, Tres Cantos",
+  IB: "Palma/Palma de Mallorca, Mallorca/Majorca, Ibiza/Eivissa, Menorca/Mahón/Mahon, Formentera, Santa Eularia",
+  MD: "Alcobendas, Las Rozas, Pozuelo/Pozuelo de Alarcón, Getafe, Tres Cantos, Manoteras",
   ML: "Melilla", MU: "Cartagena", NC: "Pamplona/Iruña",
-  PV: "Bilbao, San Sebastián/Donostia/Donostia-San Sebastián, Vitoria/Vitoria-Gasteiz/Gasteiz",
+  PV: "Bilbao/Bilbo, San Sebastián/Donostia/Donostia-San Sebastián, Vitoria/Vitoria-Gasteiz/Gasteiz",
   RI: "Logroño", VC: "Valencia/València, Alicante/Alacant, Castellón/Castelló, Elche/Elx",
 };
 const split = (text, sep) => String(text ?? "").split(sep).map((x) => x.trim()).filter(Boolean);
@@ -67,17 +69,108 @@ export const PLACES = [
 ].map(([name, code, city]) => [plainWords(name), code, city]);
 // The names of one city, or of every place in a region, as found in a location.
 export const placeNames = (code, city) =>
-  PLACES.filter(([, c, ci]) => c === code && (!city || ci === city)).map(([n]) => n);
+  PLACES.some(([, c, ci]) => c === code && (!city || ci === city))
+    ? PLACES.filter(([, c, ci]) => c === code && (!city || ci === city)).map(([n]) => n)
+    : city ? [plainWords(city)] : [];
 
-const hasPhrase = (haystack, phrase) => ` ${haystack} `.includes(` ${phrase} `);
+// Every municipality of Spain by the words of its name, from INE's list
+// (scripts/fetch_municipalities.py), and by the ways boards shorten it:
+// "Esplugues Llobregat", "Hospitalet de Llobregat". A name two regions share
+// (Mieres, Sada) keeps both codes and places nothing by itself.
+const JOINING = new Set(["de", "del", "d", "la", "las", "los", "el", "l", "els", "les"]);
+const TOWNS = new Map();
+{
+  const add = (key, code, name) => {
+    const town = TOWNS.get(key) ?? TOWNS.set(key, { name, codes: new Set() }).get(key);
+    town.codes.add(code);
+  };
+  const all = Object.entries(MUNICIPALITIES).flatMap(([code, list]) =>
+    list.split("|").flatMap((names) => names.split("/").map((name) => [plainWords(name), code, name])));
+  for (const [key, code, name] of all) add(key, code, name);
+  const official = new Set(TOWNS.keys());
+  for (const [key, code, name] of all) {
+    const [first, ...rest] = key.split(" ");
+    const short = [first, ...rest.filter((w) => !JOINING.has(w))].join(" ");
+    for (const other of [short, JOINING.has(first) && rest.length > 1 ? rest.join(" ") : ""])
+      if (other.includes(" ") && !official.has(other)) add(other, code, name);
+  }
+}
+/** The municipality a name is, as { code, name }, when only one region has it. */
+export function townOf(name) {
+  const town = TOWNS.get(plainWords(name));
+  return town?.codes.size === 1 ? { code: [...town.codes][0], name: town.name } : null;
+}
 
-// The region codes a location names, by region or city, in the order of PLACES.
-export function regionsOf(location) {
-  const where = words(location);
-  if (!where) return [];
-  const found = new Set();
-  for (const [name, code] of PLACES) if (name && hasPhrase(where, name)) found.add(code);
-  return [...found];
+// Codes of communities and provinces (ISO 3166-2:ES), as boards write them
+// after the town: "Majadahonda, MD, Spain", "Picanya, V, Spain".
+const PROVINCES = { AN: "AL CA CO GR H J MA SE", AR: "HU TE Z", AS: "O", IB: "PM", CN: "GC TF", CB: "S",
+  CL: "AV BU LE P SA SG SO VA ZA", CM: "AB CR CU GU TO", CT: "B GI L T", VC: "A CS V", EX: "BA CC",
+  GA: "C LU OR PO", MD: "M", MU: "MC", NC: "NA", PV: "BI SS VI", RI: "LO" };
+const CODES = new Map([...Object.keys(REGION_NAMES).map((code) => [code, code]),
+  ...Object.entries(PROVINCES).flatMap(([code, list]) => list.split(" ").map((p) => [p, code]))]);
+
+const PLACE_OF = new Map([...PLACES].reverse().map(([name, code, city]) => [name, { code, city: city !== null || TOWNS.has(name) }]));
+const LONGEST = Math.max(...[...TOWNS.keys(), ...PLACE_OF.keys()].map((name) => name.split(" ").length));
+const SPAIN = /^(?:spain|espana|espanya|espagne|spanien|spagna|espanha|esp|es)$/;
+// Every other country in English and Spanish. Granada is Grenada's Spanish name.
+const COUNTRIES = new Set(["uk", "usa", "us", "england", "scotland", "wales", "venezuela", "bolivia", "czech republic", "turkey"]);
+for (const names of ["en", "es"].map((l) => new Intl.DisplayNames([l], { type: "region", fallback: "none" })))
+  for (let i = 0; i < 676; i += 1) {
+    const iso = String.fromCharCode(65 + Math.floor(i / 26), 65 + i % 26);
+    const name = iso === "ES" ? null : names.of(iso);
+    if (name && !PLACE_OF.has(plainWords(name))) COUNTRIES.add(plainWords(name));
+  }
+const STREET = /^(?:calle|c|carrer|avda|avenida|avinguda|av|paseo|passeig|plaza|placa|rambla|ronda|camino|carretera|ctra|poligono|poligon|edificio|edif)\b/;
+// What a board adds to the town: "MEQUINENZA PLANT", "Lanzarote Airport".
+const FACILITY = /\b(?:plant|planta|fabrica|factory|business|center|centre|centro|parque|empresarial|airport|office|oficina|headquarters|hq|campus|site|area)\b/g;
+// A city abroad has the same name, and offices of both are listed bare.
+const NEEDS_SPAIN = new Set(["santiago"]);
+
+/** The region codes one office names. `home`: it is known to be in Spain. */
+function officeRegions(office, home) {
+  let parts = String(office).split(/[,()|[\]/]|\s[-–—&]\s|\s(?:y\/o|y|e|o|or|and)\s/i).map((raw) => raw.trim())
+    .map((raw) => ({ raw, name: plainWords(raw) })).filter(({ name }) => name);
+  // "Córdoba, Argentina" is not in Andalucía: a country takes what comes before it.
+  const abroad = parts.findLastIndex(({ name }) => COUNTRIES.has(name));
+  if (abroad >= 0) parts = parts.slice(abroad + 1);
+  home ||= parts.some(({ name }) => name.split(" ").some((w) => SPAIN.test(w)));
+  const cities = new Set();
+  const regions = new Set();
+  const read = ({ name }) => {
+    const bare = name.replace(/^(?:spain|espana|esp|es) (?=.)/, "");
+    const town = home && (TOWNS.get(bare) ?? TOWNS.get(bare.replace(FACILITY, " ").replace(/ +/g, " ").trim()));
+    if (town && !PLACE_OF.has(name)) {
+      if (town.codes.size === 1) cities.add([...town.codes][0]);
+      return;
+    }
+    // The longest name first: "Santa Cruz de La Palma" is not Palma.
+    const list = name.split(" ");
+    for (let size = Math.min(LONGEST, list.length); size; size -= 1)
+      for (let at = 0; at + size <= list.length; at += 1) {
+        const phrase = list.slice(at, at + size).join(" ");
+        if (phrase.includes("|")) continue;
+        const place = PLACE_OF.get(phrase) ?? (size > (home ? 1 : 2) && TOWNS.get(phrase)?.codes.size === 1 ? { code: [...TOWNS.get(phrase).codes][0], city: true } : null);
+        if (!place || (NEEDS_SPAIN.has(phrase) && !home)) continue;
+        (place.city ? cities : regions).add(place.code);
+        list.fill("|", at, at + size);
+      }
+  };
+  for (const part of parts.filter(({ name }) => !STREET.test(name))) read(part);
+  if (!cities.size && !regions.size) parts.filter(({ name }) => STREET.test(name)).forEach(read);
+  // A board that adds a wrong region to the town ("Getafe, Illes Balears") is right about the town.
+  if (cities.size) return cities;
+  if (!regions.size && home) for (const raw of String(office).split(",")) if (CODES.has(raw.trim())) regions.add(CODES.get(raw.trim()));
+  return regions;
+}
+
+// The region codes a location names, by region, town or code. Offices are
+// separated by ";". `classes` are the posting's location_classes: they say a
+// lone "Leganés" is the one in Spain.
+export function regionsOf(location, classes = []) {
+  const offices = String(location ?? "").split(";");
+  const home = offices.length === 1 && classes.includes("spain");
+  const found = new Set(offices.flatMap((office) => [...officeRegions(office, home)]));
+  return Object.keys(REGION_NAMES).filter((code) => found.has(code));
 }
 
 // --- Roles ---------------------------------------------------------------------------
@@ -88,12 +181,21 @@ export function regionsOf(location) {
 const PHYSICAL = /\b(aerospace|aeronaut\w*|aerodynamics?|aircraft|airframe|landing gear|propulsion|avionics|flight|stress|structures?|structural|estructur\w*|mechanical|mecanic\w*|manufactur\w*|industri\w*|process|procesos|production|produccion|maintenance|mantenimiento|chemical|quimic\w*|civil|electric\w*|hvac|climatiz\w*|installation|instalacion\w*|field service|quality|calidad|materials?|materiales|thermal|piping|plant|planta|construction|construccion|obra|mining|petroleum|naval|nuclear|automotive|automocion|rail|ferroviari\w*|telecom\w*|rf|hardware|electronic\w*|optical|photonics|biomedical|clinical|energ\w*|renovables|solar|eolic\w*|subestacion\w*|alta tension|aeropuertos?)\b/;
 const SOFTWARE = /\b(software|backend|frontend|front end|back end|full ?stack|web|mobile|ios|android|data|ml|machine learning|ai|cloud|devops|sre|platform|infrastructure|security|qa|test automation|automation|sdet|api|java|python|golang|go|javascript|typescript|react|node|kotlin|scala|ruby|php|net|c\+\+|c#|rust|firmware|embedded|site reliability|systems?|network|database|salesforce|sap|integration|solutions?|applications?|computer vision|llm|genai|analytics|bi|developer|deployed)\b/;
 
-const AI_LEAD = /\b(head|director|vp|vice president|chief) (of )?(applied |agentic |generative |gen )?(ai|genai|artificial intelligence)( officer)?$|^((tech|technical|senior|applied|agentic|generative) )*(ai|genai) (team )?(lead|leader|director|manager)$|\bresponsable de (ia|inteligencia artificial)$/;
+const AI_LEAD = /\b(head|director|vp|vice president|chief) (of )?(applied |agentic |generative |gen |multimodal |conversational |enterprise )?(ai|genai|artificial intelligence)( (and )?(machine learning|ml|engineering|officer))?$|^((tech|technical|senior|applied|agentic|generative) )*(ai|genai) (team )?(lead|leader|director|manager)$|\bresponsable de (ia|inteligencia artificial)$/;
 const AI_NOT_BUILT = /\b(sales|marketing|legal|governance|procurement|trainer)\b/;
 // A technology in the title of someone who sells, teaches, buys, guards or
 // builds the place it runs in is not the job.
 const NOT_BUILDING = /\b(trainers?|training|docente|profesor\w*|clases|curso|teacher|tutor|academy|buyer|procurement|compras|alliances?|partners?|partnerships?|channel|gtm|bdm|account specialist|presales|preventa|community manager|writer|journalist|vigilantes?|guard|loss prevention|real estate|building|obra|construction|site supervisor|electric\w*|mecanic\w*|mechanical|clinical|clinic[oa]s?|biostatistic\w*|ensayos|laborator\w+|co founder|legal|abogad\w+|social media|ads)\b/;
-const NOT_SOFTWARE = { test: (t) => PHYSICAL.test(t) && !SOFTWARE.test(t) };
+// Work on things no word of SOFTWARE turns into software: "Railway Systems
+// Engineer", "Chassis Design Engineer", "Ingeniero/a de Sistemas Radar". Only
+// CODE does. A data centre is a building.
+const BUILT = /\b(geotech\w*|geotecn\w*|geolog\w*|pavements?|paviment\w*|mep|hydro\w*|hydraul\w*|hidr\w*|drainage|drenaje|highways?|carreteras?|roads?|bridges?|puentes?|tunnel\w*|tunel\w*|rail|railway|rolling stock|ferroviari\w*|trackside|ertms|tcms|signalling|senalizacion|chassis|suspension|powertrain|vehicles?|vehiculos?|adas|motorcycle|brakes?|commissioning|puesta (en marcha|a punto)|utillajes?|tooling|mou?lding|coatings?|fluids?|fluidic\w*|fire|hvdc|hv|t d|high voltage|overhead|transmission lines?|traction|(alta|media|baja) tension|at mt|bess|energy storage|power (systems?|delivery|conversion|converters?|electronics|quality|plants?|protection)|powerplant|(primary|secondary) (engineer|substations?)|station control|protecciones|protection and control|psse|actuat\w*|mechatronic\w*|mecatronic\w*|electromecanic\w*|electromechanic\w*|cryogenic|superconduct\w*|laser|antenn?as?|radar|avionica|aviacion|aeronav\w*|aeroespacial|aeroportad\w*|airborne|airbus|satcom|satellites?|spacecraft|space|payload|gnc|gnss|mission (analysis|concept|operations|systems|v v|engineer)|flight|vuelo|uas|uav|uxv|a[34]\d0m?|h145m|iff|rams|ils|functional safety|seguridad funcional|safety|ehs|hse|desalinizacion|plantas piloto|abastecimiento|saneamiento|urbanizacion|obras?|fabricacion|mejora continua|instrumenta\w*|electro ?optic\w*|electroopt\w*|electromagnet\w*|acoustic\w*|termic\w*|calibration|metrolog\w*|lab|equipment|facilit(y|ies)|utilities|architectural|bim|cad|building|naval\w*|buques?|submarin\w*|supplier (quality|industrial)|npi|industriali[sz]ation|b[12] (engineer|mechanic|technician)|defensa|electrificat\w*|electrificacion|packaging|ground|waveforms?|formas de onda|tactic\w*|sonar|dircm|guerra electronica|electronic warfare|quantum|nuclear|weld\w*|soldadura|liofilizacion|in vitro|diagnostics|project (engineer|controls)|ingenier[oa] (junior |senior )?(de )?(proyectos?|ofertas|planificacion|oficina tecnica|gestion contractual|aprovisionamiento|producto)|tendering|planning engineer|purchasing|industrial automation|robotics (senior )?(actuator|dfm|commissioning)|technical office|servicio (tecnico|de campo)|control application|servo|fpgas?|asic|rtl|pcb|dft|dsp|analog|mixed signal|(physical|logic|cpu|circuit|chip) (design|verification|emulation)|(design|formal|core) verification|(signal|power) integrity|si pi|cost|ait|aiv|controls engineer|control systems?|ingenier[oa] de control|characterization|qualification|emc|collision avoidance|refuell?ing|trafico aereo|air traffic|radio multibanda|comunicaciones radio|integracion a red|solidworks|intralogisti\w*|3d printers?|qkd|ev training|i c engineer|simulacion de mision|navigation (algorithm|systems?)|reliability maintainability|sensors|layout|sta synthesis|operational excellence|methods improvements|measurement|instruments?|maintenn?ance|planner|contratos|main line|site quality|high speed systems|vision systems?|design release)\b/;
+const CODE = /\b(software|sw|qa|platform engineer|backend|frontend|front end|back end|full ?stack|web|mobile|ios|android|data|datos|ml|mlops|machine learning|deep learning|ai|ia|cloud|devops|sre|api|java|python|golang|javascript|typescript|react|node|kotlin|scala|ruby|php|net|c\+\+|c#|rust|firmware|embedded|embebid\w*|sap|salesforce|computer vision|llm|genai|developers?|desarrollador\w*|programador\w*|kubernetes|sdet|unity|webgl)\b/;
+const HARDWARE_ONLY = { test: (t) => BUILT.test(t) && !CODE.test(t.replace(/\bdata cent(er|re)s?\b/g, " ")) };
+const NOT_SOFTWARE = { test: (t) => HARDWARE_ONLY.test(t) || (PHYSICAL.test(t) && !SOFTWARE.test(t)) };
+// Who translates, reviews or trains a model on a subject does not do its job.
+const PLURAL = /^((?:senior |junior )*(?:(?:software|data|backend|frontend|cloud) (?:engineer|developer)|ingeniero|desarrollador|programador))(?:e?s)\b(?! nuevas oportunidades)/;
+const LANGUAGE_WORK = /\b(translators?|traductor\w*|linguists?|linguistic (evaluator|tester|reviewer)|interpreters?|review lead|proofread\w*|locali[sz]ation (qa )?testers?|english into|into english)\b/;
 
 // A posting's roles, from its title, in data.json's role vocabulary. Every
 // entry that matches counts, in this order: the narrower titles come first
@@ -102,57 +204,77 @@ const NOT_SOFTWARE = { test: (t) => PHYSICAL.test(t) && !SOFTWARE.test(t) };
 export const ROLE_TITLES = [
   ["sales-engineer", /\b(sales|solutions?|pre ?sales) engineering (manager|director|head|lead)\b/],
   ["software-engineering-manager", /\bengineering (manager|director|head)\b|\bmanager (i{1,3} )?(of )?(software |machine learning |ml |data |platform |backend |frontend |mobile |infrastructure )?engineering\b|\b(head|director|vp|vice president) (of )?(software |platform )?engineering\b|\bjefe de (desarrollo|ingenieria)\b/,
-    /\b(sales|solutions?|pre ?sales|customer|field|manufacturing|process|quality) engineering\b/],
+    { test: (t) => HARDWARE_ONLY.test(t) || /\b(sales|solutions?|pre ?sales|customer|field|manufacturing|process|quality|plant|project|mechanical|electrical|civil|structural|industrial|maintenance|value) engineering\b|\b(factory|plantas?|vehiculo|project delivery|automocion|mantenimiento)\b/.test(t) }],
   ["data-science-manager", /\b(data science|machine learning|ml|analytics) (manager|director|head)\b|\b(head|director) of (data science|machine learning|analytics)\b/],
+  ["data-science-manager", /\b(data|datos) (and )?(ai |ia |platform |science |engineering |analytics )?(team )?(lead|leader|manager|director|head)\b|\b(head|director|vp|responsable|jef[ea]) (of |de )?(data|datos)( (and |y )?(ai|ia|analytics|platform|science))*$/,
+    /\b(cent(er|re)s?|protection|privacy|collection|annotat\w*|entry|clinical|master|product|research|sales|marketing|market|account|project|program(me)?|portfolio|governance|real estate|delivery|commercial|construction|engineer|architect|analyst|scientist)\b/],
   // Whoever leads AI leads both the people who build it and the data scientists.
   ["software-engineering-manager", AI_LEAD, AI_NOT_BUILT],
   ["data-science-manager", AI_LEAD, AI_NOT_BUILT],
   ["technical-program-manager", /\btechnical program(me)? manager\b|\btpm\b/],
-  ["program-manager", /\bprogram(me)? (manager|lead|specialist|management)\b/],
-  ["project-manager", /\bproject (manager|lead|coordinator)\b|\bscrum master\b|\bdelivery (manager|lead)\b|\bjefe de proyecto|\bproject (management|specialist|officer|controller|leader)\b|\bpmo\b|\b(gestor|responsable|director) de proyecto/],
-  ["product-manager", /\bproduct (manager|owner|lead)\b|\b(head|director|vp) (of )?product\b/],
+  ["program-manager", /\bprogram(me)? (manager|lead|specialist|management|director)\b/],
+  ["project-manager", /\bproject (manager|lead|coordinator)\b|\bscrum master\b|\bdelivery (manager|lead)\b|\bjef[ea] (de )?proyectos?\b|\bproject director\b|\b(coordinador|lider|gestion) de proyectos\b|\bproject (management|specialist|officer|controller|leader)\b|\bpmo\b|\b(gestor|responsable|director) de proyecto/],
+  ["product-manager", /\bproduct (manager|owner|lead|director|management)\b|\b(head|director|vp) (of )?product\b/, /\bproduct (design|marketing) (lead|manager|director)\b|\b(head|director|vp) (of )?product (design|marketing)\b/],
   ["ux-researcher", /\b(ux|user) research/],
-  ["product-designer", /\bdesigner\b|\bdisenador/, NOT_SOFTWARE],
-  ["sales-engineer", /\b(sales|solutions?|pre ?sales) engineer\b|\bsolutions? consultant\b/],
-  ["solution-architect", /\barchitect\b|\barquitect[oa]\b/, NOT_SOFTWARE],
+  ["product-designer", /\b(product|ux|ui) designer\b|\bproduct design (lead|manager|director)\b|\b(head|director|vp|vice president) (of )?(product )?design\b/, /\b(engineer|ingenier[oa])\b/],
+  ["product-designer", /\bdesigner\b|\bdisenador/, { test: (t) => NOT_SOFTWARE.test(t) ||
+    /\b(cad|interior(es|ism\w*)?|telecommunications|sistemas|regulacion|fashion|moda|textil|complementos|calzado|footwear|jewel\w*|kids|garments?|knitwear|denim|patron\w*|instructional|learning|store|retail|floral|kitchen|cocinas?|layout)\b/.test(t) }],
+  ["sales-engineer", /\b(sales|solutions?|pre ?sales) engineer\b|\bsolutions? consultant\b|\bpreventa\b|\bpre ?sales\b/, /\b(business developer|account (manager|executive)|comercial|ventas|sales (manager|director))\b/],
+  ["solution-architect", /\b(infrastructure|solutions?|software|enterprise|cloud|data) architect\b/],
+  ["solution-architect", /\barchitect\b|\barquitect[oa]\b/, { test: (t) => NOT_SOFTWARE.test(t) ||
+    /\b(inmobiliari\w*|valoraciones|edificacion|building|urban\w*|paisaj\w*|landscape|interior(es|ism\w*)?|bim|obra|costes|mediciones|residential|propulsion)\b|\barquitect[oa] tecnic[oa]$|^(senior |junior |lead )?(architect|arquitect[oa])( m f)?$/.test(t) }],
   ["security-analyst", /\bsecurity (analyst|specialist|operations)\b|\bsoc analyst\b|\bcyber ?security\b|\bcyber\b|\bciberseguridad\b/, /\b(marketing|sales|account|recruit\w*)\b/],
-  ["security-analyst", /\b(information|it|cloud|application|offensive|ot) security\b|\bseguridad (de la informacion|informatica|it|ot)\b|\bpentest|\bpenetration test|\bred team\b|\bgrc\b|\bvulnerabilit/,
+  ["security-analyst", /\b(information|it|cloud|application|offensive|ot) security\b|\bseguridad (de la informacion|informatica|it|ot)\b|\banalista de (ciber)?seguridad\b|\bseguridad (waf|perimetral|logica)\b|\bsoc (operational|operations|cert)\b|\bsoc\b.*\b(analyst|analista)\b|\b(analyst|analista)\b.*\bsoc\b|\bpentest|\bpenetration test|\bred team\b|\bgrc\b|\bvulnerabilit/,
     /\b(engineer|ingenier[oa]|marketing|sales|account|recruit\w*)\b/],
   ["data-scientist", /\bdata scien|\b(research|applied|applied ai|ai|machine learning|ml) scientist\b|\bcientific[oa] de datos\b/],
   ["data-analyst", /\b(data|bi|business intelligence|analytics|product|marketing) analyst\b|\banalista de datos\b/],
   ["business-analyst", /\bbusiness analyst\b|\banalista de negocio/],
   ["financial-analyst", /\b(financial|finance|fp a) analyst\b/],
-  ["legal", /\blegal\b|\bcounsel\b|\blawyer\b|\battorney\b|\bparalegal\b|\babogad[oa]\b|\bjurist/],
-  ["legal", /\bcompliance\b|\bcumplimiento normativo\b/, /\b(engineer|ingenier[oa]|sales|ventas)\b/],
+  ["legal", /\blegal\b|\bcounsel\b|\blawyer\b|\battorney\b|\bparalegal\b|\babogad[oa]\b|\bjurist/, /\barchitect\b/],
+  ["legal", /\bcompliance\b|\bcumplimiento normativo\b/, /\b(engineer|ingenier[oa]|sales|ventas|architect|accounting)\b/],
   ["aerospace-engineer", /\b(aerospace|aeronautic(al)?|aerodynamics?|aircraft|airframe|landing gear|propulsion|avionics|flight physics|flight test|stress|structures|airworthiness)\b.*\b(engineer|ingenier[oa])\b|\bingenier[oa] aeronautic/],
+  ["aerospace-engineer", /\b(aeroespacial|aeronautic\w*|aerospace|space systems?|spacecraft|satellites?|gnc|mission analysis|flight (test|dynamics|control)|vuelo|uas|avionica|misiles?|airworthiness|aeronavegabilidad)\b.*\b(engineers?|ingenier[oa]s?)\b|\b(engineers?|ingenier[oa]s?)\b.*\b(aeroespacial|aeronautic\w*|aerospace|space systems?|spacecraft|satellites?|gnc|mission analysis|flight (test|dynamics|control)|vuelo|uas|avionica|misiles?|airworthiness|aeronavegabilidad)\b/, { test: (t) => CODE.test(t) }],
   ["civil-engineer", /\b(civil|structural|construction) engineer\b|\bingenier[oa] (civil|de caminos)/],
+  ["civil-engineer", /\b(geotechnical|geotecnic[oa]|pavements?|highways?|drainage|tunnell?ing|bridges?|puentes|estructural|carreteras|urbanizacion|obras lineales|obra civil)\b.*\b(engineers?|ingenier[oa]s?)\b|\b(engineers?|ingenier[oa]s?)\b.*\b(geotechnical|geotecnic[oa]|pavements?|highways?|drainage|tunnell?ing|bridges?|puentes|estructural|carreteras|urbanizacion|obras lineales|obra civil)\b/,
+    { test: (t) => CODE.test(t) || /\b(aero\w*|aircraft|airframe|naval|rail\w*|ferroviari\w*)\b/.test(t) }],
   ["electrical-engineer", /\belectrical (design )?engineer\b|\bingenier[oa] electric/],
+  ["electrical-engineer", /\b(substations?|subestaci\w*|hvdc|hv|high voltage|overhead (transmission )?lines?|power systems?|protection and control|protecciones y control|electrification|traction power|(alta|media|baja) tension|electrical|electric[oa]s?)\b.*\b(engineers?|ingenier[oa]s?)\b|\b(engineers?|ingenier[oa]s?)\b.*\b(substations?|subestaci\w*|hvdc|hv|high voltage|overhead (transmission )?lines?|power systems?|protection and control|protecciones y control|electrification|traction power|(alta|media|baja) tension|electrical|electric[oa]s?)\b/,
+    { test: (t) => CODE.test(t) || /\b(sales|ventas|vehicles?|vehiculos?|aero\w*|aircraft)\b/.test(t) }],
   ["mechanical-engineer", /\bmechanical (design )?engineer|\bingenier[oa] mecanic/],
-  ["hardware-engineer", /\b(hardware|electronics?|asic|fpga|rf)( design| test| validation| verification)? engineer\b|\bingenier[oa] electronic/],
+  ["hardware-engineer", /\b(hardware|electronics?|asic|fpga|rf)( design| test| validation| verification)? engineer\b|\bingenier[oa] electronic|\belectronics? engineering graduate\b/],
+  ["hardware-engineer", /\b(fpgas?|asic|rtl|pcb|dft|hardware|hw|analog|mixed signal|(physical|logic|cpu|digital|circuit|chip|layout) design|layout|sta synthesis|(design|formal|core) verification|(signal|power) integrity|si pi|soc full chip|radio frequency)\b.*\b(engineers?|ingenier[oa]s?)\b|\b(engineers?|ingenier[oa]s?)\b.*\b(fpgas?|asic|rtl|pcb|dft|hardware|hw|analog|mixed signal|(physical|logic|cpu|digital|circuit|chip) design|(design|formal|core) verification|(signal|power) integrity|si pi|soc full chip|radio frequency)\b/,
+    /\b(software|web|sales|support|site reliability|security|endpoint)\b/],
   ["hardware-engineer", /\b(telecom\w*|radio ?frecuencia|radiofrequency|rf|electronic\w*|electronica)\b.*\b(engineer|ingenier[oa])\b|\b(engineer|ingenier[oa])\b.*\b(telecom\w*|radio ?frecuencia|radiofrequency|rf|electronic\w*)\b/,
     /\b(software|redes|network\w*)\b/],
-  ["information-technologist", /\bit (support|specialist|technician|administrator|manager|operations|service|services|analyst|consultant)\b|\bservice desk\b|\bsoporte (it|informatico|tecnico)\b|\bmicroinformatica\b|\bdata center (technician|operator|engineer)\b|\btecnico( \w+)?( de)? (sistemas|soporte|it|helpdesk|redes|microinformatica)\b|\bsys ?admin\b|\b(systems?|sap basis|database|db|network|linux|windows|openshift|salesforce|cloud) administrator\b|\badministrador\b|\bhelp ?desk\b|\btecnico (de )?(sistemas|soporte|it|helpdesk)\b/],
+  ["information-technologist", /\bit (support|specialist|technician|administrator|manager|operations|service|services|analyst|consultant)\b|\bservice desk\b|\bsoporte (it|informatico|tecnico)\b(?! construccion)|\bmicroinformatica\b|\bdata center (technician|operator|engineer)\b|\btecnico( \w+)?( de)? (sistemas|soporte|it|helpdesk|redes|microinformatica)\b|\bsys ?admin\b|\b(systems?|sap basis|database|db|network|linux|windows|openshift|salesforce|cloud) administrator\b|\badministrador\b(?! (de )?(fincas|finques|propiedades|comunidades|concursal))|\bhelp ?desk\b|\btecnico (de )?(sistemas|soporte|it|helpdesk)\b|\b(gcp|aws|azure|platform) (platform )?administrator\b|\badm\w*trador (linux|windows|de sistemas)\b|\boperador\w* (de )?(sistemas|it|redes)\b|\btecnic[oa]s? informatic[oa]s?\b|\bit (application|applications|systems?|infrastructure) manager\b|\bnetwork (operator|technician)\b|\bsoporte de aplicaciones\b/],
   ["customer-success", /\bcustomer success\b/],
   ["recruiter", /\brecruit(er|ing|ment)\b|\btalent (acquisition|partner|sourcer)\b|\bsourcer\b|\bseleccion\b/],
-  ["human-resources", /\bhr\b|\bhrbp\b|\bhuman resources\b|\bpeople (partner|operations|ops|business partner|manager|specialist)\b|\brecursos humanos\b|\bpayroll\b|\btalent (management|development|organization|analytics|culture)\b|\bnominas?\b/],
+  ["human-resources", /\bhr\b|\bhrbp\b|\bhuman resources\b|\bpeople (partner|operations|ops|business partner|manager|specialist)\b|\brecursos humanos\b|\bpayroll\b|\btotal rewards\b|\btalent (management|development|organization|analytics|culture)\b|\bnominas?\b/],
+  ["human-resources", /\brr ?hh\b|\brelaciones laborales\b|\b(labou?r|employee) relations\b|\badministracion de personal\b|\bpeople (and )?(culture|coordinator|associate|generalist|team intern|relations)\b|\bcompensation (and )?(benefits|specialist|manager|analyst|business partner)\b/, /\bcomercial\b|\bventas\b/],
   ["marketing-operations", /\bmarketing (operations|ops|automation)\b/],
   ["marketing", /\bmarketing\b|\bseo\b|\bcontent (manager|writer|strategist)\b|\bbrand (manager|designer|lead)\b|\bcommunications? (manager|lead|specialist)\b/],
   // A "Business Developer" or "Sales Developer" sells; the software catch-all below reads any developer.
   ["sales", /\bsales developers?\b/],
-  ["business-development", /\bbusiness (development|developers?)\b|\bdesarrollador\w* (de )?negocio|\bpartnerships? (manager|lead|director)\b|\bbdr\b/],
+  ["business-development", /\bbusiness (development|developers?)\b|\bdesarrollador\w* (de )?negocio|\bpartnerships? (manager|lead|director)\b|\bbd[rm]\b/],
   ["bizops-manager", /\b(business|biz) ?operations\b|\bbizops\b|\bstrategy (and |& )?operations\b/],
-  ["accountant", /\baccount(ant|ing)\b|\bcontab\w*|\bbookkeeper\b|\bauditor\b|\baudit\b|\bauditoria\b|\btax\b|\bfiscal\b|\bcontroller\b|\bcontrolling\b|\btreasury\b|\btesoreria\b/,
-    /\b(it|security|cyber|quality|calidad|clinical|document|consult\w*|sap|engineer|ingenier[oa])\b/],
+  ["accountant", /\baccount(ant|ing)\b|\bcontab\w*|\bbookkeeper\b|\bauditor\b|\baudit\b|\bauditoria\b|\btax\b|\bfiscal\b|\bcontrolling\b|\b(business|financ\w*|cost|corporate|commercial|group|plant|factory|fp a|operations|supply chain|regional|country|senior|junior|assistant|de gestion|gestion) controllers?\b|^controller\b|\bcontroller (financier\w*|de gestion)|\btreasury\b|\btesoreria\b/,
+    /\b(it|security|cyber|quality|calidad|clinical|document|consult\w*|sap|engineer|ingenier[oa]|traffic|activity|air|aereo)\b/],
   ["customer-service", /\bsupport (agent|specialist|engineer|associate|representative)\b|\bcustomer (service|care|support)\b|\btechnical support\b|\batencion al cliente\b/],
   // Catch-alls, counted only when nothing above matched.
-  ["software-engineer", /\b(developer|programmer|sre|devops|tester|qa|sdet)\b|\btech(nical)? lead\b|\btest (automation|analyst|engineer|manager)\b|\bquality assurance (engineer|analyst|lead|manager)\b|\b(software|data|platform|backend|frontend|ml|machine learning|ai) engineering\b|\bdesarrollador|\bprogramador|\bingenier[oa] (de )?(software|datos|sistemas|backend|frontend|devops|cloud|qa|ia)\b/],
+  ["software-engineer", /\b(developer|programmer|sre|devops|tester|qa|sdet)\b|\btech(nical)? lead\b|\btest (automation|analyst|engineer|manager)\b|\bquality assurance (engineer|analyst|lead|manager)\b|\b(software|data|platform|backend|frontend|ml|machine learning|ai) engineering\b|\bdesarrollador|\bprogramador|\bingenier[oa] (de )?(software|datos|sistemas|backend|frontend|devops|cloud|qa|ia)\b|\bingenieria informatica\b/, HARDWARE_ONLY],
   ["software-engineer", /\bengineer\b|\bingenier[oa]\b|\bengineering (intern|internship|graduate|trainee)\b/, NOT_SOFTWARE],
   ["sales", /\bsales\b|\baccount (executive|manager|director)\b|\bkey account\b|\bsdr\b|\bventas\b|\bcomercial\b/],
-  ["management-consultant", /\bconsult(ant|ing|or\w*)\b|\bsap\b|\bstrategy\b|\bestrategia\b/],
-  ["financial-analyst", /\b(risk|credit|pricing|investment|m a|valuation|inversiones|finance|financial|financ\w*)\b/, /\bfinancial services\b/],
-  ["bizops-manager", /\boperations (manager|analyst|specialist|lead|associate|coordinator)\b|\boperaciones\b/],
-  ["business-analyst", /\banalyst\b|\banalista\b/, /\b(laboratorio|laboratory|lab)\b/],
-  ["marketing", /\bgrowth\b|\bcomunicacion\b/],
+  ["management-consultant", /\bconsult(ant|ing|or\w*)\b|\bsap\b|\bstrategy\b|\bestrategia\b/,
+    /\b(medical science|regulatory affairs|oncology|infectious|constructiva|publications|editor|reservations?|reservas|travel|viajes|leasing|beauty|belleza|store|wedding|skin\w*|audiolog\w*|optic\w*|nutrition\w*|dental|telefonic\w*)\b/],
+  ["financial-analyst", /\b(risk|credit|pricing|investment|m a|valuation|inversiones|finance|financial|financ\w*)\b/,
+    /\b(financial services|engineers?|ingenier[oa]s?|fire|safety|laborales)\b/],
+  ["bizops-manager", /\boperations (manager|analyst|specialist|lead|associate|coordinator)\b|\boperaciones\b/,
+    /\b(preparador|montador|distribution center|logistic\w*|vehicle|estacion|cobol|suscriptor|medical|mro|lng|labeling|remote tower)\b/],
+  ["business-analyst", /\banalyst\b|\banalista\b/,
+    /\b(suscriptor|laborator\w*|lab|microbiolog\w*|biolog\w*|quimic\w*|chemi\w*|toxicolog\w*|clinic\w*|medical|health|environment\w*|medioambient\w*|call center|soc|incident|paid search|ppc|compensation|conectividad|redes|network|materials?|materiales|quality|calidad|cad|geopolitic\w*)\b/],
+  ["marketing", /\bmarketer\b|\b(user|customer|digital|paid|performance|organic) acquisition\b|\bsocial media\b|\bcommunity manager\b|\bcopywriter\b|\b(senior |director of )sem\b|\bsem (senior )?(manager|specialist|lead)\b|\bmedia (planner|buyer)\b|\binfluencers?\b|\bcrm (and )?(manager|specialist|lifecycle|team lead|omnichannel)\b|\bbrand (strategist|management|strategy|experience)\b|\bpr (lead|manager|specialist)\b/,
+    /\b(docente|profesor\w*|clases|trainer|evaluator|rater|dynamics|salesforce|developer|engineer|talent pool)\b/],
+  ["marketing", /\bpaid (search|media|social)\b|\bppc\b|\bgrowth\b|\bcomunicacion\b/],
   ["product-designer", /\b(ux|ui)\b/],
   // Technical titles that name the technology and not the job: "Kubernetes
   // Containers Specialist", "SOC L2", "DBA SQL Server", "Member of Technical Staff".
@@ -161,10 +283,10 @@ export const ROLE_TITLES = [
   ["solution-architect", /\b(software|cloud|solutions?|enterprise|data|it|technical) architecture\b|\barquitectura (de )?(software|cloud|soluciones|datos|sistemas|ti|it)\b/, NOT_BUILDING],
   ["software-engineering-manager", /\b(cto|chief technology officer|chief technology and product officer)\b|\b(software|systems) development (manager|director|lead)\b|\bsoftware (team )?(manager|lead|leader|director)\b|\b(software|platform|product|backend|frontend|data|cloud|ubuntu|rust|technical|qa) engineering (lead|manager|director)\b|\bsquad lead\b/, NOT_BUILDING],
   ["information-technologist", /\b(dba|sys ?admin|servicenow|networking|vmware|unix|active directory|intune|sccm|citrix|exadata|sharepoint)\b|\b(linux|windows|microsoft 365|m365|o365|storage|mainframe|cloud|web|network|security|systems?|hybrid) (administrat\w+|admin|operator|technician)\b|\b(administracion|administrador|operador|especialista|tecnico)( superior| senior| junior)?( en| de)?( administracion de)? (sistemas|redes|networking)\b(?! (electri|mecanic|de gestion|de defensa|audiovisual))|\b(desktop|endpoint|workplace) (support|management|engineering)\b|\bdigital workplace\b|\bcloud (infrastructure|integration|operations|specialist|services)\b|\bespecialista (network|cloud)\b|\bit (director|lead|area lead|coordinator|change|infrastructure|technology|manager|intern|internship|trainee|assurance)\b|\b(head|director) of (enterprise )?it\b|\bservicios it\b|\bcareers it\b|\binternship it\b|\bpracticas it\b/, NOT_BUILDING],
-  ["software-engineer", /\b(kubernetes|openshift|docker|terraform|devsecops|full ?stack|back ?end|front ?end|microservici\w+|microservices|cobol|abap|spring boot|sde|sdes|qas|big data|data ?pipeline|power platform|rpa|developers|on board sw)\b|\bmember of technical staff\b|\b(java|python|net|scala|golang|php|rust|kotlin|typescript|javascript|angular|react|android|ios|c\+\+|c#)\b|\b(calidad|ingenieria|desarrollo|development|testing) (y calidad )?(de |of )?(software|sw|mobile|apps?)\b|\bsoftware (development|testing|quality|specialist|intern|internship|trainee)\b|\bsw testing\b|\bsalesforce (developers|technical)\b|\bprogramacion (python|java|web)\b/, NOT_BUILDING],
-  ["data-scientist", /\b(ai|ml|machine learning|deep learning|computer vision|nlp) (research|researcher|modeling)\b|\bmachine learning\b|\b(ia|ai) (generativa|agentica)\b|\bexpert\w* ia\b|\blider tecnico ia\b|\bdesarrollo de ia\b|\bciencia de datos\b|\bdecision intelligence\b|\bapplied ai\b/, NOT_BUILDING],
+  ["software-engineer", /\b(kubernetes|openshift|docker|terraform|devsecops|full ?stack|back ?end|front ?end|microservici\w+|microservices|cobol|abap|spring boot|sde|sdes|qas|big data|data ?pipeline|power platform|rpa|developers|on board sw)\b|\bmember of technical staff\b|\b(java|python|net|scala|golang|php|rust|kotlin|typescript|javascript|angular|react|android|ios|c\+\+|c#)\b|\b(calidad|ingenieria|desarrollo|development|testing) (y calidad )?(de |of )?(software|sw|mobile|apps?)\b|\bsoftware (development|testing|quality|specialist|intern|internship|trainee)\b|\bsw testing\b|\bsalesforce (developers|technical)\b|\bprogramacion (python|java|web)\b|\b(software|sw|programming) (researcher|responsible|intern|internship)\b|\bdesarrollo (de |en )?(sw|software)\b|\bsistemas embebidos\b|\bembedded (systems|software)\b|\bai (and )?automation (intern|specialist|expert|lead|consultant)\b|\bai (coding|agents?) (developer|specialist)\b/, NOT_BUILDING],
+  ["data-scientist", /\b(ai|ml|machine learning|deep learning|computer vision|nlp) (research|researcher|modeling)\b|\bmachine learning\b|\b(ia|ai) (generativa|agentica)\b|\bexpert\w* ia\b|\blider tecnico ia\b|\bdesarrollo de ia\b|\bciencia de datos\b|\b(ai|ia|artificial intelligence) (junior |senior )?(specialist|research\w*)\b|\bespecialista (en )?ia\b|\binvestigador\w* .*\bia\b|\bphysical ai\b|\bdecision intelligence\b|\bapplied ai\b/, NOT_BUILDING],
   ["data-analyst", /\b(power ?bi|business intelligence|data (analytics|modeler|modeller|governance|steward\w*|quality)|data (and )?bi|(advanced|product|people|business|web|digital) analytics|data (and )?(ai|analytics) (intern|trainee|junior)|(ai|analytics) (and )?data (intern|trainee)|gobierno del dato|calidad del dato|analisis de datos|analitica)\b/, NOT_BUILDING],
-  ["information-technologist", /\b(salesforce|dynamics|odoo|business central|genesys|dynatrace|splunk)\b/, /\b(sales|presales|gtm|account|marketing|alliance|docente|profesor|trainer|administrativ[oa]|compras)\b/],
+  ["information-technologist", /\b(salesforce|dynamics|odoo|business central|genesys|dynatrace|splunk)\b/, /\b(vehicles?|vehiculos?|fluids?|sales|presales|gtm|account|marketing|alliance|docente|profesor|trainer|administrativ[oa]|compras)\b/],
 ];
 // Entries from the first catch-all on count only when nothing before them did.
 const CATCH_FROM = ROLE_TITLES.findIndex(([slug, pattern]) => slug === "software-engineer" && /developer/.test(pattern.source));
@@ -175,8 +297,9 @@ export const MAX_ROLES = 3;
 // The roles a title reads as, best first, among `known` (a Set of role slugs);
 // empty when none fits. A catch-all counts only when nothing narrower did.
 export function titleRoles(title, known) {
-  const t = words(title);
+  const t = words(title).replace(PLURAL, "$1");
   const out = [];
+  if (LANGUAGE_WORK.test(t)) return out;
   for (const [i, [slug, pattern, unless]] of ROLE_TITLES.entries()) {
     if (out.includes(slug) || !known.has(slug) || (out.length && i >= CATCH_FROM)) continue;
     if (pattern.test(t) && !unless?.test(t)) out.push(slug);
@@ -193,7 +316,7 @@ export function titleRoles(title, known) {
 export const SENIORITIES = ["intern", "junior", "mid", "senior", "staff", "lead", "head"];
 const LEVEL_TITLES = [
   ["intern", /\b(intern|interns|internship|becari[oa]s?|becas?|practicas|trainee|apprentice|apprenticeship|working student|werkstudent)\b/],
-  ["head", /\b(head|director|directora|vp|svp|evp|vice president|chief|cto|cio|ciso|cfo|coo|ceo|cmo|cpo)\b/],
+  ["head", /\b(head|director|directora|vp|svp|evp|vice president|chief|cto|cio|ciso|cfo|coo|ceo|cmo|cpo)\b/, /\bart director\b|\bdirector\w* de arte\b|\bassistant (to|director)\b|\bdirector assistant\b|\bexecutive assistant\b/],
   ["staff", /\b(staff|principal|distinguished|fellow)\b/],
   ["lead", /\b(lead|tech lead|team lead|leader|lider)\b/, /\blead (generation|gen)\b/],
   ["senior", /\b(senior|sr|snr|iii)\b/],
@@ -311,6 +434,20 @@ const MODE_NAMED = /remot|teletrab|anywhere|h.{1,2}brid|presencial|on[\s-]*site|
 // checkbox must not erase a stated attendance requirement. Keep both
 // signals when they differ, including on repeated index normalization.
 export function workplaceEvidence(job, description, crawling = false) {
+  // "Engineering Director (100% Remote within Spain)" is remote, whatever box
+  // the board has ticked. What it says stays as a conflict to confirm.
+  if (FULLY_REMOTE.test(norm(job.title))) {
+    const { workplace_conflict: held, ...said } = readWorkplace(job, description, crawling);
+    const other = said.workplace && said.workplace !== "remote"
+      ? { source: said.workplace_source ?? "index", workplace: said.workplace }
+      : held?.workplace !== "remote" ? held : undefined;
+    return { workplace: "remote", workplace_source: "title", ...(other && { workplace_conflict: other }) };
+  }
+  return readWorkplace(job, description, crawling);
+}
+const FULLY_REMOTE = /(?<!\b(?:not|no|non|sin) )(?:\b100 ?% (?:en )?(?:remote|remoto|teletrabajo)\b|\b(?:fully|full|totalmente) (?:remote|remoto)\b|\b(?:remote|remoto|teletrabajo) (?:al )?100 ?%)/;
+
+function readWorkplace(job, description, crawling) {
   const days = job.conditions?.office_days;
   const attendance = days >= 5 ? "onsite" : days > 0 ? "hybrid" : null;
   // Cached indexes can already have an explicit weekly count, even when
@@ -790,7 +927,7 @@ export function keywordsOf(title, description = "") {
 export function classify(job, description, known) {
   const years = yearsAsked(description);
   return { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(years),
-           years, regions: regionsOf(job.location),
+           years, regions: regionsOf(job.location, job.location_classes),
            ...workplaceEvidence(job, description, true),
            keywords: keywordsOf(job.title, description) };
 }

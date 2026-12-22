@@ -253,7 +253,7 @@ const cases = [
   ["a batch answers each", "POST", { "Content-Type": "application/json" },
    JSON.stringify([{ jsonrpc: "2.0", id: 7, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }]), 200],
   ["bad JSON is 400", "POST", { "Content-Type": "application/json" }, "{", 400],
-  ["GET is 405", "GET", {}, undefined, 405],
+  ["GET for a stream is 405", "GET", { Accept: "text/event-stream" }, undefined, 405],
   ["preflight", "OPTIONS", { Origin: "https://example.com", "Access-Control-Request-Method": "POST" }, undefined, 204],
 ];
 for (const [label, method, headers, payload, want] of cases) {
@@ -266,6 +266,10 @@ for (const [label, method, headers, payload, want] of cases) {
   else ok &&= JSON.parse(text).jsonrpc === "2.0" || Array.isArray(JSON.parse(text));
   report(`http ${label} (${want})`, ok, `${res.status} ${text.slice(0, 160)}`);
 }
+
+const openedPage = await mcp.fetch(new Request("https://x/mcp", { headers: { Accept: "text/html" } }));
+report("http GET from someone opening the link is a page (200)", openedPage.status === 200 &&
+  /^text\/html/.test(openedPage.headers.get("content-type")) && (await openedPage.text()).includes("https://x/api/jobs?q=backend"));
 
 const flood = Array.from({ length: 51 }, (_, i) => ({ jsonrpc: "2.0", id: i + 1, method: "ping" }));
 const listing = JSON.parse(readFileSync("server.json", "utf8"));
@@ -685,6 +689,8 @@ const [typedCall] = analytics(data, {}, typed, await respond(data, typed), Date.
 report("a person's search on /swipe/ is not counted as an agent's call, and its words stay out",
   typedCall?.event === "web_job_search" && typedCall.properties.$mcp_client_name === "stc-web" &&
   typedCall.properties.has_query === true && !/jane/i.test(JSON.stringify(typedCall)), typedCall);
+typed.params._meta["io.modelcontextprotocol/clientInfo"].name = "stc-link";
+report("nor is a search of /api/jobs", analytics(data, {}, typed, await respond(data, typed), Date.now())[0]?.event === "link_job_search");
 report("the free-text purpose stays out of analytics", !("$mcp_intent" in p) && !("$mcp_intent_source" in p)
   && !JSON.stringify(p).includes("wants pay"), p.$mcp_intent);
 report("an argument the tool does not declare is not sent",
@@ -914,7 +920,7 @@ const rolesOf = Object.entries({
   "Ingeniero/a de Software": "software-engineer", "Jefe/a de Proyecto": "project-manager",
   "Delegad@ Comercial": "sales", "Landing Gear Engineer - System & Structure Design": "aerospace-engineer",
   "Industrial Means Engineer": "", "Flight Software Engineer": "software-engineer",
-  "Ingeniero/a de Infraestructuras Eléctricas": "", "Ingeniero/a Eléctrico - Bilbao": "electrical-engineer",
+  "Ingeniero/a de Infraestructuras Eléctricas": "electrical-engineer", "Ingeniero/a Eléctrico - Bilbao": "electrical-engineer",
   "Derivatives Electrical Installation Designer": "", "Senior Product Designer": "product-designer",
   "Associate Sales Engineering Director": "sales-engineer", "Manager I, Engineering - Husky": "software-engineering-manager",
   "Senior Applied AI Scientist": "data-scientist", "Legal Counsel - Privacy": "legal",

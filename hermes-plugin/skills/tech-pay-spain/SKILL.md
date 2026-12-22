@@ -131,8 +131,7 @@ the same, and set `min_salary_eur` only when the user asks for a minimum.
   `salary` is the pay in the board's own fields, or a euro figure the
   description states with its period, a year, a month or an hour (`source:
   description`; a month is quoted as published; `variable_included` marks
-  on-target earnings or a total with bonus and stock, which `min_salary_eur` does not check;
-  `adjusted` marks a figure whose unit the site corrected, so say so); when it is null the posting's
+  on-target earnings or a total with bonus and stock, which `min_salary_eur` does not check); when it is null the posting's
   text may still state a range (see `conditions` below). By default
   `min_salary_eur` requires a published annual EUR base minimum meeting the
   threshold. Use `salary_mode: "compatible"` only if the person accepts a

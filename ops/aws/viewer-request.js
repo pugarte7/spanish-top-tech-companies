@@ -31,9 +31,12 @@ function handler(event) {
     return { statusCode: 403, statusDescription: 'Forbidden',
       headers: { 'content-type': { value: 'text/plain; charset=utf-8' } }, body: 'Forbidden\n' };
   }
-  // For the function (ops/aws/handler.mjs): the name asked for, which CloudFront
-  // does not pass on, and the viewer's address. Whatever a client sent is replaced.
-  request.headers['x-stc-edge'] = { value: host + ' ' + event.viewer.ip };
+  // For the function (ops/aws/handler.mjs): the name asked for and whether it is an
+  // MCP client opening a stream, which CloudFront does not pass on, and the
+  // viewer's address. Whatever a client sent is replaced.
+  var accept = request.headers.accept ? request.headers.accept.value : '';
+  var stream = accept.indexOf('text/event-stream') >= 0 && accept.indexOf('text/html') < 0;
+  request.headers['x-stc-edge'] = { value: host + ' ' + event.viewer.ip + (stream ? ' stream' : '') };
   // The function's own addresses are answered as they are.
   if (uri === '/mcp' || uri === '/mcp/' || uri === '/star' || uri.indexOf('/star/') === 0 ||
       (uri.indexOf('/api/') === 0 && uri.indexOf('/api/v1/') !== 0)) return request;

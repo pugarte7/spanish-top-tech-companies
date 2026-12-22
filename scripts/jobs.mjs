@@ -54,7 +54,7 @@ import * as cloud from "../lib/ats/sources/browser-use.js";
 import { updateHistory } from "../api/_history.js";
 import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
-import { classify, frontline, payAsked } from "../api/_classify.js";
+import { classify, frontline, levelOfYears, payAsked, regionsOf, seniorityOf, titleRoles, workplaceEvidence } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 
 export const VERSION = 1;
@@ -182,25 +182,33 @@ export function openToSpain(job, analyzeLocation) {
 /** Pay the board publishes in its own fields. lib/ats's own reading of the
  * description is left out: it read Affirm's equity grant as a salary, and a
  * multi-country posting's text often gives another country's range. The
- * stricter payAsked (api/_classify.js) reads it instead.
- *
- * Employers type euros in thousands ("35 to 40 a year") and a year's pay under
- * the month ("35,000 a month"). Where no other reading makes sense the figure
- * is put right and marked `adjusted`; a zero is a field left empty. */
-export function salary(comp) {
+ * stricter payAsked (api/_classify.js) reads it instead. */
+function salary(comp) {
   if (!comp || comp.source !== "ats-structured" || !PERIODS.has(comp.period)) return null;
-  const figure = (v) => Number.isFinite(v) && v > 0 ? Math.round(v) : null;
-  const stated = { min: figure(comp.min), max: figure(comp.max) };
-  if (stated.min === null && stated.max === null) return null;
-  const as = { ...stated, currency: comp.currency, period: comp.period };
-  if (comp.currency !== "EUR" || !["year", "month"].includes(comp.period)) return as;
-  // An internship can pay 300 a month; nothing pays 300 a year.
-  const thousands = comp.period === "year" ? 400 : 100;
-  const whole = (v) => v !== null && v >= 12 && v < thousands ? v * 1000 : v;
-  const min = whole(stated.min), max = whole(stated.max);
-  const period = (max ?? min) >= 12_000 ? "year" : comp.period;
-  if ((min === stated.min && max === stated.max && period === comp.period) || (min !== null && max !== null && min > max)) return as;
-  return { min, max, currency: "EUR", period, adjusted: true };
+  const min = Number.isFinite(comp.min) ? Math.round(comp.min) : null;
+  const max = Number.isFinite(comp.max) ? Math.round(comp.max) : null;
+  return payMeant({ min, max, currency: comp.currency, period: comp.period });
+}
+
+/** What an employer meant by the figures it typed: "30 to 50" a year is in
+ * thousands and "40000 to 50000" a month is a year's pay. Only in euros, since
+ * 15 dollars a year may be an hour's. No figure where it is a guess. */
+export function payMeant(pay) {
+  if (!pay) return null;
+  let { min, max, period } = pay;
+  min ||= null;
+  max ||= null;
+  const least = min ?? max, most = max ?? min, euros = pay.currency === "EUR";
+  if (least === null) return null;
+  if (period === "month" && euros && least >= 15_000) period = "year";
+  if (period === "month" && most < 100) return null;
+  if (period === "year" && most < 400) {
+    if (!euros || least < 16) return null;
+    min &&= min * 1000;
+    max &&= max * 1000;
+  } else if (period === "year" && min && min < 400 && min * 1000 <= max) min *= 1000;
+  if (min && max && max >= min * 10) return null;
+  return { ...pay, min, max, period };
 }
 
 /** One index entry from lib/ats's normalized Job, or null when nobody
@@ -261,6 +269,35 @@ export function withoutTests(index) {
   const tests = index.jobs.filter(isTest);
   for (const job of tests) log(`  a test, left out: ${job.company}: ${job.title} (${job.id})`);
   return tests.length ? { ...index, jobs: index.jobs.filter((job) => !tests.includes(job)) } : index;
+}
+
+/**
+ * For a deploy that reuses production's index: what today's rules read in each
+ * posting's title and place, so a correction to them shows without a crawl.
+ * What came from the description (years, keywords, conditions, the way of
+ * working it states) stays as stored, and pay but for a slip in its figures. A posting these rules would not have let
+ * in, a shop's or one overseas read as Spain, goes as it would in a crawl.
+ */
+export function relabel(index, known, endsOverseas) {
+  const changed = { roles: 0, seniority: 0, regions: 0, salary: 0, workplace: 0 };
+  const jobs = [];
+  for (const job of index.jobs) {
+    const { workplace, workplace_source, workplace_conflict, ...rest } = job;
+    const labels = { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(job.years),
+                     regions: regionsOf(job.location, job.location_classes), salary: payMeant(job.salary) };
+    const mode = workplaceEvidence(job);
+    const overseas = job.location_classes?.includes("spain") && String(job.location).split(/\s*;\s*/).every(endsOverseas);
+    if (overseas || frontline(job.title, labels.roles)) {
+      log(`  not one to list, left out: ${job.company}: ${job.title} (${job.location})`);
+      continue;
+    }
+    for (const key of Object.keys(labels)) if (JSON.stringify(labels[key]) !== JSON.stringify(job[key])) changed[key] += 1;
+    if (mode.workplace !== workplace) changed.workplace += 1;
+    jobs.push({ ...rest, ...labels, ...mode });
+  }
+  log(`  labels read again: ${Object.entries(changed).map(([key, n]) => `${key} ${n}`).join(", ")}; ` +
+      `${index.jobs.length - jobs.length} left out`);
+  return { ...index, jobs };
 }
 
 const sortJobs = (jobs) => jobs.sort((a, b) =>
@@ -779,6 +816,13 @@ async function main() {
         log(`boards that changed not looked at: ${error.message}`);
       }
       kept = await withoutClosed(kept, REPORTED, opts);
+      try {
+        const { roles } = JSON.parse(readFileSync(opts.data, "utf8"));
+        const { endsOverseas } = await import("../lib/ats/ranking/location.js");
+        kept = relabel(kept, new Set(roles.map((role) => role.slug)), endsOverseas);
+      } catch (error) {
+        log(`labels kept as stored: ${error.message}`);
+      }
       await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);

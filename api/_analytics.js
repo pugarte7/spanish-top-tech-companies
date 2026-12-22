@@ -16,10 +16,12 @@ export const MAINTAINER = /\bmaintainer\b/i;
 export const internalRequest = (headers) => Boolean(String(headers["x-stc-internal"] ?? "").trim()) ||
   INTERNAL_AGENTS.test(String(headers["user-agent"] ?? ""));
 
-// The name /swipe/ gives when a person searches there (web/swipe.js). Its calls
-// go to PostHog as web_job_search: they are nobody's agent, and the home page
-// counts every $mcp_tool_call as one (api/calls.js).
-const WEB_CLIENT = "stc-web";
+// The searches that are nobody's MCP call, by the name they give: a person's on
+// /swipe/ (web/swipe.js) and a page of /api/jobs (api/jobs.js). They go to PostHog
+// under a name of their own, since the home page counts every $mcp_tool_call as an
+// agent's (api/calls.js).
+const SEARCH_EVENTS = { "stc-web": "web_job_search", "stc-link": "link_job_search" };
+const callEvent = (name) => Object.hasOwn(SEARCH_EVENTS, name ?? "") ? SEARCH_EVENTS[name] : "$mcp_tool_call";
 
 // Send only recognized structured outcomes. Older clients put free text in
 // reason, browser and steps too, so never copy these from the request.
@@ -110,7 +112,7 @@ export function toolEvents({ SERVER, TOOLS, JOB_SEARCHES }, data, headers, msg, 
         for (const kind of ["minimum", "maximum", "estimate"])
           measured["salary_match_" + kind] = rows.filter(j => j.salary_match === kind).length;
       }
-      events.push(event(client.name === WEB_CLIENT ? "web_job_search" : "$mcp_tool_call", {
+      events.push(event(callEvent(client.name), {
         ...common, $mcp_tool_name: params.name, $mcp_resource_name: params.name,
         $mcp_tool_description: defined.description,
         $mcp_is_error: failed, $mcp_duration_ms: facts.ms ?? duration,
