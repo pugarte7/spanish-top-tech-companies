@@ -51,7 +51,7 @@ Yes. No sign-up, no keys and nothing to install: it is a link you add to your ag
 <details>
 <summary>Which roles are there postings for?</summary>
 
-The technical ones: software, data, IT, security, hardware, product, design and technology consulting.
+Every role the companies have open: engineering, data, product, design, sales, marketing and the rest.
 </details>
 
 <details>

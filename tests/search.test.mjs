@@ -506,15 +506,6 @@ const later = { generated_at: "2026-12-04T12:00:00Z", jobs: [
   { ...c, url: c.url + "?tracking=yes" }, job(4, ["django"], { url: a.url }),
 ] };
 const log = updateHistory(later, jobs, baseline, consulted);
-// A history from before the index listed technical postings only: its counts and
-// the other postings' changes go, the technical ones' stay.
-{
-  const old = { ...log, scope: undefined, events: [
-    { at: log.as_of, type: "removed", id: "x:y:1", title: "English Teacher", roles: [] },
-    { at: log.as_of, type: "added", id: "x:y:2", title: "Backend Engineer", roles: ["software-engineer"] }] };
-  const scoped = updateHistory(later, null, old, consulted);
-  assert.deepEqual([scoped.scope, scoped.daily.length, scoped.events.map((e) => e.title)], ["technical", 1, ["Backend Engineer"]]);
-}
 assert.equal(updateHistory(later, null, log, consulted), log);
 assert.deepEqual(log.events.map(e => e.type), ["changed", "added", "removed"]);
 assert.equal(log.events[0].before.salary.min, 60000);

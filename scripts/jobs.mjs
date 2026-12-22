@@ -54,7 +54,7 @@ import * as cloud from "../lib/ats/sources/browser-use.js";
 import { updateHistory } from "../api/_history.js";
 import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
-import { classify, payAsked, technical, technicalJobs } from "../api/_classify.js";
+import { classify, frontline, payAsked } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 
 export const VERSION = 1;
@@ -219,7 +219,8 @@ export function entry(job, board, slug, location, known = new Set()) {
   const conditions = jobConditions(job);
   if (Object.keys(conditions).length) row.conditions = conditions;
   const read = classify(row, job.descriptionText, known);
-  if (!technical(row.title, read.keywords)) return null;
+  // Shop, warehouse and hospitality postings are not listed.
+  if (frontline(row.title, read.roles)) return null;
   return { ...row, ...read };
 }
 
@@ -573,8 +574,6 @@ function args(argv) {
 
 const log = (message) => process.stderr.write(`jobs: ${message}\n`);
 
-const knownRoles = (opts) => new Set(JSON.parse(readFileSync(opts.data, "utf8")).roles.map((r) => r.slug));
-
 // Read history independently of the large job index. Only history tools
 // download the sidecar. A reused deployment must retain the previous timeline.
 async function saveHistory(opts, index, before, boards = [], failures = []) {
@@ -614,9 +613,8 @@ async function main() {
 
   if (opts.reuse > 0) {
     const prior = await previous(opts.previous);
-    const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
-    if (reused) {
-      const kept = { ...reused, jobs: technicalJobs(reused.jobs, knownRoles(opts)) };
+    const kept = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
+    if (kept) {
       await saveHistory(opts, kept);
       log(`reused production's index of ${kept.generated_at} (${kept.jobs.length} postings, ` +
           `${write(opts.out, kept)} bytes); no crawl`);
@@ -649,10 +647,7 @@ async function main() {
     for (const [code, n] of Object.entries(boards.issues)) log(`  ${code}: ${n}`);
     for (const f of result.failures) log(`  - ${f.company} (${f.ats}:${f.board}) ${f.code}: ${f.message.slice(0, 160)}`);
     index = result.index;
-    // Judged by today's rules, so a posting they leave out is neither carried
-    // over nor told as closed.
-    const read = await previousIndex(opts.previous);
-    const prior = typeof read === "object" ? { ...read, jobs: technicalJobs(read.jobs, knownRoles(opts)) } : read;
+    const prior = await previousIndex(opts.previous);
     if (typeof prior !== "object") log(`previous ${opts.previous} unreadable (${prior}): undated postings seen from today`);
     if (result.failures.some((f) => f.code !== "not_found")) {
       if (typeof prior === "object") {
