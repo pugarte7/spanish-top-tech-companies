@@ -187,6 +187,7 @@ pauses the refresh until its "Refresh paused" issue is closed.
 - `blog/<id>/es.md` and `en.md` are the guides (`scripts/blog.py`): commands
   tested before they are written, claims about other products linked to their
   own docs, no salary figures. `updated` moves only when the text changes.
+  `blog/BRIEF.md` is what the scheduled writer follows, and its list of topics.
 - `/es/mercado/` and `/en/market/` (`scripts/market_page.py`) count the whole
   index after each crawl, and never show a posting or link to company pages.
   The home page links to them and to the guides in its footer and nowhere else,

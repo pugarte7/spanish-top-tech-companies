@@ -38,7 +38,7 @@ for guide in blog.guides():
         for mark in ("—", "–", "!", "¡"):
             assert mark not in prose + g["title"] + g["description"], (g["slug"], mark)
         for link in re.findall(r'href="(/[^"]*)"', g["body"]):
-            assert link in pages and link.startswith(f"/{lang}/"), (g["slug"], link)
+            assert link in pages | {market_page.PATHS[lang]} and link.startswith(f"/{lang}/"), (g["slug"], link)
 
 # The market page counts postings and repeats none.
 job = {"id": "x:1", "company": "Zeppelin", "slug": None, "title": "Hangar Pilot", "url": "https://z.example/77",
