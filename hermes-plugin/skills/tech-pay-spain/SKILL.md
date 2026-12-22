@@ -82,11 +82,14 @@ or remote open to Spain or Europe), and helps apply to them. See "Applying" belo
   with `compact: true` or select `fields`. Fetch full details with `get_jobs`. Pass `next_cursor` as `cursor`
   with the same filters to read the next page. If the index changed,
   restart from the first page.
-  For `find_jobs`, `match_jobs` and `similar_jobs`, follow `show_as`. Let the
-  person choose by swiping in the chat. If the cards are unavailable,
-  return one Markdown link using the exact `swipe_url` and a label in the
-  person's language. Skip duplicate tables and format choices. A selection
-  requests drafts only. Wait for explicit approval before submission.
+  For `find_jobs`, `match_jobs` and `similar_jobs`, follow `show_as`. Where the
+  chat draws swipe cards, let the person choose on them and do not repeat the
+  postings. Anywhere else (WhatsApp, Hermes, a terminal) the answer brings a
+  `message`: send it as it is, in plain text, without tables or Markdown
+  links. Translate its Spanish words if the person writes in another
+  language. They answer with a number, which is the posting's `rank`. Never
+  offer a choice of formats. A selection requests drafts only. Wait for
+  explicit approval before submission.
   Open postings, each with the company's median base for the role and its
   `keywords` (skills, tools, industries and spoken languages read from the
   description). `query` matches any of its words in the title or among those

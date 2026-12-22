@@ -4,7 +4,7 @@ All three clients use the same public Streamable HTTP endpoint, `https://spanish
 
 ## Try a job search
 
-Ask for “Remote senior backend roles open to Spain”. In a client with [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), `find_jobs`, `match_jobs` and `similar_jobs` offer the same embedded view. It starts with a card, on both mobile and desktop. Choose jobs and compare your picks in the review step. The host decides whether to render the view. When it cannot display cards, the agent can return a single link to the same matches on the web. Preparing a selection sends no applications.
+Ask for “Remote senior backend roles open to Spain”. In a client with [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview), `find_jobs`, `match_jobs` and `similar_jobs` offer the same embedded view. It starts with a card, on both mobile and desktop. Choose jobs and compare your picks in the review step. The host decides whether to render the view. Every other client, such as Hermes, Codex or an agent on WhatsApp, gets five postings at a time as numbered plain text with direct links, and the person answers with a number. Preparing a selection sends no applications.
 
 ## Install from a checkout or the unpacked clients ZIP
 

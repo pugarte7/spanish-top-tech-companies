@@ -38,7 +38,7 @@ hermes plugins install spanish-top-tech-companies
 
 Add `https://spanishtoptechcompanies.com/mcp` as a remote MCP server without authentication. See the [client guide](../docs/mcp-clients.md) for local installs and direct MCP commands.
 
-Job searches open in card view in clients that render MCP Apps. Other clients can open the same matches through a single web link. Swipe through the results and compare your picks before asking for drafts.
+Job searches open as swipe cards in clients that render MCP Apps. Everywhere else, Hermes and WhatsApp included, the matches arrive as a short numbered text with direct links. Answer with the numbers you like and ask for drafts.
 
 ## What to ask
 
