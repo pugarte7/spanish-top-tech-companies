@@ -176,7 +176,7 @@ const done = new Set(reports.map((report) => report.name));
 // Hosts known to refuse plain clients are read through the cloud browser at
 // once; any other that refuses gets one more try there (lib/ats/sources/http.js),
 // and the ones that answered it are added to the list at the end.
-const cloud = await import("../lib/ats/sources/browser-use.js");
+const cloud = await import("../lib/ats/sources/browser.js");
 const browserHosts = existsSync(values.browser) ? readJson(values.browser) : [];
 cloud.readDirectly(browserHosts);
 

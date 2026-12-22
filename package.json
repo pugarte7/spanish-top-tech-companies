@@ -5,12 +5,13 @@
     "og": "node tests/site/og-image.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.62.1",
     "roughjs": "4.6.6"
   },
   "dependencies": {
+    "camoucat": "0.5.12",
     "fast-xml-parser": "5.12.1",
-    "playwright-core": "1.66.0",
+    "playwright-core": "1.62.1",
     "zod": "4.6.7"
   }
 }

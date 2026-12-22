@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
-import * as cloud from "../lib/ats/sources/browser-use.js";
+import * as cloud from "../lib/ats/sources/browser.js";
 import { logger } from "../lib/ats/util/logger.js";
 import { fetchJson, fetchText, probeJson } from "../lib/ats/sources/http.js";
 
@@ -260,7 +260,7 @@ test("an unconfirmed stop prevents overlapping paid sessions and logs no credent
 for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
   test(`${signal} during creation waits for the ID and stops it before exiting`, () => {
     const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
-      import * as cloud from "./lib/ats/sources/browser-use.js";
+      import * as cloud from "./lib/ats/sources/browser.js";
       cloud.stopOnSignals();
       globalThis.fetch = async (url, { method }) => {
         if (method === "POST") {
@@ -296,7 +296,7 @@ test("a failed browser connection falls back once to the original public request
 test("HTTP 402 disables paid requests while concurrent and later public reads continue", () => {
   const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
     import assert from "node:assert/strict";
-    import * as cloud from "./lib/ats/sources/browser-use.js";
+    import * as cloud from "./lib/ats/sources/browser.js";
     import { fetchJson } from "./lib/ats/sources/http.js";
     const requests = [];
     globalThis.fetch = async (url, init) => {
