@@ -279,6 +279,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   The shared store holds public IDs and match warnings for seven days after
   the last identical batch. Without it (including stdio), the fragment
   encodes the same data. The browser can copy a draft request for the chat.
+- On `/mcp` every text `message` ends with a line about Olfon, on every page
+  and with one posting too. `show_as` tells the agent it is an ad and to
+  leave it out if the person asks. `/api/mcp/directory` sends neither.
 - On review of at least two jobs the view links to the Olfon waiting list.
   The link shares neither the selected jobs nor the applicant's CV.
 - Bump the URI in `api/_jobs_app.js` when changing the view. Include its
