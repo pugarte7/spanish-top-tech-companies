@@ -46,13 +46,13 @@ Give it once your CV, where and how you want to work, the salary you ask for and
 
 > Apply to 5 backend openings in Barcelona.
 
-> Apply to the remote openings I can do from Spain that pay 60,000 € or more.
+> Find remote data jobs I can do from Spain and prepare the three that fit me best.
 
 > What does a senior data engineer earn in Madrid?
 
 ## What it does
 
-- `find_jobs`: searches today's openings, read every day from more than 800 company job boards, in Spain or remote and open to Spain or Europe. It filters by words, role, region, remote, seniority, years of experience, company and minimum salary. Results come grouped by company, each with its median base salary for the role.
+- `find_jobs`: searches today's openings, read every day from more than 1,000 company job boards, in Spain or remote and open to Spain or Europe. It filters by words, role, region, remote, seniority, years of experience, company and minimum salary. Results come grouped by company, with the pay when the posting states it and the company's median base salary when there is one.
 - `job_questions`: reads one posting's text and application form live from its job board, with each question marked for you or for the agent.
 - `application_guide` and `report_application`: the procedure for applying on your behalf, and the outcome of each application (sent, failed and why, or handed over to you), with nothing about you.
 - `salary_stats`, `top_companies`, `company_salaries`, `list_filters`: what jobs pay in Spain by role, region, years of experience and company, from Levels.fyi submissions in Spain. Every figure says how many people it comes from and is rounded to 1,000 EUR. A figure across companies needs 5 or more people.
