@@ -2124,6 +2124,11 @@ report("region Spain is all of Spain", (await toolCall("salary_stats", { region:
 report("years written as a range count by the low end",
   (await toolCall("salary_stats", { years: "3-4" })).structuredContent.selection.years === "2-4" &&
   (await toolCall("salary_stats", { years: "6 years" })).structuredContent.selection.years === "5-7");
+for (const [years, read] of [[3.5, "3"], ["3,5", "3"], [[3, 5], "5"], ["3 y 5", "5"], ["más de 5", "5"], ["5 o más", "5"], ["at least 5 years", "5"],
+  ["6+ years of experience", "6"], ["unos 4 años", "4"]])
+  report(`find_jobs reads ${JSON.stringify(years)} as ${read} years`, (await jobsOut({ years })).filters.years === read);
+for (const years of ["senior", "-1", "<2", "3 years 6 months", { min: 3 }])
+  report(`find_jobs does not guess the years in ${JSON.stringify(years)}`, (await toolCall("find_jobs", { years })).isError);
 report("find_jobs reads a range of years as its top", (await jobsOut({ years: "3-4" })).filters.years === "4");
 const wide = (await toolCall("salary_stats", { ...smallArgs, years: smallArgs.years ?? data.years.at(-1),
   region: smallArgs.region ?? "MD" })).structuredContent;

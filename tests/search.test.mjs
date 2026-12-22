@@ -563,7 +563,7 @@ assert.equal(start.matches, 4);
 assert.equal(start.changes[0].type, "reopened");
 const end = await call("job_changes", { ...args, cursor: start.next_cursor }, histEnv);
 assert(!end.next_cursor);
-assert.equal(end.changes[1].type, "changed");
+assert.deepEqual(end.changes.map(e => e.type), ["changed", "removed"], "in one crawl, what is open goes before what left");
 assert.equal((await call("job_changes", { since: "2026-12-01", company: "Example", type: "added" }, histEnv)).matches, 1);
 assert((await call("job_changes", { since: "2026-12-01" }, env)).partial);
 assert((await respond(data, request("job_changes", { since: "2026-02-29" }), histEnv)).result.isError);
