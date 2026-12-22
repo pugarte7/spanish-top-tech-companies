@@ -60,7 +60,10 @@ jobs:
 
       - name: MCP App in a sandboxed chat
         run: |
+          # Two browser builds: @playwright/test's own and the one
+          # playwright-core (camoucat's pin) drives the crawl's tests with.
           npx playwright install chromium --only-shell
+          npx --no-install playwright-core install chromium --only-shell
           node tests/mcp-app.browser.mjs
 
       # No AWS: the edge's redirects against what production answered, and
