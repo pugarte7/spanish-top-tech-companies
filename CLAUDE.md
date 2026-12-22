@@ -120,6 +120,14 @@ pauses the refresh until its "Refresh paused" issue is closed.
   under both companies.
 - ATS adapters live in `lib/ats/`; `scripts/jobs.mjs` crawls every board
   daily into `/api/v1/jobs.json`, which the MCP's job tools search.
+- A posting is shown only while a person can open it. When a board's read
+  fails, the crawl opens its newest postings (`lib/ats/applyPage.js`): three
+  attempts 30 seconds apart that all find no server, a server error, a
+  maintenance page, a 404 or a redirect to a generic page take the board's
+  postings out that same day, and the first crawl that reads it brings them
+  back. A site that only turns our reader away (401, 403, 429, a captcha, a
+  silent server) works for a person: its postings stay for up to seven days.
+  Never keep postings longer because a site is down.
 - The form readers `job_questions` uses live in `api/_forms.js`, one per
   system (`FORMS`), with `api/_fields.js` for plain HTML forms. A system the
   crawl reads needs a reader there: `tests/forms.test.mjs` refuses one

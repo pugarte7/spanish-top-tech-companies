@@ -2061,6 +2061,10 @@ report("an empty search is counted by why: all seen, a company not listed, or th
   await reason({ query: "zzzzqqq" }) === "filters" && await reason({ role: "presales" }) === undefined);
 
 // --- A posting that closed: said as such, and counted as not found ---------------------
+const offline = await run("job_questions", { id: "greenhouse:shut:1" },
+  { jobs: { ...titles2, boards: { ...titles2.boards, down: { "greenhouse:shut": "2026-12-17T01:54:44Z" } } } });
+report("a posting whose application site is down is not called closed", offline.isError === true &&
+  /application site is down/.test(offline.content[0].text) && !/has closed/.test(offline.content[0].text), offline);
 const lost = await run("job_questions", { id: "greenhouse:glovo:1" });
 report("an id no longer in the index, on a board that is, is a posting that closed", lost.isError === true &&
   /Its board is in the index with 2 postings of Glovo/.test(lost.content[0].text) &&

@@ -423,7 +423,7 @@ const perRole = Object.values(brief.roles);
 assert.ok(perRole.length && perRole.every((n, i) => n > 0 && n <= brief.postings && (!i || n <= perRole[i - 1])));
 
 let answer = { status: 200, body: JSON.stringify(fixture) };
-const server = createServer((req, res) => { res.writeHead(answer.status); res.end(answer.body); });
+const server = createServer((req, res) => { res.writeHead(req.url === "/shut" ? 500 : answer.status); res.end(answer.body); });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const previous = `http://127.0.0.1:${server.address().port}/api/v1/jobs.json`;
 const script = (...args) => new Promise((resolve, reject) => {
@@ -438,12 +438,20 @@ assert.deepEqual(JSON.parse(readFileSync(join(tmp, "kept.json"), "utf8")), fixtu
 // A board that fails (here one with no adapter, so nothing touches the
 // network) gets its postings from production's index, and the run says so.
 writeFileSync(join(tmp, "boards.json"), JSON.stringify({ companies: [{ name: "Nowhere", ats: "nope", board: "x" }] }));
-const nowhere = { ...fixture.jobs[0], id: "nope:x:1", company: "Nowhere" };
+const nowhere = { ...fixture.jobs[0], id: "nope:x:1", company: "Nowhere", url: previous };
 answer = { status: 200, body: JSON.stringify({ ...fixture, generated_at: new Date().toISOString(), jobs: [nowhere] }) };
 await script("--boards", join(tmp, "boards.json"), "--data", "data/data.json", "--out", join(tmp, "stale.json"));
 const stale = JSON.parse(readFileSync(join(tmp, "stale.json"), "utf8"));
 assert.deepEqual(stale.jobs, [nowhere]);
 assert.deepEqual([stale.boards.failed, stale.boards.stale, Object.keys(stale.boards.stale_since)], [1, 1, ["nope:x"]]);
+// The same board with its postings on a site that is down: they leave at once, in a crawl and in a push deploy.
+const shut = { ...nowhere, url: `http://127.0.0.1:${server.address().port}/shut` };
+answer = { status: 200, body: JSON.stringify({ ...fixture, generated_at: new Date().toISOString(), jobs: [shut, fixture.jobs[1]],
+  boards: { ...fixture.boards, stale: 1, stale_since: { "nope:x": "2026-11-01T04:20:00Z" } } }) };
+await script("--reuse", "36", "--pause", "0", "--out", join(tmp, "shut.json"));
+const without = JSON.parse(readFileSync(join(tmp, "shut.json"), "utf8"));
+assert.deepEqual(without.jobs, [fixture.jobs[1]]);
+assert.deepEqual([without.boards.stale, without.boards.down], [0, { "nope:x": "2026-11-01T04:20:00Z" }]);
 answer = { status: 500, body: "" };
 await script("--boards", join(tmp, "boards.json"), "--data", "data/data.json", "--out", join(tmp, "empty.json"));
 assert.ok(!existsSync(join(tmp, "empty.json")), "no board read and none carried over: no index");
