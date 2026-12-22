@@ -739,6 +739,16 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
         locations: [{ name: "Remote", country: "Spain", countryCode: "ES", workplaceType: "REMOTE" }] },
       { id: "b2", name: "Japanese Translator ", url: "https://ats.rippling.com/chess/jobs/b2",
         locations: [{ name: "Remote", country: "Japan", countryCode: "JP", workplaceType: "REMOTE" }] }] },
+    "https://revolutpeople.com/api/huspy/external/v2/postings": [
+      { id: "p1", title: "Product Owner", locations: [{ name: "Madrid", type: "office", country: { name: "Spain" } },
+        { name: "Dubai", type: "office", country: { name: "United Arab Emirates" } }] },
+      { id: "p2", title: "Property Consultant", locations: [{ name: "Riyadh", type: "office", country: { name: "Saudi Arabia" } }] }],
+    "https://revolutpeople.com/api/huspy/external/v2/postings/p1": { description: "<p>Own it</p>" },
+    "https://careers.servicenow.com/jobs/xml/": ["Spain", "India"].map((country, i) => `<job>
+      <title><![CDATA[Sales R&D Lead]]></title><date><![CDATA[Wed, 25 Nov 2026 00:00:00 GMT]]></date>
+      <referencenumber><![CDATA[JBR${i + 1}]]></referencenumber><url><![CDATA[https://careers.servicenow.com/jobs/jbr${i + 1}/lead/]]></url>
+      <city><![CDATA[Madrid]]></city><country><![CDATA[${country}]]></country><description><![CDATA[<p>Sell</p>]]></description>
+      <remotetype><![CDATA[]]></remotetype></job>`).join(""),
     "https://api.rippling.com/platform/api/ats/v2/board/chess/jobs/a1": { description: { role: "<p>Run it</p>" } },
     "https://api.rippling.com/platform/api/ats/v2/board/chess/jobs/b2": { description: { role: "<p>Translate</p>" } },
   };
@@ -750,7 +760,7 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
     if (body) posted.push(body);
     asked.push(key);
     const answer = typeof API[key] === "function" ? API[key](body) : API[key];
-    return answer ? new Response(JSON.stringify(answer), { status: 200 }) : new Response("not found", { status: 404 });
+    return answer ? new Response(typeof answer === "string" ? answer : JSON.stringify(answer), { status: 200 }) : new Response("not found", { status: 404 });
   };
   const read = (name, ats, board) =>
     adapterFor(ats).listJobs(CompanySchema.parse({ name, ats, board }), "2026-11-09T00:00:00Z");
@@ -766,6 +776,12 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
     ["Data Engineer", ["Remote, Spain"], "https://careers.epam.com/en/vacancy/data-engineer-blt2_en"]]);
   assert.equal(inSpain(epam).length, 2);
   assert.match(epam[0].descriptionText, /5\+ years of Java/);
+  const huspy = await read("Huspy", "jsonapi", "huspy");
+  assert.deepEqual(huspy.map((j) => [j.title, j.locationsRaw, j.url, j.descriptionText]),
+    [["Product Owner", ["Madrid, Spain"], "https://revolutpeople.com/huspy/public/careers/position/p1", "Own it"]]);
+  const now = await read("ServiceNow", "jsonapi", "servicenow-es");
+  assert.deepEqual(now.map((j) => [j.externalId, j.title, j.locationsRaw, j.postedAt.slice(0, 10)]),
+    [["JBR1", "Sales R&D Lead", ["Madrid, Spain"], "2026-11-25"]]);
   await assert.rejects(read("X", "jsonapi", "nobody"), /no jsonapi mapping/);
   const chess = await read("Chess.com", "rippling", "chess");
   assert.deepEqual(inSpain(chess).map((j) => [j.title, j.workplaceType]), [["Site Reliability Engineer", "remote"]]);
@@ -1113,6 +1129,28 @@ assert.equal(ldJobs[0].compensation.period, "year");
 assert.equal(jobPostings('<script type="application/ld+json">{"@type":"JobPosting","title":"A\nB"}</script>').length, 1,
              "raw line breaks inside JSON-LD strings are tolerated");
 assert.throws(() => jsonldAdapter.listUrl({ ...acme, query: "everything" }), /unknown jsonld option/);
+{
+  // Career pages with no JobPosting: `place`, `at` and `item` say how to read them.
+  const PLAIN = {
+    "https://plain.example/careers": `<a href="/careers/engineer">x</a><a href="/careers/anywhere">x</a>`,
+    "https://plain.example/careers/engineer": "<title>Software Engineer — Madrid | Plain</title><nav>Careers</nav><p>Build it.</p>",
+    "https://plain.example/careers/anywhere": "<title>Designer | Plain</title><p>Draw it.</p>",
+    "https://plain.example/list": `<!-- <b>Closed</b><i>Madrid</i> -->
+      /* Archived <b>Older</b><i>Madrid</i> */ <b>AI Engineer</b><i>Madrid</i> <b>Data Engineer</b><i>Boston</i>`,
+  };
+  globalThis.fetch = async (url) => String(url) in PLAIN ? new Response(PLAIN[String(url)], { status: 200 }) : new Response("gone", { status: 404 });
+  const plain = async (board, query) => (await jsonldAdapter.listJobs({ ...acme, board, query }, "2026-12-22T00:00:00Z"))
+    .map((j) => [j.title, j.locationsRaw[0], j.url]).sort();
+  const match = "match=^/careers/[^/]+$";
+  const engineer = ["Software Engineer", "Madrid", "https://plain.example/careers/engineer"];
+  assert.deepEqual(await plain("plain.example/careers", match), [], "no markup and no option: nothing is guessed");
+  assert.deepEqual(await plain("plain.example/careers", `${match};place=— ([^|]+?) \\| Plain`), [engineer], "a page that names no place is left out");
+  assert.deepEqual(await plain("plain.example/careers", `${match};place=— ([^|]+?) \\| Plain;at=Sevilla, Spain`),
+                   [["Designer", "Sevilla, Spain", "https://plain.example/careers/anywhere"], engineer], "`at` is only for a page that names none");
+  assert.deepEqual((await plain("plain.example/list", "item=<b>(?<title>[^<]+)</b><i>(?<place>[^<]+)</i>")).map((j) => j[0]),
+                   ["AI Engineer", "Data Engineer"], "postings commented out are closed");
+  globalThis.fetch = realFetch;
+}
 const { pageLinks } = await import("../lib/ats/sources/jsonld.js");
 assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3">3</a><a href="/blog/page/2/">x</a>' +
                            '<a href="/jobs/page/99/">99</a>', new URL("https://acme.example/jobs/")),
