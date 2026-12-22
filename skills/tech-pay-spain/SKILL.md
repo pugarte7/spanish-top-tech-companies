@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Answer what jobs pay in Spain (salario, sueldo, cuánto se cobra) by role, region, years of experience or company, from medians of real Spanish salaries. Use for salary questions, offer checks, negotiation prep, finding open positions and applying to jobs in Spain.
-version: 1.15.0
+version: 1.16.0
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -50,7 +50,9 @@ Then use its tools:
   `related_companies`: name it with its own figures, never added to these.
 - `list_filters()`: valid role slugs, region codes, experience buckets, data date.
 
-The same server searches the open postings at the companies it lists, and at
+The same server searches the open technical postings (software, data, IT,
+security, hardware, product, design and technology consulting; no sales,
+marketing, finance, legal or HR) at the companies it lists, and at
 employers not listed there that post work open to Spain and have a technical
 role among it, state its pay or have a salary in Spain on Levels.fyi, refreshed daily from their public job boards (only postings in Spain,
 or remote open to Spain or Europe), and helps apply to them. See "Applying" below.

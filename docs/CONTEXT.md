@@ -363,6 +363,11 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys
   nor races the refresh.
+- Only technical postings are listed: `technical()` keeps the roles in
+  `TECHNICAL` always, and those in `MIXED` (consulting, business analysis,
+  projects, support) when the title or the stack asked for is technical.
+  Production's previous index and history go through the same rule, so a
+  posting it leaves out is not told as closed.
 - `remote_boards.mjs` takes every board Common Crawl's URL index names on
   the ATS in its `SOURCES` (those whose URL carries the board) (read from its cluster index and
   block files; its search API times out) and reads each one. Workable is

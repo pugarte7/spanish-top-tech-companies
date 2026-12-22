@@ -142,9 +142,9 @@ pauses the refresh until its "Refresh paused" issue is closed.
   in a technical role (`TECH_ROLES` in `remote_boards.mjs`: software, data,
   IT, security, hardware) or states its pay, read as the daily crawl reads
   it, or when Levels.fyi knows the employer (`MIN_GLOBAL` anywhere) and has a
-  salary of its in Spain. The technical posting is the test for getting in;
-  once in, every posting of the board open to Spain is listed, as for a
-  listed company. Knowing the employer abroad alone is not enough.
+  salary of its in Spain. Of every board, listed company or not,
+  only the technical postings are listed (`technical()` in
+  `api/_classify.js`). Knowing the employer abroad alone is not enough.
   `remote.yml` writes it twice a month (`scripts/remote_boards.mjs`,
   `scripts/remote_levels.py`). A Levels.fyi match needs its domain in the
   postings or in the board's name, never the name alone. A new entry takes
