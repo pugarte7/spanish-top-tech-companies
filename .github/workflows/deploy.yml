@@ -131,6 +131,12 @@ jobs:
         timeout-minutes: 20
         run: bash scripts/deploy_aws.sh
 
+      # Bing and the others behind IndexNow hear of the pages that changed.
+      - name: Announce changed pages
+        if: env.AWS_DEPLOY_ROLE != ''
+        continue-on-error: true
+        run: python3 scripts/indexnow.py
+
       # The pay employers state in their postings, kept day by day:
       # scripts/offers.py merges today's jobs.json into offers.csv on the
       # `offers` branch (one row per posting and range, first and last day

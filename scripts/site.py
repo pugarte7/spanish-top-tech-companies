@@ -47,9 +47,12 @@ import sys
 import unicodedata
 import urllib.request
 
+import blog
 import company_pages
+import indexnow
 import landing
 import lib
+import market_page
 import taxonomy
 
 OUT = lib.ROOT / "_site"
@@ -780,28 +783,60 @@ def home_page(lang: str, data: dict) -> str:
     return landing.page(lang, head=head, stars=repo_stars(), version=assets_version())
 
 
+def static_pages(data: dict) -> list[tuple[dict[str, str], str]]:
+    """The pages a build has without the crawl, as sitemap() takes them."""
+    return [(paths, data["data_as_of"]) for paths in PAGES] + blog.addresses()
+
+
+def write_page(path: str, text: str) -> None:
+    file = OUT / path.strip("/") / "index.html"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
+
+
+def inner_head(lang: str, title: str, paths: dict[str, str], ld: dict | None = None) -> str:
+    """The head of a page that is not the home page."""
+    script = json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") if ld else ""
+    return "\n".join(filter(None, [
+        share_meta(lang, title, paths[lang]), head_links(lang, paths[lang], paths),
+        f'<script type="application/ld+json">{script}</script>' if ld else "",
+        ICON_LINKS, POSTHOG_SCRIPT.rstrip("\n")]))
+
+
+def write_guides() -> None:
+    version = assets_version()
+    for lang in ("es", "en"):
+        paths = blog.paths()
+        write_page(paths[lang], blog.index(lang, head=inner_head(lang, blog.TEXT[lang]["title"], paths), version=version))
+        for guide in blog.guides():
+            paths = blog.paths(guide)
+            ld = blog.article_ld(lang, guide[lang], PUBLIC + paths[lang])
+            write_page(paths[lang], blog.page(
+                lang, guide, head=inner_head(lang, guide[lang]["title"], paths, ld), version=version))
+
+
 def write_company_pages() -> int:
-    """`--companies`: company_pages.py's pages into the built site, and their
-    addresses into the sitemap. Run once scripts/jobs.mjs has written the job
-    index there, which a build without the crawl never has."""
+    """`--companies`: company_pages.py's pages and market_page.py's into the
+    built site, and their addresses into the sitemap. Run once scripts/jobs.mjs
+    has written the job index there, which a build without the crawl never has."""
     read = lambda path: json.loads(path.read_text(encoding="utf-8"))
     data, index = read(OUT / "api" / "v1" / "data.json"), read(OUT / "api" / "v1" / "jobs.json")
     names = {"roles": {role["slug"]: role["name"] for role in data["roles"]}, "regions": data["regions"]}
     companies = company_pages.companies(index["jobs"], read(AGGREGATES / "careers.json"))
-    groups = []
+    date = index["generated_at"][:10]
+    figures = market_page.count(index["jobs"])
+    for lang, path in market_page.PATHS.items():
+        head = inner_head(lang, market_page.TEXT[lang]["title"], market_page.PATHS)
+        write_page(path, market_page.page(lang, figures, date=date, head=head, version=assets_version(), **names))
+    groups = [(market_page.PATHS, date)]
     for company in companies:
         paths = {lang: company_pages.path(lang, company["slug"]) for lang in ("es", "en")}
         for lang, path in paths.items():
-            head = "\n".join([share_meta(lang, company_pages.title(lang, company), path),
-                              head_links(lang, path, paths), ICON_LINKS, POSTHOG_SCRIPT.rstrip("\n")])
-            file = OUT / path.strip("/") / "index.html"
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(company_pages.page(lang, company, head=head, version=assets_version(), **names),
-                            encoding="utf-8")
-        groups.append((paths, index["generated_at"][:10]))
-    (OUT / "sitemap.xml").write_text(sitemap([(paths, data["data_as_of"]) for paths in PAGES] + groups),
-                                     encoding="utf-8")
-    print(f"Built {len(companies)} company pages, of {company_pages.MIN_POSTINGS}+ postings each.")
+            head = inner_head(lang, company_pages.title(lang, company), paths)
+            write_page(path, company_pages.page(lang, company, head=head, version=assets_version(), **names))
+        groups.append((paths, date))
+    (OUT / "sitemap.xml").write_text(sitemap(static_pages(data) + groups), encoding="utf-8")
+    print(f"Built the market page and {len(companies)} company pages, of {company_pages.MIN_POSTINGS}+ postings each.")
     return 0
 
 
@@ -1092,7 +1127,9 @@ def main(argv: list[str]) -> int:
         (OUT / lang / "legal").mkdir()
         (OUT / lang / "legal" / "index.html").write_text(legal_page(lang), encoding="utf-8")
     (OUT / "index.html").write_text(root_page(data), encoding="utf-8")
-    (OUT / "sitemap.xml").write_text(sitemap([(paths, data["data_as_of"]) for paths in PAGES]), encoding="utf-8")
+    write_guides()
+    (OUT / "sitemap.xml").write_text(sitemap(static_pages(data)), encoding="utf-8")
+    (OUT / f"{indexnow.KEY}.txt").write_text(indexnow.KEY, encoding="utf-8")
     (OUT / "robots.txt").write_text(
         f"User-agent: *\nAllow: /\nDisallow: /ingest/\n\nSitemap: {PUBLIC}/sitemap.xml\n", encoding="utf-8")
     # The favicon is a tile of the lacería with an S: favicon.svg for browsers that
@@ -1320,6 +1357,8 @@ them the steps under Tools. The code is open at {REPO}.
 
 - [Web page, Spanish]({SITE}/es/)
 - [Web page, English]({SITE}/en/)
+- [Open postings today, counted by role, skill, region and level]({SITE}/en/market/)
+- [Guides: job search with Claude, Claude Code, Codex and Gmail]({SITE}/en/blog/)
 - [Methodology]({REPO}/blob/{BRANCH}/METHODOLOGY.md#the-website-and-the-mcp-server)
 """
 

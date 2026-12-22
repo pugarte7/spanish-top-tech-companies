@@ -25,6 +25,9 @@ jobs:
       - name: Verified companies are checked
         run: python3 tests/test_verify.py
 
+      - name: Guides and market page
+        run: python3 tests/test_blog.py
+
       - name: Run history lines
         run: python3 tests/test_run_summary.py
 
