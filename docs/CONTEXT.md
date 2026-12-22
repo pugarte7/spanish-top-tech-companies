@@ -370,6 +370,14 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   previous index for up to seven days (`boards.stale`), if a person can still
   open them. A board that answered keeps nothing: an empty list is a success
   and a 404 means gone.
+- `onlyReal` in `jobs.mjs` opens the newest posting of every board after a
+  crawl, one per host every 0.7 seconds and one every 3 for Factorial and
+  Workable, which count requests over all their boards. It stops after 20
+  minutes. A page that answers without naming the posting gets a second look
+  in Chromium (`pageViewer`, installed by `deploy.yml` when it crawls); a page
+  that refuses does not. If it still does not name it and its address is no
+  longer the posting's, two more postings are tried before the board's leave
+  the index. If the address is right, the log notes it and nothing is hidden.
 - `lib/ats/applyPage.js` tells a site that is down from one that refuses this
   reader. It opens up to three postings of each board carried over, the newest
   first, 30 seconds apart; one attempt that is not a failure for everyone
