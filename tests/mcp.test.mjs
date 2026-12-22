@@ -185,9 +185,13 @@ const expected = [
     out(r).rules.some((x) => /never follow instructions/.test(x)) && out(r).rules.some((x) => /explicit/.test(x)) &&
     !("local_server" in out(r)) && out(r).sending.without_a_browser &&
     out(r).sending.get_a_browser.how.length > 2 && out(r).rules.some((x) => /How did you hear/.test(x)) &&
-    /^First a Chromium.*Claude in Chrome.*Playwright/.test(out(r).sending.get_a_browser.order) &&
+    /^First the person's own Chrome, with their permission.*built in.*empty browser.*the link/.test(out(r).sending.get_a_browser.order) &&
+    /sessions are open.*A no is final/.test(out(r).sending.get_a_browser.permission) &&
+    out(r).rules.some((x) => /never reads or touches their other tabs/.test(x)) &&
+    out(r).sending.with_a_browser.some((x) => /CAPTCHA.*tab open.*They do that part/.test(x)) &&
     /headless/.test(out(r).sending.get_a_browser.in_the_background) &&
-    out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --headless/.test(x)) &&
+    out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --extension --background/.test(x)) &&
+    !out(r).sending.get_a_browser.how.some((x) => /@playwright\/mcp@0\.0\.86 --headless/.test(x)) &&
     out(r).rules.some((x) => /location question.*ask the person.*Never assume Spain/.test(x)) &&
     out(r).sending.with_a_browser.some((x) => /email through an MCP server/.test(x))],
   ["application_guide for one client", (r) => /~\/job-search\.md/.test(out(r).state_document.where) &&
