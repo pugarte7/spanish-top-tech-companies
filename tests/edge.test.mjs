@@ -266,7 +266,9 @@ test("the swipe endpoint accepts a portable batch and rejects invalid input befo
   const res = await post(key);
   assert.equal(res.statusCode,200);
   assert.equal(JSON.parse(res.body).structuredContent.companies[0].postings[0].id,job.id);
-  assert.deepEqual(asked,["jobs","company-cells"].map(name => `https://${HOST}/api/v1/${name}.json`));
+  // The index first, then the tables with the companies' pay, unless an earlier call kept them.
+  assert.equal(asked[0],`https://${HOST}/api/v1/jobs.json`);
+  assert.deepEqual(asked.slice(1).filter(u => !/\/api\/v1\/(data|company-cells)\.json$/.test(u)),[]);
 });
 
 test("4xx counters group a minute, never paths, request IDs, query strings or error details", async () => {
