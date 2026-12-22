@@ -378,7 +378,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   taken as a refusal, since bot walls do both. What is down goes to
   `boards.down` with the day it was last read, `job_questions` says so for its
   postings, and `job_changes` reports them as reopened when they return. A
-  push deploy, which reuses production's index, makes the same check.
+  push deploy, which reuses production's index, makes the same check. It also
+  makes it on boards no longer in the list: when a company's old postings do
+  not open, its current board is read alone and takes their place.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys
