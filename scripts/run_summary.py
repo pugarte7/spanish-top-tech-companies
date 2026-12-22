@@ -65,6 +65,13 @@ def refused(log: str) -> str:
     return ", ".join(f"{text} x{count}" for text, count in said.most_common(6))
 
 
+def dropped(log: str) -> str:
+    """How many companies lost nearly every posting with no failure; the log names them."""
+    drops = re.findall(r"sudden drop: .* (\d+) -> (\d+)\s*$", log, re.M)
+    lost = sum(int(before) - int(after) for before, after in drops)
+    return f"{len(drops)} companies lost {lost} postings with no failure" if drops else ""
+
+
 def read(path) -> dict:
     return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
 
@@ -86,6 +93,8 @@ def main(argv: list[str]) -> int:
         refusals = refused(log)
         if refusals:
             note("Refusals", refusals)
+        if dropped(log):
+            note("Sudden drops", dropped(log))
         return 0
     if len(argv) == 3 and argv[0] == "line":
         run = json.loads(open(argv[1], encoding="utf-8").read())

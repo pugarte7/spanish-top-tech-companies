@@ -191,6 +191,27 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
                    "a refusal stops the page reads; the rest keep the listing's fields");
   await assert.rejects(readOrCarry({ ats: "x", board: "y" }, entries, {}, { limit: 3, capturedAt: AT, read: refusedAt(1) }), /HTTP 403/,
                        "refused with nothing to return, the board fails");
+  await assert.rejects(readOrCarry({ ats: "x", board: "y" }, entries, {}, { limit: 3, capturedAt: AT, read: refusedAt(3) }),
+                       (error) => error.message === "HTTP 403" && error.jobs.length === 2,
+                       "refused halfway with a posting left unread, the board fails and keeps what it read");
+}
+
+// --- Workday: a detail refused is not a posting closed --------------------------
+
+{
+  const { discoverJobs } = await import("../lib/ats/sources/registry.js");
+  const paths = ["Dev_1", "Ops_2", "Data_3"].map((id) => `/job/Madrid/${id}`);
+  const read = (answers) => stubbed((url) => {
+    if (url.endsWith("/jobs"))
+      return json({ total: 3, facets: [], jobPostings: paths.map((externalPath) => ({ externalPath, title: externalPath, locationsText: "Madrid" })) });
+    const id = url.split("_").at(-1);
+    return json({ jobPostingInfo: { id, title: `Role ${id}`, location: "Madrid, Spain", startDate: "2026-12-01", jobDescription: "<p>Work</p>" } }, answers[id]);
+  }, () => discoverJobs([company("workday", "acme/wd3/Careers", { query: "Spain", active: true })]));
+  const closed = (await read({ 2: 404 })).result;
+  assert.deepEqual([closed.jobs.map((j) => j.title), closed.issues], [["Role 1", "Role 3"], []], "a 404 is that posting's alone");
+  const refused = (await read({ 2: 403, 3: 403 })).result;
+  assert.deepEqual(refused.jobs.map((j) => j.title), ["Role 1"], "what was read before the refusal stays");
+  assert.match(refused.issues[0]?.message ?? "", /HTTP 403/, "and the board counts as failed");
 }
 
 // --- Places and dates as the boards write them ---------------------------------
