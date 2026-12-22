@@ -187,8 +187,28 @@ function salary(comp) {
   if (!comp || comp.source !== "ats-structured" || !PERIODS.has(comp.period)) return null;
   const min = Number.isFinite(comp.min) ? Math.round(comp.min) : null;
   const max = Number.isFinite(comp.max) ? Math.round(comp.max) : null;
-  if (min === null && max === null) return null;
-  return { min, max, currency: comp.currency, period: comp.period };
+  return payMeant({ min, max, currency: comp.currency, period: comp.period });
+}
+
+/** What an employer meant by the figures it typed: "30 to 50" a year is in
+ * thousands and "40000 to 50000" a month is a year's pay. Only in euros, since
+ * 15 dollars a year may be an hour's. No figure where it is a guess. */
+export function payMeant(pay) {
+  if (!pay) return null;
+  let { min, max, period } = pay;
+  min ||= null;
+  max ||= null;
+  const least = min ?? max, most = max ?? min, euros = pay.currency === "EUR";
+  if (least === null) return null;
+  if (period === "month" && euros && least >= 15_000) period = "year";
+  if (period === "month" && most < 100) return null;
+  if (period === "year" && most < 400) {
+    if (!euros || least < 16) return null;
+    min &&= min * 1000;
+    max &&= max * 1000;
+  } else if (period === "year" && min && min < 400 && min * 1000 <= max) min *= 1000;
+  if (min && max && max >= min * 10) return null;
+  return { ...pay, min, max, period };
 }
 
 /** One index entry from lib/ats's normalized Job, or null when nobody
@@ -254,17 +274,17 @@ export function withoutTests(index) {
 /**
  * For a deploy that reuses production's index: what today's rules read in each
  * posting's title and place, so a correction to them shows without a crawl.
- * What came from the description (years, pay, keywords, conditions, the way of
- * working it states) stays as stored. A posting these rules would not have let
+ * What came from the description (years, keywords, conditions, the way of
+ * working it states) stays as stored, and pay but for a slip in its figures. A posting these rules would not have let
  * in, a shop's or one overseas read as Spain, goes as it would in a crawl.
  */
 export function relabel(index, known, endsOverseas) {
-  const changed = { roles: 0, seniority: 0, regions: 0, workplace: 0 };
+  const changed = { roles: 0, seniority: 0, regions: 0, salary: 0, workplace: 0 };
   const jobs = [];
   for (const job of index.jobs) {
     const { workplace, workplace_source, workplace_conflict, ...rest } = job;
     const labels = { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(job.years),
-                     regions: regionsOf(job.location, job.location_classes) };
+                     regions: regionsOf(job.location, job.location_classes), salary: payMeant(job.salary) };
     const mode = workplaceEvidence(job);
     const overseas = job.location_classes?.includes("spain") && String(job.location).split(/\s*;\s*/).every(endsOverseas);
     if (overseas || frontline(job.title, labels.roles)) {
