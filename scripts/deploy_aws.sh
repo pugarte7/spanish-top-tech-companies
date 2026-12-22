@@ -63,7 +63,14 @@ aws cloudfront wait invalidation-completed --distribution-id "$AWS_DISTRIBUTION"
 # The files as they are in the repository, so handler.mjs finds api/ where it
 # imports it from. package.json says they are modules.
 zip="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/stc-function.zip"
-rm -f "$zip"
+rm -rf "$zip" api/_data
+# The data the tools answer from goes with the code (api/_data.js): an
+# instance's first search reads its own disk instead of downloading 12 MB.
+trap 'rm -rf api/_data' EXIT
+mkdir api/_data
+for name in data company-cells jobs job-history; do
+  if [ -s "_site/api/v1/$name.json" ]; then cp "_site/api/v1/$name.json" api/_data/; fi
+done
 # resources/read assembles the MCP App from these assets inside Lambda.
 zip -qr "$zip" api ops/aws/handler.mjs ops/aws/client-errors.mjs package.json web/favicon.svg \
   web/fonts/InterTight-Variable.woff2 web/fonts/OFL-InterTight.txt \

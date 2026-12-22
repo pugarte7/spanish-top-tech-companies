@@ -1,6 +1,6 @@
 // Read-only operations over a shortlist. No personal data or form answers.
 import { accountStep, byPostingId } from "./_postings.js";
-import { QueryError, ageFields, extraFilters, freshness, searchArguments } from "./_search.js";
+import { QueryError, ageFields, extraFilters, freshness, invalid, searchArguments } from "./_search.js";
 import { KEYWORD_FORMS, words } from "./_classify.js";
 
 function batch(title, description, max, run) {
@@ -11,7 +11,7 @@ function batch(title, description, max, run) {
     run: async (_data, { ids }, env) => {
       if (!Array.isArray(ids) || !ids.length || ids.length > max ||
           ids.some(id => typeof id !== "string" || !/^[a-z]+:\S{1,200}$/.test(id)))
-        throw new QueryError("ids must be an array of 1 to " + max + " posting IDs from find_jobs. " +
+        throw invalid("ids", "ids must be an array of 1 to " + max + " posting IDs from find_jobs. " +
           'For one result, use {"ids":["greenhouse:cabify:1234567"]}. Split larger lists into batches.');
       const index = await env.index();
       const results = [];
@@ -99,7 +99,7 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
         inputSchema: { type: "object", required: ["id"], properties: similarProperties } }),
       run: async (data, input, env) => {
         const { args: { id, ...filters }, applied } = searchArguments(input, similarProperties);
-        if (!id) throw new QueryError("Give a posting ID from the current index");
+        if (!id) throw invalid("id", "Give a posting ID from the current index");
         const index = await jobIndex(env);
         const source = byPostingId(index, id);
         if (!source) throw new QueryError("Choose an ID from the current index", "not_found");

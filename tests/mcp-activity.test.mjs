@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import mcp, { tools } from "../api/mcp.js";
-import { activity, methodOf, requestSample, step } from "../api/_activity.js";
+import { activity, methodOf, requestSample, step, thinned } from "../api/_activity.js";
 
 const minute = 60_000;
 const start = Date.UTC(2026, 11, 14);
@@ -94,16 +94,22 @@ test("the sample separates tools, handshakes and maintenance and carries no call
   assert.equal(methodOf([{ method: "initialize" }, { method: "ping" }]), "maintenance_batch");
   assert.equal(methodOf({ method: "untrusted" }), "other");
   assert.equal(methodOf(null), "other");
-  for (const action of ["off", "allow", "unavailable"]) {
+  for (const action of ["off", "allow", "unavailable", "block"]) {
     assert.equal(requestSample(headers, "ping", { action }, 200, 1, () => assert.fail(), false, () => 1), null);
     assert.equal(requestSample(headers, "ping", { action }, 200, 1, () => 20, false, () => 0).weight, 20);
   }
-  for (const action of ["observe", "recovered", "block"]) {
+  for (const action of ["observe", "recovered"]) {
     const s = requestSample(headers, "tools/list", { action, first: action === "observe" }, 200, 1, () => 20, false, () => 1);
     assert.equal(s.weight, 1);
     assert.equal(s.client, "cursor");
     assert.doesNotMatch(JSON.stringify(s), /192\.0|Cursor\/1/);
   }
+});
+
+test("one list of the tools in ten is sent, with its weight, and every other event as it is", () => {
+  const events = [{ event: "$mcp_tools_list", properties: { client: "cursor" } }, { event: "$mcp_tool_call", properties: {} }];
+  assert.deepEqual(thinned(events, () => 0.5), [events[1]]);
+  assert.deepEqual(thinned(events, () => 0.05), [{ event: "$mcp_tools_list", properties: { client: "cursor", weight: 10 } }, events[1]]);
 });
 
 test("cold discovery, lists and pings require no dataset requests and keep each caller's id", async t => {

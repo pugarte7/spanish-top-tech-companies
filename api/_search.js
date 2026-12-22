@@ -3,9 +3,12 @@
 import { createHash } from "node:crypto";
 import { officeDays, words } from "./_classify.js";
 
+// A call the tool answers with an error the agent can act on. `kind` and the
+// argument at fault (`field`) are for the analytics, which never see the message.
 export class QueryError extends Error {
-  constructor(message, kind = "validation") { super(message); this.kind = kind; }
+  constructor(message, kind = "validation", field) { super(message); this.kind = kind; this.field = field; }
 }
+export const invalid = (field, message) => new QueryError(message, "validation", field);
 
 export const listOf = (description, maxItems = 20) =>
   ({ type: "array", items: { type: "string", minLength: 1, maxLength: 100 }, minItems: 1, maxItems, description });
@@ -13,7 +16,7 @@ export function strings(value, name, max = 20) {
   if (value === undefined) return [];
   if (!Array.isArray(value) || !value.length || value.length > max ||
       value.some(v => typeof v !== "string" || !v.trim() || v.length > 100))
-    throw new QueryError(name + " needs 1 to " + max + " nonempty strings of up to 100 characters");
+    throw invalid(name, name + " needs 1 to " + max + " nonempty strings of up to 100 characters");
   return [...new Set(value.map(v => v.trim()))];
 }
 
@@ -41,12 +44,12 @@ export function searchArguments(input, properties) {
       applied[key] = name;
       if (name === "workplace") {
         if (raw !== true && raw !== "true")
-          throw new QueryError(key + " accepts true. Specify workplace as hybrid or onsite, or omit it for all modes.");
+          throw invalid(name, key + " accepts true. Specify workplace as hybrid or onsite, or omit it for all modes.");
         value = "remote";
-      } else if (raw == null || String(raw).trim() === "") throw new QueryError("Give a value for " + name);
+      } else if (raw == null || String(raw).trim() === "") throw invalid(name, "Give a value for " + name);
     }
     if (Object.hasOwn(args, name) && args[name] !== value)
-      throw new QueryError("Conflicting values for " + name + ". Supply one value using its canonical name.");
+      throw invalid(name, "Conflicting values for " + name + ". Supply one value using its canonical name.");
     args[name] = value;
   }
   return { args, applied };
@@ -86,7 +89,7 @@ export const extraFilters = {
 function integer(args, key) {
   const value = args[key], { minimum, maximum } = extraFilters[key];
   if (value !== undefined && (!Number.isInteger(value) || value < minimum || value > maximum))
-    throw new QueryError(key + " must be an integer from " + minimum + " to " + maximum);
+    throw invalid(key, key + " must be an integer from " + minimum + " to " + maximum);
   return value;
 }
 
@@ -94,24 +97,24 @@ function integer(args, key) {
 export function constraints(args, index, compile, brands, profile) {
   for (const [k, schema] of Object.entries(extraFilters)) {
     if (args[k] !== undefined && schema.enum && !schema.enum.includes(args[k]))
-      throw new QueryError(k + " must be one of " + schema.enum.join(", "));
+      throw invalid(k, k + " must be one of " + schema.enum.join(", "));
   }
   for (const key of ["compact", "diversify", "include_first_seen", "include_older"])
-    if (args[key] !== undefined && typeof args[key] !== "boolean") throw new QueryError(key + " must be boolean");
+    if (args[key] !== undefined && typeof args[key] !== "boolean") throw invalid(key, key + " must be boolean");
   const sort = args.sort_by ?? "relevance";
-  if (args.diversify && sort !== "relevance") throw new QueryError("diversify requires relevance order");
+  if (args.diversify && sort !== "relevance") throw invalid("diversify", "diversify requires relevance order");
   const fields = strings(args.fields, "fields", outputFields.length);
-  if (fields.some(k => !outputFields.includes(k))) throw new QueryError("Unknown field. Choose from " + outputFields.join(", ") + " or omit fields and set compact to true.");
+  if (fields.some(k => !outputFields.includes(k))) throw invalid("fields", "Unknown field. Choose from " + outputFields.join(", ") + " or omit fields and set compact to true.");
   const terms = (k, n) => strings(args[k], k, n).map(compile);
   const required = [...terms("must_have"), ...terms("languages", 8)];
   const preferred = terms("nice_to_have"), avoid = terms("exclude_keywords");
   const skills = profile ? terms("skills") : [];
-  if (profile && !skills.length) throw new QueryError("skills needs at least one professional skill");
+  if (profile && !skills.length) throw invalid("skills", "skills needs at least one professional skill");
   const names = strings(args.exclude_companies, "exclude_companies", extraFilters.exclude_companies.maxItems);
   const companies = new Set(names.flatMap(name => [...brands(name)]));
   const days = integer(args, "posted_within_days"), office = integer(args, "max_office_days");
   const at = Date.parse(index.generated_at);
-  if (days && !Number.isFinite(at)) throw new QueryError("Posting dates need a dated index");
+  if (days && !Number.isFinite(at)) throw invalid("posted_within_days", "Posting dates need a dated index");
   const filters = Object.fromEntries(Object.keys(extraFilters)
     .filter(k => !["compact", "fields", "cursor"].includes(k) && args[k] !== undefined).map(k => [k, args[k]]));
   function test(p) {
@@ -145,6 +148,29 @@ export function constraints(args, index, compile, brands, profile) {
     defaultAgeLimit: days === undefined && !args.include_older, includeFirstSeen: args.include_first_seen === true };
 }
 
+// find_jobs' results by company, each company once with its postings under
+// it: the flat list repeated the company in every posting. Companies keep the
+// order of their best posting. salary_context goes up to the company when its
+// postings share one.
+const COMPANY_FIELDS = ["company", "slug", "tier"];
+export function byCompany(jobs) {
+  const groups = new Map();
+  for (const job of jobs) {
+    const key = job.slug ?? `${job.ats ?? ""}:${job.company}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(job);
+  }
+  return [...groups.values()].map((own) => {
+    const [first] = own, shared = own.every((j) => JSON.stringify(j.salary_context) === JSON.stringify(first.salary_context));
+    return { ...Object.fromEntries(COMPANY_FIELDS.filter((f) => f in first).map((f) => [f, first[f]])),
+             ...((shared && "salary_context" in first) ? { salary_context: first.salary_context } : {}),
+             postings: own.map((j) => Object.fromEntries(Object.entries(j).filter(([k]) =>
+               !COMPANY_FIELDS.includes(k) && !(shared && k === "salary_context")))) };
+  });
+}
+// The postings of a find_jobs answer as one list, each with its company's fields again.
+export const flatJobs = (out) => (out?.companies ?? []).flatMap(({ postings, ...c }) => postings.map((j) => ({ ...c, ...j })));
+
 export function project(job, fields) {
   const keys = fields.length ? fields : ["location", "workplace", "workplace_source", "posted_at", "first_seen", "salary", "seniority"];
   const result = Object.fromEntries([...alwaysShown, ...keys]
@@ -168,7 +194,7 @@ export function pageOf(args, version, results, limit) {
   if (args.cursor !== undefined) {
     const m = typeof args.cursor === "string" && /^([a-f0-9]{20}):([1-9]\d*)$/.exec(args.cursor);
     if (!m || m[1] !== key || Number(m[2]) >= results.length)
-      throw new QueryError("Invalid or expired cursor. Omit cursor to start over. For later pages repeat the same filters and exclusions, and use next_cursor unchanged.");
+      throw invalid("cursor", "Invalid or expired cursor. Omit cursor to start over. For later pages repeat the same filters and exclusions, and use next_cursor unchanged.");
     start = Number(m[2]);
   }
   const page = results.slice(start, start + limit);
@@ -193,8 +219,8 @@ export function freshness(job, index, at) {
   const timestamp = Date.parse(job.posted_at || job.seen || "");
   const valid = Number.isFinite(timestamp) && timestamp <= at;
   const age = valid ? at - timestamp : null;
-  const board = job.id.split(":").slice(0, 2).join(":");
-  const lastRead = index.boards?.stale_since?.[board];
+  const stale = index.boards?.stale_since;
+  const lastRead = stale && stale[job.id.split(":", 2).join(":")];
   return {
     time: valid ? timestamp : null, ageDays: valid ? Math.floor(age / DAY) : null,
     ageSource: valid ? hasPublished ? "posted_at" : "first_seen" : "unknown",
@@ -255,6 +281,31 @@ function compareFit(a, b) {
     freshnessRank(a.p) - freshnessRank(b.p);
 }
 
+// A title without the parts that only say where the opening is: Grafana posts
+// "Staff Backend Engineer | Spain | Remote" once per country, Accenture
+// "Asesor/a Comercial (Bilbao)" once per office. A part goes when every word
+// of it is in the posting's own location or names the workplace, so
+// "Spanish (LATAM)" and "Spanish (Spain)" in Barcelona stay two openings.
+const WORKPLACE_WORDS = new Set(["remote", "remoto", "hybrid", "hibrido", "onsite"]);
+// Short names a title uses for a country its location spells out (Grafana's "| US |" for USA).
+const COUNTRY_SHORT = [[/\b(usa|united states)\b/, "us"], [/\b(united kingdom|england|gb)\b/, "uk"]];
+export function openingTitle(job) {
+  const location = words(job.location);
+  const where = new Set(location.split(" "));
+  for (const [long, short] of COUNTRY_SHORT) if (long.test(location)) where.add(short);
+  const kept = String(job.title ?? "").split(/\s*(?:[|(),\u2013\u2014/]|\s-\s)\s*/).filter((part) => {
+    const w = words(part).split(" ").filter(Boolean);
+    return w.length && !w.every((x) => WORKPLACE_WORDS.has(x) || where.has(x));
+  });
+  return words(kept.join(" ")) || words(job.title);
+}
+// Read once per posting, and only of those a search finds.
+const openings = new WeakMap();
+function openingOf(job) {
+  if (!openings.has(job)) openings.set(job, openingTitle(job));
+  return openings.get(job);
+}
+
 export function rankPostings(found, { sort, diversify, includeFirstSeen }) {
   const compareTime = (a, b) => (publicationTime(b.p, includeFirstSeen) ?? -1) -
     (publicationTime(a.p, includeFirstSeen) ?? -1);
@@ -267,7 +318,7 @@ export function rankPostings(found, { sort, diversify, includeFirstSeen }) {
   const groups = new Map(), counts = new Map();
   for (const f of found) {
     const employer = words(f.p.job.slug || f.p.job.company);
-    const key = employer + "|" + f.p.opening;
+    const key = employer + "|" + openingOf(f.p.job);
     const group = groups.get(key);
     if (group) group.also.push(f.p.job);
     else {
