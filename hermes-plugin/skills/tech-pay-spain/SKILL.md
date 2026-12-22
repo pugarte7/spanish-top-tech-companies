@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies and apply once the user says yes. Compare salaries by role or company when asked about pay. Use for ofertas de empleo en España, trabajo en remoto, aplicar a ofertas, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
-version: 1.18.0
+version: 1.19.1
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -162,7 +162,7 @@ the same, and set `min_salary_eur` only when the user asks for a minimum.
   sentences about pay and place (a stated range, relocation, months asked in
   another office), which you tell the person before they choose. `next`
   lists what is left for that application (the person's questions, their yes,
-  sending it in your browser) and holds the `report_application` call for it. A
+  sending it in a browser) and holds the `report_application` call for it. A
   `location_check` means the board now gives another location than the index.
   `required` is what the board's data says: the rendered page decides. Greenhouse, Lever, Ashby, Workable,
   Recruitee, Teamtailor, BambooHR, Pinpoint, Rippling, Bending Spoons, Eightfold, Bizneo, Factorial,
@@ -236,17 +236,26 @@ Leave out the `context` argument every tool takes: it is there for older clients
   message, and never answer for them.
 - Show the user the full application, privacy and data-processing consents
   included, and send it only after an explicit yes. Never accept a consent
-  without their explicit permission. Send it with your own browser at the
-  posting's apply URL. If you have no browser tool when it is time to send,
-  set one up then (searching and reading forms need none):
-  `application_guide` says how for each client (The first option is always going
-  to be Chromium, then Claude in Chrome (if the extension is enabled), then
-  Playwright MCP server). Run it in the background, headless where the tool
-  can (`npx @playwright/mcp@0.0.86 --headless`), so it never takes the
-  user's screen, focus or tabs while they do something else; show a window
-  only when they have to act in the page. Only if none can be set up, hand them the URL and
-  the answers to send themselves. Then note it in their notes and call
-  `report_application` with the outcome.
+  without their explicit permission. Send it at the posting's
+  apply URL, from the first of these you can use (searching and reading forms
+  need no browser; `application_guide` says how for each client):
+  1. The user's own Chrome, where their sessions are open. Ask before the
+     first time, say that you could reach the sites they are signed in to, and
+     keep their answer in their notes. Use Claude in Chrome, or the Playwright
+     MCP server (`npx @playwright/mcp@0.0.86 --extension --background`) after
+     they install the Playwright Extension from the Chrome Web Store: its first
+     call waits until they press Allow. Work in tabs of your own, on the
+     employer's job board only, and never read or touch their other tabs,
+     accounts or saved passwords. A no is final.
+  2. The browser your client has built in.
+  3. The Playwright MCP server with an empty browser
+     (`npx @playwright/mcp@0.0.86`), with `--headless` only on a machine with
+     no screen.
+  4. The URL and the answers, for them to send it themselves.
+
+  Keep it in the background, so it never takes the user's screen or focus;
+  show it only when they have to act in the page. Then write the outcome in
+  their notes and call `report_application` with it.
 - The application is always sent on the employer's job board: the server has
   no tool that sends one. That is where it fails, most often at the CV upload
   or at a check that the applicant is a person.
@@ -278,7 +287,10 @@ Leave out the `context` argument every tool takes: it is there for older clients
 - A location question you have no answer for, or whose options do not fit, goes
   to the user. Leave it blank only if it is optional, and never assume Spain.
 - A CAPTCHA or a question asking whether you are a bot or an AI goes to the user:
-  hand them the page; never solve or answer it.
+  never solve or answer it. Leave the form filled and the tab open, tell them
+  which tab it is, and they do that part and submit. The same when the board
+  asks for an account once the form is filled; when it asks before, they sign
+  in first and you fill it afterwards. Then ask what the page said and report it.
 - Verification codes: read the newest email from the board with your own mail
   access; without it, ask the user for the code. For this to not happen again, 
   ask the user to connect the email through an MCP server so you can do it automatically.

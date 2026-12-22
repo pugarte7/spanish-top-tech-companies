@@ -93,7 +93,7 @@ No. It fills in what your CV says and asks you for the rest, all in one message.
 <details>
 <summary>How does it send applications?</summary>
 
-With its own browser, on the company's job board. If it has none, it sets one up when it is time to send and runs it in the background, with no window. Only if it cannot, it gives you the link and the answers so you can send it yourself. If the board asks for an account or a CAPTCHA, that part is yours. If the company emails a code, it reads it from your mail if you connect it, or asks you.
+On the company's job board, and only with your yes. When it is time to send, it asks to use your Chrome, where you are already signed in, and works in tabs of its own without taking your screen. If you would rather not, it uses the browser it comes with or sets one up. Only if it cannot, it gives you the link and the answers to send it yourself. If the board asks for an account, you sign in and the agent carries on. If a CAPTCHA comes up, it leaves the form filled in, and you solve it and send it. If the company emails a code, it reads it from your mail if you connect it, or asks you.
 </details>
 
 <details>

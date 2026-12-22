@@ -95,6 +95,14 @@ jobs:
           STC_ENV: production
         run: python3 scripts/site.py
 
+      # Opens a posting of every board after a crawl (lib/ats/applyPage.js).
+      # Without it only the pages drawn by scripts go unchecked.
+      - name: Chromium
+        if: env.AWS_DEPLOY_ROLE != '' && env.JOBS_REUSE_HOURS == '0'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: npx --no-install playwright-core install --with-deps --only-shell chromium
+
       # Actions signals the step's entry process on cancellation. Replace the
       # shell with Node so it can stop Browser Use before the runner exits.
       # Only the crawler needs the key. Keep tee out of the parent pipeline.
