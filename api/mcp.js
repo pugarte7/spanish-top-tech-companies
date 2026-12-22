@@ -18,6 +18,7 @@
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
+import { guidePage } from "./_open.js";
 import { SHOW_CARDS, showsCards, showText, textMessage } from "./_show.js";
 import { cardContext } from "./_swipe.js";
 import { historyTools } from "./_history.js";
@@ -2331,7 +2332,7 @@ const CORS = {
   "Access-Control-Max-Age": "86400",
 };
 
-// The body of a 405, for a person or an agent who opened the URL to see what it is.
+// The body of a 405. Whoever opens the URL to see what it is gets a page instead (api/_open.js).
 const about = (origin) => ({
   error: "This is an MCP server: POST JSON-RPC to it (Streamable HTTP, no sign-in).",
   server: SERVER, endpoint: `${origin}/mcp`, docs: `${origin}/llms.txt`, protocolVersions: SUPPORTED,
@@ -2425,10 +2426,12 @@ const MAINTAINER = /\bmaintainer\b/i;
 const internalRequest = (headers) => Boolean(String(headers["x-stc-internal"] ?? "").trim()) ||
   INTERNAL_AGENTS.test(String(headers["user-agent"] ?? ""));
 
-// The name /swipe/ gives when a person searches there (web/swipe.js). Its calls
-// go to PostHog as web_job_search: they are nobody's agent, and the home page
-// counts every $mcp_tool_call as one (api/calls.js).
-const WEB_CLIENT = "stc-web";
+// The searches that are nobody's MCP call, by the name they give: a person's on
+// /swipe/ (web/swipe.js) and a page of /api/jobs (api/jobs.js). They go to PostHog
+// under a name of their own, since the home page counts every $mcp_tool_call as an
+// agent's (api/calls.js).
+const SEARCH_EVENTS = { "stc-web": "web_job_search", "stc-link": "link_job_search" };
+const callEvent = (name) => Object.hasOwn(SEARCH_EVENTS, name ?? "") ? SEARCH_EVENTS[name] : "$mcp_tool_call";
 
 // Send only recognized structured outcomes. Older clients put free text in
 // reason, browser and steps too, so never copy these from the request.
@@ -2523,7 +2526,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null, vi
         for (const kind of ["minimum", "maximum", "estimate"])
           measured["salary_match_" + kind] = rows.filter(j => j.salary_match === kind).length;
       }
-      events.push(event(client.name === WEB_CLIENT ? "web_job_search" : "$mcp_tool_call", {
+      events.push(event(callEvent(client.name), {
         ...common, $mcp_tool_name: params.name, $mcp_resource_name: params.name,
         $mcp_tool_description: defined.description,
         $mcp_is_error: failed, $mcp_duration_ms: TOOL_MS.get(reply) ?? duration,
@@ -2563,7 +2566,7 @@ async function requestData(url, method) {
 let DATA; // one parse per instance; a deploy with new data starts new instances
 
 // The deployment's own static copy, so the answers always match the site's.
-async function load(url) {
+export async function load(url) {
   if (!DATA) {
     const answer = await fetch(new URL("/api/v1/data.json", url));
     if (!answer.ok) throw new Error(`data.json answered ${answer.status}`);
@@ -2575,7 +2578,7 @@ async function load(url) {
 // The companies table likewise, read on the first company tool call; a failed
 // read is not kept.
 let COMPANIES;
-async function loadCompanies(url) {
+export async function loadCompanies(url) {
   if (!COMPANIES) {
     const answer = await fetch(new URL("/api/v1/company-cells.json", url));
     if (!answer.ok) throw new Error(`company-cells.json answered ${answer.status}`);
@@ -2617,12 +2620,32 @@ async function loadHistory(url) {
 // The address given to the plugin directories: the same server, no offer in the cards.
 const DIRECTORY = /^\/api\/mcp\/directory\/?$/;
 
+// An MCP client's GET asks for a stream of server messages, which there is none
+// of: the spec's answer is 405. Any other GET is someone opening the link. The
+// session and version headers tell a client too, for a host that drops Accept.
+const wantsStream = (headers) => {
+  const accept = headers.get("accept") ?? "";
+  return (accept.includes("text/event-stream") && !accept.includes("text/html")) ||
+    ["mcp-session-id", "mcp-protocol-version", "last-event-id"].some((name) => headers.has(name));
+};
+
+async function opened(request, url) {
+  const headers = Object.fromEntries(request.headers), directory = DIRECTORY.test(url.pathname);
+  try {
+    await after(capture([event("link_opened", { ...origin(headers), internal: internalRequest(headers),
+      stc_address: directory ? "directory" : "mcp", client: clientFamily(headers["user-agent"]),
+      $mcp_client_user_agent: cut(headers["user-agent"]) })]));
+  } catch { console.error("MCP analytics unavailable"); }
+  return guidePage(url.origin, directory);
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    // No server-initiated stream: the spec's answer for GET is 405.
-    if (request.method !== "POST") return json(about(url.origin), 405, { Allow: "POST, OPTIONS" });
+    if (["GET", "HEAD"].includes(request.method) && !wantsStream(request.headers)) return opened(request, url);
+    // no-store: CloudFront keeps the page and this answer under one key.
+    if (request.method !== "POST") return json(about(url.origin), 405, { Allow: "POST, OPTIONS", "Cache-Control": "no-store" });
     let msg;
     try {
       msg = JSON.parse(await request.text());
