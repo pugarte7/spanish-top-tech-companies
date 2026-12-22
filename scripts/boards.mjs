@@ -113,7 +113,11 @@ async function openBrowser() {
   const inCloud = (url) => cloud.renderThroughBrowser(url, process.env.ATS_USER_AGENT, render).catch(() => null);
   return {
     async renderPage(url) {
-      if (cloud.browserEnabled() && cloud.readsDirectly(new URL(url).hostname)) return inCloud(url);
+      const cloudFirst = cloud.browserEnabled() && cloud.readsDirectly(new URL(url).hostname);
+      if (cloudFirst) {
+        const remote = await inCloud(url);
+        if (remote || cloud.browserEnabled()) return remote;
+      }
       let context;
       let rendered = null;
       try {
@@ -124,7 +128,7 @@ async function openBrowser() {
       } finally {
         await context?.close().catch(() => {});
       }
-      if (rendered || !cloud.browserEnabled()) return rendered;
+      if (rendered || cloudFirst || !cloud.browserEnabled()) return rendered;
       const remote = await inCloud(url);
       if (remote) cloud.noteReadThroughBrowser(new URL(url).hostname);
       return remote;

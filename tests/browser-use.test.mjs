@@ -175,6 +175,13 @@ test("the tab cache is bounded and navigation on a single host stays serial", as
     let at = "about:blank";
     return {
       isClosed: () => false, close: async () => { open--; }, url: () => at,
+      route: async (_, handle) => {
+        for (const type of ["image", "font", "media", "document", "xhr", "fetch", "script"]) {
+          const outcome = await handle({ request: () => ({ resourceType: () => type }),
+            abort: () => "blocked", fallback: () => "read" });
+          assert.equal(outcome, ["image", "font", "media"].includes(type) ? "blocked" : "read");
+        }
+      },
       goto: async (url) => { at = url; }, waitForFunction: async () => {},
       evaluate: async (_, arg) => arg ? { text: "ok", status: 200, url: at } : "Chrome",
     };
@@ -271,3 +278,44 @@ for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
     assert.doesNotMatch(child.stderr, /offline-only|private/);
   });
 }
+
+test("a failed browser connection falls back once to the original public request", async (t) => {
+  const requests = [];
+  const { methods } = provider(t, {
+    connect: () => { throw new Error(CDP); },
+    direct: (url, init) => { requests.push([url, init.body]); return Response.json({ jobs: [42] }); },
+  });
+  cloud.readDirectly(["direct.test"]);
+  const url = "https://direct.test/jobs";
+  assert.deepEqual(await fetchJson(url, { allowedHosts: ["direct.test"], body: { page: 1 } }), { jobs: [42] });
+  assert.deepEqual(requests, [[url, '{"page":1}']]);
+  assert.deepEqual(methods(), ["POST", "PATCH"]);
+});
+
+// Isolate the terminal credit error from the other tests' shared provider.
+test("HTTP 402 disables paid requests while concurrent and later public reads continue", () => {
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import assert from "node:assert/strict";
+    import * as cloud from "./lib/ats/sources/browser-use.js";
+    import { fetchJson } from "./lib/ats/sources/http.js";
+    const requests = [];
+    globalThis.fetch = async (url, init) => {
+      if (String(url).startsWith("${API}")) {
+        requests.push("provider");
+        return new Response("private response", {status: 402});
+      }
+      requests.push("public");
+      assert.ok(!JSON.stringify(init).includes("offline-only"));
+      return Response.json({ jobs: [] });
+    };
+    cloud.readDirectly(["one.test", "two.test"]);
+    const replies = await Promise.all(["one", "two"].map(h => fetchJson("https://" + h + ".test/jobs")));
+    assert.deepEqual(replies, [{jobs: []}, {jobs: []}]);
+    assert.ok(!cloud.browserEnabled());
+    await fetchJson("https://one.test/jobs");
+    assert.deepEqual(requests, ["provider", "public", "public", "public"]);
+  `], { encoding: "utf8", timeout: 5000, env: { ...process.env, GITHUB_ACTIONS: "true" } });
+  assert.equal(child.status, 0, child.stderr);
+  assert.equal(child.stderr.match(/::warning::Browser Use returned HTTP 402/g)?.length, 1);
+  assert.doesNotMatch(child.stderr, /offline-only|private response/);
+});

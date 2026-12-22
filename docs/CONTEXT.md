@@ -446,6 +446,13 @@ create response can leave the browser running until its timeout. Check the
 dashboard if a stop cannot be confirmed. The run opens no further sessions
 in that case.
 
+Listing tabs skip images, media and fonts to limit proxy traffic. If CDP
+fails on a host configured for the browser, the crawler tries that host
+directly with the usual URL and response checks. A Browser Use HTTP 402
+warns once in Actions and disables paid sessions for the rest of the run.
+Check the project's [credit and key spend limit](https://docs.browser-use.com/cloud/guides/billing)
+before the next crawl. Sites that require a browser can still fail.
+
 `node --test tests/browser-use.test.mjs` uses local Chromium and a stub
 provider after `npm ci` and `npx playwright install chromium --only-shell`.
 The daily deploy needs only `npm ci --omit=dev`.

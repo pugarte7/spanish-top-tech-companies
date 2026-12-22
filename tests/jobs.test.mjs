@@ -254,6 +254,7 @@ assert.ok(throttled({ code: "http_error", message: "[http_error] HTTP 403 from b
 assert.ok(throttled({ code: "retryable_http", message: "HTTP 503 from x" }));
 assert.ok(!throttled({ code: "not_found", message: "board not found (404): x" }));
 assert.ok(!throttled({ code: "http_error", message: "HTTP 400 from x" }));
+assert.ok(!throttled({ code: "browser_error", message: "Browser Use answered HTTP 402 creating a session" }));
 
 // Refused twice, then served: retried, nothing lost, the other host untouched.
 requested = [];
@@ -912,9 +913,14 @@ assert.match(phenomJobs[0].applyUrl, /myworkdayjobs\.com/);
   let time = savedNow() - 3 * 3600_000;
   Date.now = () => time;
   globalThis.fetch = async (url, init) => {
-    if (url === "https://statuspage.icims.com/api/v2/components.json") {
+    if (url === "https://statuspage.icims.com/api/v2/summary.json") {
       checks++;
       if (status === "unknown") return new Response("status unreadable", { status: 503 });
+      return Response.json({ components: [{ name: "Career Sites", status: "major_outage" }] });
+    }
+    if (url === "https://statuspage.icims.com/api/v2/components.json") {
+      checks++;
+      if (status === "unknown" || status === "summary") return new Response("status unreadable", { status: 503 });
       return Response.json({ components: [{ name: "Career Sites", status }, { name: "Video Studio", status: "major_outage" }] });
     }
     requests++;
@@ -946,7 +952,12 @@ assert.match(phenomJobs[0].applyUrl, /myworkdayjobs\.com/);
       assert.deepEqual(back.index.boards.issues, { "icims:not_found": 1 }, "empty and 404 are authoritative without a confirmed outage");
       assert.equal(back.index.boards.failed, 1);
     }
-    assert.equal(checks, 3, "the status expires even when the process lives on");
+    assert.equal(checks, 4, "an unreadable status checks the summary before falling back to normal reads");
+    status = "summary";
+    time += 3600_000;
+    const fallback = await crawl({ companies: companies.slice(1, 3) }, data, await loadAts(), fast);
+    assert.deepEqual(fallback.index.boards.issues, { "icims:provider_outage": 2 });
+    assert.equal(checks, 6, "both boards share one status and one summary request");
   } finally {
     globalThis.fetch = savedFetch;
     Date.now = savedNow;
