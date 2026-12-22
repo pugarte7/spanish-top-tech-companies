@@ -549,7 +549,10 @@ export function workplaceAsked(text) {
   if (!text) return null;
   const t = norm(String(text).replace(/[‐-―−]/g, "-"))
     .replace(/\b(?:no|not|non|sin|isn't|isnt) (?:a |an )?(?:fully |100 ?% |totalmente )?(?:remote|remot[oa]|teletrabajo|hybrid|hibrid[oa]|on ?site|presencial)\b/g, " ")
-    .replace(/\b(?:up to|hasta)(?: un)? \d+ ?% (?:de )?(?:teletrabajo|(?:en )?remoto|remote work)\b/g, " ");
+    .replace(/\b(?:up to|hasta)(?: un)? \d+ ?% (?:de )?(?:teletrabajo|(?:en )?remoto|remote work)\b/g, " ")
+    // An office to go to if you like, or a visit now and then: Maisa's remote jobs say both.
+    .replace(/\boccasional on ?site (?:work|visits?)\b/g, " ")
+    .replace(/\bhybrid (?:setup|set up|model|work|working) (?:gives you the (?:option|choice)|is optional)\b/g, " ");
   if (/\b(?:remote|remot[oa]|teletrabajo|hybrid|hibrid[oa]|on ?site|presencial)(?:\s+(?:or|o)\s+|\s*\/\s*)(?:remote|remot[oa]|teletrabajo|hybrid|hibrid[oa]|on ?site|presencial)\b/.test(t)) return null;
   const found = Object.keys(WAYS).filter((way) => WAYS[way].some((pattern) => pattern.test(t)));
   return found.length === 1 ? found[0] : null;
