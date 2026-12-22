@@ -46,8 +46,17 @@ svg { flex:none; width:17px; height:17px; }
 .guidance { max-width:60ch; color:var(--ink); }
 .review-nav, .handoff, .offer { display:flex; align-items:center; gap:12px; }
 #saved:empty, header:has(#review) time { display:none; }
-#review { padding:0 9px 0 14px; gap:7px; border-radius:24px; min-height:40px; color:var(--ink); }
-#review strong { background:var(--soft); border-radius:20px; font-size:13px; padding:3px 6px; min-width:23px; }
+header:has(#review) { flex-wrap:nowrap; }
+.brand { min-width:0; }
+#review { position:relative; isolation:isolate; flex:none; padding:0 9px 0 14px; gap:7px; border-radius:24px; min-height:40px; font-weight:600; }
+#review strong { background:color-mix(in srgb,var(--paper) 20%,transparent); border-radius:20px; font-size:13px; padding:3px 6px; min-width:23px; }
+#review::before { content:""; position:absolute; inset:-5px 0; }
+/* The way on after saving. It blinks three times on each one, under the five seconds
+   that WCAG lets something move without a way to stop it. */
+#review.nudge::after { content:""; position:absolute; inset:-1px; z-index:-1; border-radius:inherit; background:var(--blue);
+  pointer-events:none; animation:nudge 1.5s cubic-bezier(0.23,1,0.32,1) 3 both; }
+@keyframes nudge { from { opacity:.6; transform:none; } 70%,to { opacity:0; transform:scale(1.16,1.6); } }
+@media (prefers-reduced-motion:reduce) { #review.nudge::after { animation:none; content:none; } }
 .review-nav, .handoff { justify-content:space-between; margin:16px 0; }
 .review-nav + .heading { margin-top:0; }
 .review-nav button { border:none; background:none; padding:0; gap:6px; color:var(--grey); font-size:13px; }
@@ -192,16 +201,19 @@ header { min-height:53px; padding-bottom:12px; border-bottom:1px solid var(--lin
 .walk progress::-moz-progress-bar { background:var(--ink); }
 .feed-main { overflow:hidden; padding:8px 12px 26px; margin:0 -12px; touch-action:pan-y pinch-zoom; }
 .pack { position:relative; isolation:isolate; container-type:inline-size; }
-.pack::before, .pack::after { content:""; position:absolute; inset:50% 3% -8px; background:var(--paper);
-  border:1px solid var(--line); border-radius:24px; z-index:-1; }
-.pack::after { inset:50% 6% -16px; z-index:-2; }
-.pack[data-layers="0"]::before, .pack:not([data-layers="2"])::after { display:none; }
-#job { display:flex; flex-direction:column; justify-content:space-between; gap:18px; position:relative;
+/* The next two cards wait behind, the first one already drawn, and come forward as the top one goes. */
+#job { z-index:1; }
+#job-next, .third { position:absolute !important; inset:0; transform-origin:50% 100%; pointer-events:none; }
+#job-next { transform:translate3d(0,8px,0) scale(.94); }
+@media (prefers-reduced-motion:reduce) { #job-next { transform:none; } } /* the top one fades and it is there */
+.third { z-index:-1; background:var(--paper); border:1px solid var(--line); border-radius:25px;
+  transform:translate3d(0,16px,0) scale(.88); transition:opacity 200ms ease-out; @starting-style { opacity:0; } }
+:is(#job,#job-next) { display:flex; flex-direction:column; justify-content:space-between; gap:18px; position:relative;
   border:1px solid var(--line); background:var(--paper); border-radius:25px; padding:clamp(16px,6cqi,30px);
   min-height:clamp(374px,calc(276px + 39cqi),450px); box-shadow:0 6px 16px -10px #16121b24,0 1px 3px #241f1806;
   cursor:grab; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; transform-origin:50% 92%; }
 #job.drag { cursor:grabbing; }
-#job a, #job button { touch-action:pan-y pinch-zoom; -webkit-user-drag:none; }
+:is(#job,#job-next) a, :is(#job,#job-next) button { touch-action:pan-y pinch-zoom; -webkit-user-drag:none; }
 .employer,.job-foot,.meta,.sheet-head { display:flex; align-items:center; gap:10px; }
 .employer strong { font:670 18px/1.18 InterTight,system-ui,sans-serif; letter-spacing:-.03em; }
 .employer time { color:var(--grey); font-size:14px; flex:none; }
@@ -210,9 +222,9 @@ header { min-height:53px; padding-bottom:12px; border-bottom:1px solid var(--lin
 .employer .link, #job-close { padding:0; border:none; width:44px; height:44px; flex:none; border-radius:50%; }
 .employer .link { margin:-6px -10px -6px auto; }
 .employer .link svg, #job-close svg { width:20px; height:20px; }
-#job h2, #job-title { font:655 clamp(24px,8.2cqi,42px)/1.045 InterTight,system-ui,sans-serif;
+:is(#job,#job-next) h2, #job-title { font:655 clamp(24px,8.2cqi,42px)/1.045 InterTight,system-ui,sans-serif;
   letter-spacing:-.037em; text-wrap:balance; overflow-wrap:anywhere; }
-#job h2 small { display:block; color:var(--grey); margin-top:8px; font:450 clamp(15px,4.2cqi,18px)/1.3 DMSans,system-ui,sans-serif;
+:is(#job,#job-next) h2 small { display:block; color:var(--grey); margin-top:8px; font:450 clamp(15px,4.2cqi,18px)/1.3 DMSans,system-ui,sans-serif;
   letter-spacing:-.018em; text-wrap:pretty; }
 .meta { flex-wrap:wrap; gap:9px 18px; font-size:15px; font-weight:500; letter-spacing:-.018em; }
 .meta span { display:inline-flex; gap:7px; align-items:center; }
@@ -221,20 +233,20 @@ header { min-height:53px; padding-bottom:12px; border-bottom:1px solid var(--lin
 .tags { display:flex; align-items:center; flex-wrap:wrap; gap:5px; font-size:14px; font-weight:550; letter-spacing:-.022em; }
 .tags span, .tags b { padding:7px clamp(6px,1.9cqi,11px); border-radius:8px; background:var(--soft); line-height:1.2; }
 .tags b { color:var(--blue); font-weight:650; font-variant-numeric:tabular-nums; }
-#job-tags { justify-content:flex-start; flex-wrap:nowrap; width:100%; min-height:40px; margin:5px 0 -5px;
+:is(#job-tags,#next-tags) { justify-content:flex-start; flex-wrap:nowrap; width:100%; min-height:40px; margin:5px 0 -5px;
   padding:0; border:0; border-radius:6px; color:var(--ink); background:none; font-size:clamp(13px,3.55cqi,15px); }
-#job-tags span, #job-tags b { flex:none; }
-#job-tags span { max-width:calc(100% - 48px); text-overflow:ellipsis; overflow:hidden; }
-#job-tags:hover b { box-shadow:inset 0 0 0 1px; }
-#job .checks { margin:0; font-size:13px; }
+:is(#job-tags,#next-tags) span, :is(#job-tags,#next-tags) b { flex:none; }
+:is(#job-tags,#next-tags) span { max-width:calc(100% - 48px); text-overflow:ellipsis; overflow:hidden; }
+:is(#job-tags,#next-tags):hover b { box-shadow:inset 0 0 0 1px; }
+:is(#job,#job-next) .checks { margin:0; font-size:13px; }
 .job-foot { justify-content:space-between; align-items:flex-end; padding-top:18px; border-top:1px solid var(--line); }
 .job-foot .pay, .sheet-body .pay { width:auto; text-align:left; font:665 clamp(18px,5.7cqi,30px)/1.18 InterTight,system-ui,sans-serif;
   letter-spacing:-.028em; margin-top:3px; }
 .job-foot .track, .sheet-body .track { display:none; }
-#job-more { gap:5px; min-height:44px; padding:0; margin:-8px 0; border:none; background:none; border-radius:4px;
+:is(#job-more,#next-more) { gap:5px; min-height:44px; padding:0; margin:-8px 0; border:none; background:none; border-radius:4px;
   font-size:14px; font-weight:600; color:var(--blue); }
-#job-more svg { width:16px; height:16px; }
-#job-more:hover { text-decoration:underline; text-underline-offset:3px; }
+:is(#job-more,#next-more) svg { width:16px; height:16px; }
+:is(#job-more,#next-more):hover { text-decoration:underline; text-underline-offset:3px; }
 [data-say] { position:absolute; top:14%; background:var(--paper); color:var(--accent); border:2px solid currentColor;
   font-size:21px; font-weight:650; letter-spacing:-.02em; padding:7px 14px; border-radius:14px; pointer-events:none; opacity:0; }
 [data-say=left] { right:6%; color:var(--stop); }
@@ -299,8 +311,8 @@ body:has(#job-extra[open]) { overflow:hidden; }
   .sheet-body { padding:18px 19px calc(22px + env(safe-area-inset-bottom)); }
 }
 @media(max-width:435px) {
-  #review span { display:none; }
-  #review { padding:0 6px 0 10px; gap:4px; }
+  #review svg { display:none; }
+  #review { padding:0 8px 0 13px; gap:6px; }
   .deck-mode .heading { margin-top:14px; }
 }
 @media(max-width:375px) {
@@ -317,23 +329,23 @@ body:has(#job-extra[open]) { overflow:hidden; }
   .sheet-body .tags span { padding:6px 8px; }
 }
 @container (max-width:370px) {
-  #job { padding:clamp(15px,5.2cqi,19px); gap:15px; border-radius:22px; }
+  :is(#job,#job-next) { padding:clamp(15px,5.2cqi,19px); gap:15px; border-radius:22px; }
   .emblem { width:34px; height:34px; font-size:20px; }
   .meta { gap:8px 14px; }
   .job-foot { padding-top:15px; }
-  #job-tags { gap:4px; }
-  #job-tags span, #job-tags b { padding:6px; }
+  :is(#job-tags,#next-tags) { gap:4px; }
+  :is(#job-tags,#next-tags) span, :is(#job-tags,#next-tags) b { padding:6px; }
 }
 @container (max-width:327px) {
-  #job { padding:15px; }
+  :is(#job,#job-next) { padding:15px; }
   .employer { gap:7px; }
   .emblem { width:30px; height:30px; font-size:18px; }
   .employer strong { font-size:16px; }
   .employer time, .job-foot small, .job-facts { font-size:13px; }
   .meta { gap:8px 12px; font-size:14px; }
-  #job-tags { gap:3px; font-size:12px; }
-  #job-tags span, #job-tags b { padding:6px 4px; }
-  #job-more svg { display:none; }
+  :is(#job-tags,#next-tags) { gap:3px; font-size:12px; }
+  :is(#job-tags,#next-tags) span, :is(#job-tags,#next-tags) b { padding:6px 4px; }
+  :is(#job-more,#next-more) svg { display:none; }
 }
 </style>
 </head>
@@ -388,19 +400,20 @@ const BACK = { duration: 0.35, bounce: 0.15 }; // after a drag: a little bounce,
 const CALM = { duration: 0.25, bounce: 0 }; // the same with reduced motion
 const ENTER = { duration: 0.4, bounce: 0 }; // «Deshacer» brings it back: nobody threw it
 const FADE = 160; // ms, reduced motion
-const FLY = 0.28; // s: the slowest a card leaves (a button press); a flick leaves at its own speed
+const FLY = 0.26; // s to cross at full speed: the slowest a card leaves; a flick leaves at its own
+const PUSH = 0.07; // s it takes to get there from the speed it was let go at, or from a standstill
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * Makes `el` slide sideways under a finger or a mouse. Words or marks inside it with
  * data-say="right|left" show which way it is going. `enabled()` says whether it can be taken now.
- * `onMove(x, p)` gets its offset and how far to the line (0 to 1), every frame, for the cards behind.
+ * `onMove(p)` gets how much of the way out it has gone (0 to 1), every frame, for the cards behind.
  * `onLeave(dir)` when it is decided (-1 left, 1 right); `onGone()` when it is out of sight.
  * `dragging` is a class put on it while dragged. Returns { throw(dir), finish(), enter(dir), reset(), flying }.
  */
 function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeave = () => {}, onGone = () => {}, dragging = "" } = {}) {
   const says = [...el.querySelectorAll("[data-say]")];
-  let x = 0, v = 0, target = 0, spring = BACK, mode = "rest", raf = 0, last = 0, fade = null, out = 0, committed = false, exit = 0;
+  let x = 0, v = 0, goal = 0, target = 0, spring = BACK, mode = "rest", raf = 0, last = 0, fade = null, out = 0, committed = false, exit = 0;
   let id = null, sx = 0, sy = 0, dy = 0, x0 = 0, lock = null, samples = [];
   const width = () => el.offsetWidth || 1;
   const line = () => Math.min(160, Math.max(80, width() * 0.25));
@@ -423,7 +436,7 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
       s.style.opacity = on ? "1" : "";
       s.style.transform = on ? "none" : "";
     }
-    onMove(x, Math.min(1, Math.abs(p)));
+    onMove(Math.min(1, Math.abs(x) / width()));
   }
   function stop() {
     cancelAnimationFrame(raf);
@@ -440,6 +453,7 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
     const dt = Math.min(0.032, Math.max(0, (t - last) / 1000));
     last = t;
     if (mode === "out") {
+      v += (goal - v) * (1 - Math.exp(-dt / PUSH));
       x += v * dt;
       paint();
       if (Math.abs(x) > exit) return gone();
@@ -470,7 +484,8 @@ function swipeable(el, { signal, enabled = () => true, onMove = () => {}, onLeav
       return;
     }
     exit = away(dir);
-    v = dir * Math.max(Math.abs(speed), exit / FLY); // never slower than FLY seconds to leave
+    v = speed;
+    goal = dir * Math.max(Math.abs(speed), exit / FLY);
     run("out");
   }
   function gone() {
@@ -620,7 +635,7 @@ function roleTitle(j) {
   const subtitle = (split[2] || split[3]).split(" | ").filter(part=>part !== modeName).join(" · ");
   return `<h2 aria-label="${esc(text)}">${esc(split[1])}${subtitle ? `<small>${esc(subtitle)}</small>` : ""}</h2>`;
 }
-function drawJob(j, remaining) {
+function drawJob(j, id = "job") {
   const place = locationText(j), kind = workplace(j), years = experience(j);
   const meta = [[place,"pin"],[kind !== "unknown" && label(kind),"laptop"],[years || levelName(j),years ? "experience" : "level"]]
     .filter(([s])=>s).map(([s,key])=>`<span>${icon(key)}${esc(s)}</span>`).join("");
@@ -630,8 +645,8 @@ function drawJob(j, remaining) {
   const posted = j.posted_at && date(j.posted_at);
   const stamp = posted && new Date(j.posted_at).toLocaleDateString(t("es-ES","en-GB"),{
     day:"numeric",month:"short",timeZone:"UTC" });
-  return `<div class="feed-main"><div class="pack" data-layers="${Math.min(remaining-1,2)}">
-    <article id="job" data-index="${j.index}">
+  const next = id === "job-next", part = next ? "next" : "job";
+  return `<article id="${id}" ${next ? 'inert aria-hidden="true"' : `data-index="${j.index}"`}>
       <div class="employer">
         <span class="emblem" aria-hidden="true">${esc(Array.from(j.company||"•")[0])}</span>
         <strong>${esc(j.company)}</strong>
@@ -642,21 +657,20 @@ function drawJob(j, remaining) {
       ${meta ? `<div class="meta">${meta}</div>` : ""}
       ${tags.length ? `<section class="job-facts">
         <div>${t("Palabras clave","Keywords")}</div>
-        <button class="tags" id="job-tags" aria-haspopup="dialog" aria-controls="job-extra"
+        <button class="tags" id="${part}-tags" aria-haspopup="dialog" aria-controls="job-extra"
           aria-label="${t("Ver todas las palabras clave","Show all keywords")} (${tags.length})">
           ${tags.slice(0,5).map(tag=>`<span>${esc(tag)}</span>`).join("")}<b data-count="${tags.length}"></b>
         </button>
       </section>` : ""}
       ${checks(j)}
       <div class="job-foot"><div>${unit}${pay(j.salary)}</div>
-        <button id="job-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="job-extra">
+        <button id="${part}-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="job-extra">
           ${t("Ver más","Show more")}${icon("info")}
         </button>
       </div>
-      <span aria-hidden="true" data-say="right">${t("Guardar","Save")}</span>
-      <span aria-hidden="true" data-say="left">${t("Pasar","Pass")}</span>
-    </article>
-  </div></div><dialog id="job-extra" aria-labelledby="job-title"></dialog>`;
+      ${next ? "" : `<span aria-hidden="true" data-say="right">${t("Guardar","Save")}</span>
+      <span aria-hidden="true" data-say="left">${t("Pasar","Pass")}</span>`}
+    </article>`;
 }
 // Fit complete chips on one line even when a host resizes its iframe.
 // Reserve room for the disclosure count before hiding the overflow.
@@ -738,7 +752,9 @@ function showDeck(filtered,top) {
   const at = count - remaining.length + 1;
   const progress = j ? `<div class="walk"><span><b>${at}</b> / ${count}</span>
     <progress max="${count}" value="${at}" aria-label="${t("Progreso","Progress")}"></progress></div>` : "";
-  const c = j ? drawJob(j,remaining.length) + `<div class="choices">
+  const c = j ? `<div class="feed-main"><div class="pack">${drawJob(j)}${remaining[1] ? drawJob(remaining[1],"job-next") : ""}
+    ${remaining[2] ? `<div class="third"></div>` : ""}</div></div><dialog id="job-extra" aria-labelledby="job-title"></dialog>
+  <div class="choices">
     <button id="skip">${icon("close")}${t("Pasar","Pass")}</button>
     ${undoButton}
     <button id="choose" class="primary">${icon("bookmark")}${t("Guardar","Save")}</button>
@@ -754,7 +770,13 @@ function showDeck(filtered,top) {
   motion = new AbortController();
   bindDetails(el,j,motion.signal);
   fitKeywords(el.querySelector("#job-tags"),motion.signal);
-  gesture = swipeable(el, {signal:motion.signal,dragging:"drag",onLeave(dir){
+  fitKeywords(view.querySelector("#next-tags"),motion.signal);
+  // Each card behind moves to the place of the one before it, at the pace of the top one.
+  const behind = [view.querySelector("#job-next"),view.querySelector(".third")];
+  const come = p => behind.forEach((card,i)=>{
+    if (card) card.style.transform = `translate3d(0,${(8*(i+1-p)).toFixed(2)}px,0) scale(${(1-.06*(i+1-p)).toFixed(4)})`;
+  });
+  gesture = swipeable(el, {signal:motion.signal,dragging:"drag",onMove:come,onLeave(dir){
     if (!el.isConnected || handedOff.has(j.id)) return;
     expanded = null;
     moves.push({id:j.id,dir});
@@ -1128,9 +1150,19 @@ function pager(start, count) {
 function selectionButton() {
   const count = selected.size;
   if (!count || reviewing || comparing) return "";
-  const label = t(`Revisar selección (${count})`,`Review selection (${count})`);
-  return `<button id="review" aria-label="${label}">${icon("bookmark")}
-    <span>${t("Guardadas","Saved")}</span><strong>${count}</strong></button>`;
+  const label = t(`Continuar con las guardadas (${count})`,`Continue with your saved jobs (${count})`);
+  return `<button id="review" class="primary" aria-label="${label}">${icon("bookmark")}
+    <span>${t("Continuar","Continue")}</span><strong>${count}</strong></button>`;
+}
+let savedButton = "", savedCount = 0;
+// Drawn again only when it changes, so that passing a card does not cut its blink short.
+function showSelection() {
+  const box = document.querySelector("#saved"), next = selectionButton();
+  if (next !== savedButton) {
+    box.innerHTML = savedButton = next;
+    if (selected.size > savedCount) box.firstElementChild?.classList.add("nudge");
+  }
+  savedCount = selected.size;
 }
 function reviewPanel() {
   const list = picks(), n = list.length;
@@ -1207,7 +1239,7 @@ function render() {
   document.documentElement.lang = t("es","en");
   document.documentElement.classList.toggle("dark", (context.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark");
   document.querySelector("header time").textContent = date(output?.generated_at);
-  document.querySelector("#saved").innerHTML = selectionButton();
+  showSelection();
   metrics.hidden = !jobs.length || !token || navigator.doNotTrack === "1" || Boolean(navigator.globalPrivacyControl);
   metrics.querySelector("span").textContent = t("Compartir estadísticas de uso anónimas con STC",
     "Share anonymous usage statistics with STC");

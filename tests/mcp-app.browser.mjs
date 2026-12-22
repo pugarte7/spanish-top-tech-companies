@@ -64,7 +64,9 @@ try {
   assert.match(await app.locator(".summary").textContent(),/5 de 110/);
   assert.equal(await app.locator("#beta, #review, #layout, input[data-index], .row").count(),0);
   assert(await app.locator("#metrics").isHidden());
-  assert.equal(await app.locator("article").count(),1);
+  assert.equal(await app.locator("article:not([inert])").count(),1);
+  // The next card waits behind, already drawn, out of reach of the finger and of screen readers.
+  assert.equal(await app.locator('#job-next[inert][aria-hidden="true"]').count(),1);
   assert.equal(await job.locator("h2").textContent(),"Engineer");
   assert.match(await job.locator(".meta").innerText(),/3–5 años de experiencia/);
   const tags = job.locator(".tags span:visible");
@@ -195,7 +197,9 @@ try {
   await app.getByRole("button",{name:"Remoto",exact:true}).click();
   assert.equal(await job.count(),0);
   assert.equal(await app.locator("#review strong").textContent(),"4");
-  assert.equal(await app.locator("#review").getAttribute("aria-label"),"Revisar selección (4)");
+  assert.equal(await app.locator("#review").getAttribute("aria-label"),"Continuar con las guardadas (4)");
+  assert.match(await app.locator("#review").innerText(),/Continuar/);
+  assert.equal(await app.locator("#review.nudge").count(),1);
   await page.locator("iframe").evaluate(el => { el.style.width = "320px"; });
   const checkHeader = async () => {
     const header = await app.locator("header").evaluate(async el => {
@@ -203,10 +207,12 @@ try {
       await Promise.all([document.fonts.ready, logo.decode()]);
       const name = document.createRange();
       name.selectNodeContents(el.querySelector(".brand").lastChild);
-      return { lines:name.getClientRects().length, radius:getComputedStyle(logo).borderRadius,
-        fits:el.scrollWidth <= el.clientWidth, dated:!!el.querySelector("time").textContent };
+      // Beside the button the name may take two lines, as tall as the logo: the header does not grow.
+      const box = el.getBoundingClientRect(), beside = !!el.querySelector("#review");
+      return { lines:name.getClientRects().length <= (beside ? 2 : 1) && box.height < 54, radius:getComputedStyle(logo).borderRadius,
+        fits:[...el.children].every(c => c.getBoundingClientRect().right <= box.right + .5), dated:!!el.querySelector("time").textContent };
     });
-    assert.deepEqual(header, { lines:1, radius:"0px", fits:true, dated:true });
+    assert.deepEqual(header, { lines:true, radius:"0px", fits:true, dated:true });
   };
   await checkHeader();
   await send({ method:"ui/notifications/host-context-changed", params:{ locale:"en-GB", theme:"dark" } });
@@ -400,7 +406,7 @@ try {
     async sendFollowUpMessage({prompt}){this.prompt=prompt;} };
     window.dispatchEvent(new Event("openai:set_globals"));
   }, sample);
-  await app.getByRole("button",{name:"Revisar selección (1)"}).waitFor();
+  await app.getByRole("button",{name:"Continuar con las guardadas (1)"}).waitFor();
   await app.locator("#job").waitFor();
   await app.locator("#review").click();
   await app.locator("#prepare").click();
@@ -493,7 +499,7 @@ try {
   assert.match(await web.locator("#job-extra").textContent(),/Indefinido.*2 días a la semana/s);
   await web.locator("#job-close").click();
   await web.locator("#choose").click();
-  await web.getByText("Engineer",{exact:true}).waitFor();
+  await web.locator("#job").getByText("Engineer",{exact:true}).waitFor();
   assert.equal(await web.locator("#job-tags").count(),0);
   assert.equal(await web.locator("#job-extra[open]").count(),0);
   assert.equal(await web.locator("#review strong").textContent(),"1");
@@ -536,7 +542,7 @@ try {
   await web.goto(site+"/swipe/");
   await web.locator("html.dark #job").waitFor();
   assert.equal(previewCalls,1);
-  assert.equal(await web.locator("article").count(),1);
+  assert.equal(await web.locator("article:not([inert])").count(),1);
   assert.equal(asked.at(-1).sort_by,"newest");
 
   // A person with no MCP: the search comes in the address, and what they saved outlives the next one.
