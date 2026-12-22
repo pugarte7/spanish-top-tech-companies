@@ -32,8 +32,9 @@ when the board's postings mention the domain Levels.fyi has for the company,
 or the board is named after that domain.
 
 Both files take hand edits, which no run undoes: an entry with "via": "hand"
-in remote-boards.json stays whatever Levels.fyi says, and "no" instead of a
-day in remote-boards-none.json strikes a board off for good: a recruiter's or
+or "via": "radar" in remote-boards.json stays whatever Levels.fyi says, and
+"no" instead of a day in remote-boards-none.json strikes a board off for
+good: a recruiter's or
 an aggregator's board, whose postings are other employers'.
 """
 from __future__ import annotations
@@ -331,7 +332,7 @@ def decide(candidates: dict, kept: dict, none: dict, today: str, lookup, named=N
     incomplete = set(candidates.get("incomplete", []))
     for k, entry in list(kept.items()):
         seen = lib.parse_date(entry.get("seen"))
-        if (entry.get("via") != "hand" and entry["ats"] not in incomplete
+        if (entry.get("via") not in ("hand", "radar") and entry["ats"] not in incomplete
                 and seen and (day - seen).days > DROP_DAYS):
             report["dropped"].append(entry["name"])
             del kept[k]

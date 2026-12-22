@@ -186,13 +186,16 @@ pauses the refresh until its "Refresh paused" issue is closed.
   `scripts/remote_levels.py`). A Levels.fyi match needs its domain in the
   postings or in the board's name, never the name alone. A new entry takes
   the name its ATS publishes for the board; a wrong one is corrected by hand
-  in the file and stays. `"via": "hand"` keeps an entry whatever a run finds;
-  `"second": true` crawls it beside the board a listed company of the same
-  name already has, when each holds other postings;
-  `"no"` in `data/remote-boards-none.json` strikes a board off, which is
-  where a recruiter's, an aggregator's or a referrals-only board goes: its
-  postings are other employers'. Nothing of these employers reaches
-  `data.json` or a median.
+  in the file and stays. `"via": "hand"` keeps an entry whatever a run finds,
+  and so does `"via": "radar"` (an employer with an office in Spain from
+  Spain Tech Radar's list that passed the same check — Levels.fyi or stated
+  pay — whose board Common Crawl never names; radar alone never adds a
+  company); `"second": true` crawls it beside the board a listed company of
+  the same name already has, when each holds other postings; `"no"` in
+  `data/remote-boards-none.json` strikes a board off, which is where a
+  recruiter's, an aggregator's or a referrals-only board goes: its postings
+  are other employers'. Nothing of these employers reaches `data.json` or a
+  median.
 
 ## Site, README and MCP
 

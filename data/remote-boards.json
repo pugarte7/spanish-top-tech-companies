@@ -613,6 +613,7 @@
   "personio:vocali": {"name": "Vocali", "ats": "personio", "board": "vocali", "via": "tech", "seen": "2026-12-22"},
   "personio:xitaso": {"name": "XITASO", "ats": "personio", "board": "xitaso", "via": "pay", "seen": "2026-12-22"},
   "personio:zvoove": {"name": "zvoove", "ats": "personio", "board": "zvoove", "via": "tech", "seen": "2026-12-22"},
+  "phenom:careers.snowflake.com/sncous/us/en": {"name": "Snowflake", "ats": "phenom", "board": "careers.snowflake.com/SNCOUS/us/en", "levels": "snowflake", "via": "radar", "seen": "2026-11-22"},
   "pinpoint:carto.pinpointhq.com": {"name": "CARTO", "ats": "pinpoint", "board": "carto.pinpointhq.com", "web": "https://carto.com", "via": "hand", "seen": "2026-12-22"},
   "pinpoint:davies.pinpointhq.com": {"name": "Davies", "ats": "pinpoint", "board": "davies.pinpointhq.com", "via": "pay", "seen": "2026-12-19"},
   "pinpoint:esss.pinpointhq.com": {"name": "ESSS", "ats": "pinpoint", "board": "esss.pinpointhq.com", "via": "pay", "seen": "2026-12-19"},

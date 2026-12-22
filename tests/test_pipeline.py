@@ -1173,6 +1173,7 @@ def test_remote_boards_need_levels_or_pay() -> None:
     kept = {"ashby:old": board("old", name="Old", via="levels", seen="2026-09-01"),
             "ashby:still": board("still", name="Still", via="levels", seen="2026-11-01"),
             "ashby:mine": board("mine", name="Mine", via="hand", seen="2026-09-01"),
+            "ashby:office": board("office", name="Office", via="radar", seen="2026-09-01"),
             "lever:quiet": {"ats": "lever", "board": "quiet", "name": "Quiet", "via": "pay", "seen": "2026-09-01"},
             "ashby:here": board("here", name="Here", via="pay", seen="2026-11-01"),
             "ashby:builds": board("builds", name="Builds", via="tech", seen="2026-11-01"),
@@ -1195,12 +1196,12 @@ def test_remote_boards_need_levels_or_pay() -> None:
            "ashby:built": ("tech", "2026-11-01"), "ashby:here": ("pay", "2026-11-01"),
            "ashby:still": ("levels", "2026-11-20"),
            "ashby:known": ("levels", "2026-11-20"), "ashby:mine": ("hand", "2026-09-01"),
-           "ashby:office": ("pay", "2026-11-20"), "ashby:paid": ("pay", "2026-11-20"), "ashby:paid-now": ("pay", "2026-11-20"),
+           "ashby:office": ("radar", "2026-11-20"), "ashby:paid": ("pay", "2026-11-20"), "ashby:paid-now": ("pay", "2026-11-20"),
            "ashby:pays-or-builds": ("pay", "2026-11-20"), "ashby:tech-now": ("tech", "2026-11-20"),
            "lever:quiet": ("pay", "2026-09-01")})
     check("a new board takes the name its ATS publishes, or its own words",
           (kept["ashby:bask-health-1"]["name"], kept["ashby:tech-now"]["name"]), ("Bask Health", "Tech Now"))
-    check("a board unseen for DROP_DAYS leaves, unless hand-kept or its ATS was cut short",
+    check("a board unseen for DROP_DAYS leaves, unless kept by hand or radar, or its ATS was cut short",
           report["dropped"], ["Old"])
     check("the rest wait, an unread or refused answer judging nothing, and a board struck off stays out", none,
           {"ashby:struck": "no", "ashby:agency": "no", "ashby:lately": "2026-11-01", "ashby:long-ago": "2026-11-20",
