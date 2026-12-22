@@ -1156,7 +1156,7 @@ assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3"
   assert.deepEqual(rendered, [], "no browser when the HTML links a board");
 }
 // --- Remote boards: employers with no salary in Spain on file ---------------
-const { boardOf, cause, causes, hostsIn, judge, notHeld, rotated, technical } = await import("../scripts/remote_boards.mjs");
+const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
 assert.deepEqual([{ code: "not_found" }, { code: "timeout" }, { code: "retryable_http", details: { status: 429 } },
                   { code: "http_error", details: { status: 403 } }, new TypeError("no jobs")].map(cause),
                  ["gone", "timeout", "refused 429", "refused 403", "unread TypeError"],
@@ -1207,6 +1207,34 @@ assert.equal(boardOf("com,workable,apply)/j/ABC123", "com,workable,apply)/", "pa
 assert.deepEqual(rotated(["a", "b", "c"], 1), ["c", "a", "b"]);
 assert.deepEqual([rotated([], 5), rotated(["a", "b", "c"], 3)], [[], ["a", "b", "c"]]);
 assert.equal(boardOf("com,ashbyhq,jobs)/%zz", "com,ashbyhq,jobs)/", "path"), null);
+
+// The systems whose board is read off the whole address, and their employers' several career sites.
+{
+  const { boardFromUrl } = await import("../lib/ats/presets/spain.js");
+  const at = (kind, url) => boardAt(`key 2026 {"url": "${url}", "status": "200"}`, kind, boardFromUrl);
+  assert.equal(at("workday", "https://acme.wd3.myworkdayjobs.com/en-US/Careers/job/Madrid/Dev_R1"), "acme/wd3/Careers");
+  assert.equal(at("workday", "https://acme.wd3.myworkdayjobs.com/robots.txt"), null);
+  assert.equal(at("workday", "https://acme.wd3.myworkdayjobs.com/Internal_Careers"), null, "an internal site");
+  assert.equal(at("avature", "https://acme.avature.net/en_US/careers/JobDetail/1"), "acme.avature.net/careers", "one site whatever the language");
+  assert.equal(at("oracle", "https://acme.wd3.myworkdayjobs.com/Careers"), null, "another system's");
+  assert.deepEqual(optionsFor("workday", "acme/wd3/Careers"), { query: "Spain" });
+  assert.deepEqual(optionsFor("workday", "acme/wd3/Careers", { query: "España" }), { query: "España" });
+  const site = (board, titles, more) => ({ ats: "cornerstone", board, open: titles.length, titles, ...more });
+  const index = [{ ats: "cornerstone", id: "cornerstone:gmv/4:1", title: "Flight Engineer", location: "Vigo, Spain", company: "GMV", slug: "gmv" }];
+  const kept = (list, ...rest) => withoutRepeats(list, ...rest).map(({ board, name, second }) => [board, name, second]);
+  assert.deepEqual(kept([site("gmv/6", ["flight engineer|vigo, spain"])], index), [], "a site that repeats a listed company's board");
+  assert.deepEqual(kept([site("gmv/7", ["data engineer|madrid, spain"])], index), [["gmv/7", "GMV", true]], "one with other postings goes beside it");
+  assert.deepEqual(kept([site("acme/2", ["a|x"]), site("acme/1", ["a|x", "b|x"]), site("acme/3", ["c|x"])]),
+                   [["acme/1", undefined, undefined], ["acme/3", undefined, undefined]], "the widest site first");
+  assert.deepEqual(kept([site("acme/2", ["a|x"]), site("acme/1", ["a|x", "b|x"])], [], new Set(["cornerstone:acme/2"])),
+                   [["acme/2", undefined, undefined]], "the one on file stays before a wider one half of which it repeats");
+  const roche = ["a", "b", "c", "d", "e"].map((title) => ({ ats: "phenom", id: `phenom:roche:${title}`, title, location: "Madrid", company: "Roche", slug: "roche" }));
+  const workday = (titles) => ({ ats: "workday", board: "roche/wd3/ext", open: titles.length, titles });
+  assert.deepEqual(kept([workday(["a|spain", "b|spain", "c|spain", "x|spain", "y|spain"])], roche), [], "a company's postings again, on another ATS");
+  assert.equal(kept([workday(["a|spain", "b|spain"])], roche).length, 1, "two common titles say nothing");
+  assert.equal(boardAt(`k 1 {"url": "https://sandboxacme.avature.net/careers"}`, "avature", boardFromUrl), null, "a sandbox");
+  assert.deepEqual(kept([{ ats: "ashby", board: "a", open: 1, titles: ["a|x"] }, { ats: "ashby", board: "b", open: 1, titles: ["a|x"] }]).length, 2);
+}
 
 // --- Boards read off employers' own websites --------------------------------
 {

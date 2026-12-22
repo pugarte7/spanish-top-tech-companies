@@ -662,8 +662,8 @@ def job_boards(data: dict, cells: dict) -> dict:
         entry.update(lib.BOARD_OWNERS.get(key.lower(), {}))
         name = by_levels.get(entry.get("levels"), entry["name"])
         # A second board under a listed company's name is usually its old one;
-        # `second`, set by hand, says it holds other postings (Job&Talent's
-        # head office hires on BambooHR, its operations on Lever).
+        # `second` says it holds other postings (Job&Talent's head office
+        # hires on BambooHR, its operations on Lever).
         if ((entry["ats"], entry["board"].lower()) in boards_taken
                 or name.casefold() in names_taken and not entry.get("second")):
             continue

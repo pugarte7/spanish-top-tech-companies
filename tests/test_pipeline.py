@@ -1230,6 +1230,20 @@ def test_remote_boards_need_levels_or_pay() -> None:
                                           {"ats": "talentclue", "board": "a/b", "web": "https://a.es"},
                                           {"ats": "talentclue", "board": "a/b"})],
           ["https://a.bizneo.com", "https://a.viterbit.site", "https://a.es", None])
+    check("a board of several parts at its career site",
+          [lib.board_address({"ats": ats, "board": b}) for ats, b in (
+              ("workday", "acme/wd3/Careers"), ("cornerstone", "gmv/4"), ("oracle", "a.oraclecloud.com/CX_1"))],
+          ["https://acme.wd3.myworkdayjobs.com/Careers", "https://gmv.csod.com/ux/ats/careersite/4/home?c=gmv",
+           "https://a.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1"])
+    beside, asked = {}, []
+    rl.decide({"boards": [
+        {"ats": "workday", "board": "acme/wd3/Two", "tech": 1, "name": "Acme", "levels": "acme", "second": True},
+        *({"ats": "ashby", "board": f"b{i}", "hosts": []} for i in range(rl.MAX_ASKED + 5))]},
+        beside, {}, "2026-12-22", lambda c: asked.append(c["board"]) or {})
+    check("a listed company's other site joins under its name, and a run asks Levels.fyi about so many boards",
+          (beside, len(asked)),
+          ({"workday:acme/wd3/two": {"name": "Acme", "ats": "workday", "board": "acme/wd3/Two", "levels": "acme",
+                                     "second": True, "via": "tech", "seen": "2026-12-22"}}, rl.MAX_ASKED))
     check("a board's page names its employer under the ATS's wrapping",
           [rl.title_name(page) for page in (
               "<title>Jobs at Alpaca</title>", "<title>Trading212 Jobs</title>", "<title>Jobgether</title>",

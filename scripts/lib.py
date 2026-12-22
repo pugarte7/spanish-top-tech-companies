@@ -559,7 +559,16 @@ BOARD_URLS = {
     "bamboohr": "https://{}.bamboohr.com/careers", "personio": "https://{}.jobs.personio.com",
     "rippling": "https://ats.rippling.com/{}/jobs", "gem": "https://jobs.gem.com/{}",
     "teamtailor": "https://{}", "pinpoint": "https://{}", "factorial": "https://{}",
-    "bizneo": "https://{}",
+    "bizneo": "https://{}", "avature": "https://{}", "jobvite": "https://jobs.jobvite.com/{}",
+}
+
+
+# The same for a board of several parts: the employer's host or name, then its career site.
+SITE_URLS = {
+    "workday": "https://{0}.{1}.myworkdayjobs.com/{2}",
+    "oracle": "https://{0}/hcmUI/CandidateExperience/en/sites/{1}",
+    "cornerstone": "https://{0}.csod.com/ux/ats/careersite/{1}/home?c={0}",
+    "sfclassic": "https://{0}/career?company={1}",
 }
 
 
@@ -569,6 +578,9 @@ def board_address(entry: dict) -> str | None:
     template = BOARD_URLS.get(entry["ats"])
     if template:
         return template.format(entry["board"])
+    template = SITE_URLS.get(entry["ats"])
+    if template:
+        return template.format(*entry["board"].split("/"))
     if entry["ats"] == "jsonld":
         return f"https://{entry['board'].split('/')[0]}"
     return entry.get("web")
