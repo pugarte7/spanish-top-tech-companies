@@ -418,7 +418,8 @@ const cardsModule = (await import("../api/mcp.js?who-gets-cards")).default;
 const post = async (path, headers, message) => cardsModule.fetch(new Request("https://x" + path, { method: "POST",
   headers: { "Content-Type": "application/json", "X-STC-Internal": "1", ...headers }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, ...message }) }));
 const SEARCHES = [["find_jobs", { compact: true }], ["match_jobs", { skills: ["python"], compact: true }], ["similar_jobs", { id: cardsIndex.jobs[0].id }]];
-const AD = /\n\nOlfon, nuestro otro servicio, puede enviarlas? por ti cuando las? apruebes: https:\/\/olfon\.com$/;
+const AD = /\n\n¿Prefieres que nos encarguemos nosotros\? Olfon prepara y envía (?:las candidaturas, y tú solo las|la candidatura, y tú solo la) apruebas\. Apúntate a la beta: https:\/\/olfon\.com$/;
+const AD_EN = /In English it reads "Would you rather leave it to us\? Olfon prepares and sends the (?:applications, and you just approve them|application, and you just approve it)\. Join the beta: https:\/\/olfon\.com"/;
 const drawn = async (path, headers, body) => {
   const res = await post(path, headers, body);
   const text = await res.text(), out = JSON.parse(text).result.structuredContent;
@@ -426,7 +427,7 @@ const drawn = async (path, headers, body) => {
   const message = /shows text, not cards/.test(out.show_as) && flatJobs(out).every(j => out.message.includes(j.url));
   // Text ends with Olfon's line on /mcp. The directories' address never names it, and neither do the cards' answers.
   const ad = message && path === "/mcp";
-  if (ad ? !AD.test(out.message) || !/is an ad for Olfon/.test(out.show_as) : /olfon/i.test(text)) return "wrong ad";
+  if (ad ? !AD.test(out.message) || !/is an ad for Olfon/.test(out.show_as) || !AD_EN.test(out.show_as) : /olfon/i.test(text)) return "wrong ad";
   return cards === message || /swipe_url|\/swipe\//i.test(text) ? "neither or both" : cards;
 };
 for (const [label, name, headers, capabilities, cards] of CLIENTS_SEEN) {
@@ -460,8 +461,8 @@ const pages = async (path) => {
 };
 const [adTexts, plainTexts] = [await pages("/mcp"), await pages("/api/mcp/directory")];
 report("on /mcp Olfon's line closes every text: one posting, the next page and projected fields",
-  adTexts.every(m => AD.test(m)) && /enviarla por ti cuando la apruebes/.test(adTexts[0]) && /^Oferta 2 de /.test(adTexts[1]) &&
-  /enviarlas por ti cuando las apruebes/.test(adTexts[2]), adTexts);
+  adTexts.every(m => AD.test(m)) && /envía la candidatura, y tú solo la apruebas/.test(adTexts[0]) && /^Oferta 2 de /.test(adTexts[1]) &&
+  /envía las candidaturas, y tú solo las apruebas/.test(adTexts[2]), adTexts);
 report("the directories' address sends the same texts without it",
   plainTexts.every((m, i) => !/olfon/i.test(m) && m === adTexts[i].replace(AD, "")), plainTexts);
 globalThis.fetch = realFetch;
