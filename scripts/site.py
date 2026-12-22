@@ -923,7 +923,7 @@ LEGAL = {
             ("Applying with your agent", "The server searches the index and reads public application forms. "
              "Keep your CV, answers and application documents with your agent. Its own privacy settings "
              "apply. Sign in to the employer’s portal yourself if needed. Review the full application and "
-             "any consent requests before approving submission in your agent’s browser. The employer’s "
+             "any consent requests before approving submission. The employer’s "
              "privacy policy applies to information you send it."),
             ("How long it is kept", "This project uses a 12-month retention period for PostHog events. "
              "We keep the server's error log for 30 days. It does not hold your IP address. For questions or to ask "
@@ -1004,7 +1004,7 @@ LEGAL = {
             ("Aplicar con tu agente", "El servidor busca en el índice y lee formularios públicos. Conserva "
              "el CV, las respuestas y las candidaturas con tu agente. Se aplican sus ajustes de privacidad. "
              "Si el portal de la empresa exige iniciar sesión, hazlo tú. Revisa la candidatura completa y "
-             "los consentimientos antes de aprobar el envío desde el navegador del agente. La empresa aplica "
+             "los consentimientos antes de aprobar el envío. La empresa aplica "
              "su política de privacidad a los datos que le envías."),
             ("Cuánto tiempo se guarda", "El plazo de conservación de los eventos de PostHog en este proyecto "
              "es de 12 meses. Guardamos el registro de errores del servidor 30 días. No contiene tu dirección IP. "
