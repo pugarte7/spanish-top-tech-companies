@@ -1124,7 +1124,7 @@ const BS_JOB = { id: "63c548b3521886004f3daec0", status: "active", jobTitle: "Pr
     { id: "visa", title: "Will you require visa sponsorship to work in the country you selected?", type: "dropdown",
       optional: false, choices: ["Yes", "No", "I'm not sure"] },
     { id: "site", title: "Your personal website", type: "url", optional: true, choices: [] }] } };
-BOARDS["https://jobs.bendingspoons.com/positions/63c548b3521886004f3daec0"] = () => new Response(
+BOARDS["https://opportunities.bendingspoons.com/positions/63c548b3521886004f3daec0"] = () => new Response(
   `<html><div><h2 class="pb-4">Before you apply</h2><p>We expect you to spend most days in our Milan office during your ` +
   `first few months with us. We hold a high standard.</p></div>` +
   `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { job: BS_JOB } } })}</script></html>`);
@@ -1253,7 +1253,7 @@ report("bending spoons: the form in the posting's page, its offices as countries
   byLabel(spoons, /^CV/).type === "file" && byLabel(spoons, /based/).options.join() === "Spain,Italy" &&
   byLabel(spoons, /sponsorship/).who === "person" && byLabel(spoons, /website/).required === false &&
   byLabel(spoons, /Code sent by email/).required === true && /first principles/.test(spoons.description.text) &&
-  spoons.apply_url === "https://jobs.bendingspoons.com/positions/63c548b3521886004f3daec0/apply", spoons.questions);
+  spoons.apply_url === "https://opportunities.bendingspoons.com/positions/63c548b3521886004f3daec0/apply", spoons.questions);
 report("job_questions quotes what the posting says about pay and place, perks left out",
   spoons.conditions.untrusted === true && spoons.conditions.pay.length === 1 && /66,065 to €107,837/.test(spoons.conditions.pay[0]) &&
   spoons.conditions.location.length === 1 && /Milan office during your first few months/.test(spoons.conditions.location[0]) &&
@@ -1687,7 +1687,7 @@ report("cornerstone: the requisition found through the site's own search, with t
   /Fly satellites at GMV/.test(gmv.description.text) && gmv.form_source.startsWith("Cornerstone"), gmv);
 const boardCalls = requests.filter((r) => !r.url.includes("/api/v1/"));
 report("boards are read on allow-listed HTTPS hosts only, without following redirects", boardCalls.length > 0 &&
-  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|jobs\.bendingspoons\.com|api\.rippling\.com|api\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
+  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|opportunities\.bendingspoons\.com|api\.rippling\.com|api\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
     // The exceptions: asking a Pinpoint, Eightfold or SuccessFactors board where it sends a page, without following it.
     (r.init.redirect === "error" || (r.init.redirect === "manual" && /\.pinpointhq\.com\/|\.eightfold\.ai\/|careers\.ey\.com\/|www\.porsche\.digital\/|careers\.axa\.com\//.test(r.url))) &&
     r.init.signal instanceof AbortSignal));
