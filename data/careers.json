@@ -292,6 +292,7 @@
   "huawei": "https://career.huawei.com",
   "hubspot": "https://job-boards.greenhouse.io/hubspotjobs",
   "hugging-face": "https://apply.workable.com/huggingface/",
+  "huspy": {"ats":"jsonapi","board":"huspy"},
   "iag-gbs": "https://iaggbs.wd103.myworkdayjobs.com/en-US/IAG_Transform",
   "iav": "https://www.iav.com/career/",
   "iberdrola": "https://iberdrola.wd3.myworkdayjobs.com/en-US/Iberdrola",

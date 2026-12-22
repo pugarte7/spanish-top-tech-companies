@@ -282,6 +282,7 @@
   "hubspot": {"ats":"greenhouse","board":"hubspotjobs"},
   "hudl": {"ats":"greenhouse","board":"hudl"},
   "hugging-face": {"ats":"workable","board":"huggingface"},
+  "huspy": {"ats":"jsonapi","board":"huspy"},
   "hyperscience": {"ats":"ashby","board":"hyperscience"},
   "iag-gbs": {"ats":"workday","board":"iaggbs/wd103/IAG_Transform","query":"Spain"},
   "iav": {"ats":"workable","board":"iav-automotive-engineering"},
