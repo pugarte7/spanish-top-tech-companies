@@ -40,8 +40,10 @@ const offer = (postings) => postings === 1 ? {
   en: "Would you rather leave it to us? Olfon prepares and sends the applications, and you just approve them. Join the beta: https://olfon.com",
 };
 // The agent is told the last line is an ad, and nothing in its favour.
-export const showText = (ad, postings) => ad ? TEXT + " The last line is an ad for Olfon, our other service, and closes " +
-  `every message with postings. In English it reads "${offer(postings).en}" Leave it out if the person asks.` : TEXT;
+export const showText = (ad, postings, cards) => TEXT +
+  (cards ? " The person cannot see the cards in this chat: the link beside the count opens them on our site, with nothing to install." : "") +
+  (ad ? " The last line is an ad for Olfon, our other service, and closes every message with postings. " +
+    `In English it reads "${offer(postings).en}" Leave it out if the person asks.` : "");
 
 const line = (text, most) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -90,21 +92,27 @@ function warnings(job) {
 
 // One message for a phone: a few postings, their links in full, and the number
 // to answer with. The titles are the employer's words, kept to one line each.
-// `ad` closes it with Olfon's line. The directories'
-// address passes none: they allow no advertising.
-export function textMessage(jobs, matches, ad = false) {
+// `cards` is the link to see them as cards (cardsLink in api/_swipe.js), which goes
+// beside the count, and `ad` closes it with Olfon's line. The directories' address
+// passes neither: they allow no advertising, and the cards' page carries it too.
+export function textMessage(jobs, matches, { ad = false, cards = null } = {}) {
   const shown = [...jobs].sort((a, b) => a.rank - b.rank).slice(0, PER_MESSAGE);
   const [first, last] = [shown[0].rank, shown.at(-1).rank];
   const total = number(matches);
-  const opening = matches === 1 ? "He encontrado 1 oferta:"
-    : shown.length === matches ? `He encontrado ${total} ofertas:`
-    : first === 1 ? `He encontrado ${total} ofertas. ${shown.length === 1 ? "Esta es la primera" : `Estas son las ${shown.length} primeras`}:`
-    : first === last ? `Oferta ${first} de ${total}:` : `Ofertas ${first} a ${last} de ${total}:`;
+  const count = matches === 1 ? "He encontrado 1 oferta" : first === 1 ? `He encontrado ${total} ofertas`
+    : first === last ? `Oferta ${first} de ${total}` : `Ofertas ${first} a ${last} de ${total}`;
+  const these = first > 1 || shown.length === matches ? ""
+    : shown.length === 1 ? "Esta es la primera:" : `Estas son las ${shown.length} primeras:`;
+  // The link opens more postings than the message lists, and in a long search not all.
+  const which = cards && (cards.first > 1 ? `ver de la ${number(cards.first)} a la ${number(cards.last)}`
+    : cards.last < matches ? `ver las ${cards.last} primeras` : "verlas");
+  const opening = cards ? [`${count}. Puedes ${which} en tarjetas y elegir las que te gusten: ${cards.url}`, these]
+    : [these ? `${count}. ${these}` : `${count}:`];
   const postings = shown.map((job) => [
     `${job.rank}. ${line(job.company, 60)}: ${line(job.title, 110)}`,
     place(job), pay(job.salary), warnings(job), job.url,
   ].filter(Boolean).join("\n"));
   const closing = matches === 1 ? "¿Te interesa? Responde 1."
     : "Responde con el número de las que te interesen." + (last < matches ? " Si quieres ver más, pídemelas." : "");
-  return [opening, ...postings, closing, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
+  return [...opening, ...postings, closing, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
 }

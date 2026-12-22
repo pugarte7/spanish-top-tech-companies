@@ -175,11 +175,10 @@ ${ready(origin, directory)}
 const blocks = (text) => text.split("\n\n").map((b) => `<p>${b.split("\n").map(withLinks).join("<br>\n")}</p>`).join("\n");
 
 // `message` is the text every chat without cards gets (api/_show.js).
-export function jobsPage(origin, { q, lugar, directory }, { message, note, next, ad, asOf }) {
+export function jobsPage(origin, { q, lugar, directory }, { message, note, next, cards, ad, asOf }) {
   const title = `Ofertas de ${q || "empleo"}${lugar ? `, ${lugar}` : ""}`;
   const more = [
-    next && `<li>Las cinco siguientes: ${link(next)}</li>`,
-    message && !directory && `<li>Para la persona, la misma búsqueda en tarjetas: ${link(cardsUrl(origin, { q, lugar }))}</li>`,
+    (next || cards) && `<li>${[next && `Las cinco siguientes: ${link(next)}`, cards && `Todas en tarjetas: ${link(cards)}`].filter(Boolean).join("<br>\n")}</li>`,
     `<li>Otras maneras de usar el buscador, con sus herramientas: ${link(guideUrl(origin, directory))}</li>`,
   ].filter(Boolean).join("\n");
   const go = `<h2>Seguir</h2>

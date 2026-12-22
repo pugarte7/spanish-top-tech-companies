@@ -6,7 +6,7 @@
 // then, and CloudFront keeps a 5xx ten seconds for every search, since its key
 // leaves the query out.
 import { analytics, load, loadCompanies, loadJobs, respond } from "./mcp.js";
-import { jobsPage, jobsUrl } from "./_open.js";
+import { cardsUrl, jobsPage, jobsUrl } from "./_open.js";
 import { after, capture } from "./_track.js";
 
 export const LINK_CLIENT = "stc-link";
@@ -38,8 +38,8 @@ export default {
       directory: url.searchParams.get("from") === "directory" };
     const cursor = given(url.searchParams, ["cursor"], 40);
     try {
-      const data = await load(url);
-      const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), directory: search.directory };
+      const data = await load(url), cardsPage = search.directory ? null : cardsUrl(url.origin, search);
+      const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), directory: search.directory, cardsPage };
       const ask = async (from) => {
         const msg = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "find_jobs", arguments: {
           compact: true, limit: PER_PAGE, ...(search.q && { query: search.q }), ...(search.lugar && { region: search.lugar }),
@@ -56,7 +56,8 @@ export default {
       const found = body.result?.isError ? null : body.result?.structuredContent;
       const reply = jobsPage(url.origin, search, {
         message: found?.message, note: found?.message ? note : nothing(body.result, search), ad: !search.directory,
-        asOf: day(found?.generated_at), next: found?.next_cursor && jobsUrl(url.origin, { ...search, cursor: found.next_cursor }) });
+        asOf: day(found?.generated_at), next: found?.next_cursor && jobsUrl(url.origin, { ...search, cursor: found.next_cursor }),
+        cards: found?.matches > 1 && cardsPage });
       try {
         await after(capture(analytics(data, Object.fromEntries(request.headers), msg, body, started, null, null, search.directory)));
       } catch { console.error("MCP analytics unavailable"); }

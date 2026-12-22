@@ -43,11 +43,13 @@ test("/api/jobs gives a search as a page of text, five at a time, with the next 
     return String(out.body);
   };
   const first = await read("q=backend&lugar=madrid");
-  assert.match(first, /He encontrado 7 ofertas\. Estas son las 5 primeras/);
+  assert.match(first, /He encontrado 7 ofertas\. Puedes verlas en tarjetas [^<]*<a href="https:\/\/spanishtoptechcompanies\.com\/swipe\/\?q=backend&#38;lugar=madrid">/);
+  assert.match(first, /Estas son las 5 primeras:/);
   assert.match(first, /<a href="https:\/\/jobs\.example\.org\/\d">https:\/\/jobs\.example\.org\/\d<\/a>/);
   assert.doesNotMatch(first, /<b>/);
   assert.match(first, /Olfon prepara y envía/);
   assert.match(first, /es un anuncio de Olfon/);
+  assert.match(first, /Las cinco siguientes: [^]*Todas en tarjetas: <a href="https:\/\/spanishtoptechcompanies\.com\/swipe\/\?q=backend/);
   const next = /Las cinco siguientes: <a href="([^"]+)"/.exec(first)[1].replaceAll("&#38;", "&");
   assert(next.startsWith(`https://${HOST}/api/jobs?q=backend&lugar=madrid&cursor=`), next);
   const second = await read(new URL(next).search.slice(1));
