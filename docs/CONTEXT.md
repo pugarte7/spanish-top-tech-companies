@@ -217,6 +217,22 @@ landed.
 - PostHog is cookieless, in the EU, through `/ingest` (`edge.tf`); the
   project must have cookieless tracking on or it drops every event.
 
+### Investigating HTTP 4xx
+
+Run `python3 scripts/http_errors.py --minutes 60` with the site's AWS profile
+to read the last hour of complete minutes. The function increments one
+DynamoDB counter per status, method and fixed category in each UTC minute.
+The counter expires after seven days. It contains no URL, IP, user agent,
+session, payload or employer. `HTTP counters unavailable` in the function
+log means a write failed. The response still goes through.
+
+Compare these best-effort counts with Lambda URL 4xx over the same minutes.
+CloudFront also counts cached responses, its own denials and other origins.
+The two totals need not match. GET /mcp returns 405 for clients checking
+for a server stream. POST /mcp with invalid JSON or incompatible protocol
+headers returns 400. An expired swipe batch returns 410. Count errors in
+tool results separately in PostHog, since those can travel over HTTP 200.
+
 ### Measuring job searches
 
 - [Search to application](mcp-journey.sql) counts external agent calls
@@ -313,7 +329,9 @@ landed.
   and salary_benchmark. The privacy notice covers earlier events too.
   A posting's description is
   read for `keywords` and `years` and never stored. `api/_classify.js` holds
-  the classification rules for both `jobs.mjs` and the server.
+  the classification rules for both `jobs.mjs` and the server. A title that
+  names a technology and no job ("Kubernetes Specialist", "SOC L2") is read
+  by the last rules, only when no other rule read it.
 - `job_questions` reads forms only from allow-listed hosts. A board whose
   form needs an account returns `account_required`; one with no public form
   returns the description and an unread marker. Those are by design, not
@@ -358,6 +376,43 @@ landed.
   `entry()`): an office in Spain or remote work naming Spain or Europe,
   never a bare "Remote". Its pay is read as the crawl reads it, from the
   board's fields or the description.
+- Common Crawl names neither a board on the employer's own domain nor one on
+  an ATS outside `SOURCES`, and most Spanish employers have one of those.
+  `employer_sites.mjs` goes the other way: it reads the employers soti.house's
+  city maps and Spain Tech Radar (CC BY 4.0) name, opens each website and its
+  careers pages and takes the boards they link (`pageBoards()`), on any ATS
+  with an adapter. A site linking more than two boards is a portal. A board
+  whose postings, address or links do not name the website (`belongs()`) is
+  its parent's or a partner's: read all the same, under its ATS's name. About
+  one website in ten on the maps and one in thirty on the Radar links a board
+  the crawl reads; the rest have a mailbox, a form or an ATS with no adapter
+  (JOIN, ePreselec, Sesame). Rendering the pages in Chromium added 2%, so the
+  workflow does not.
+- The maps hold tech companies outside their retail group, so those need no
+  technical posting (`vetted`). The Radar also lists hospitals, hotels and
+  food makers, and takes an employer's name off GitHub: there the technical
+  posting is asked for, and the name to trust is the ATS's.
+- Bizneo and Viterbit serve a board on the employer's own subdomain, known by
+  their assets' host. On the main site the same mark is only a widget.
+- Workday, Oracle, Cornerstone, Avature, Jobvite, SuccessFactors, Bizneo and
+  Viterbit are read off Common Crawl by the whole address (`in: "url"`,
+  `boardAt()`), since the board is more than one word of it. Workday is asked
+  for "Spain" only. A multinational has several career sites there, often with
+  the same postings: `withoutRepeats()` keeps a site when most of its postings
+  are on none before it, and compares with production's `jobs.json` for the
+  companies listed. It also drops a board, on any ATS, when most of its titles
+  are already one company's there. Only a technical posting lets a new employer
+  in on these systems: stated pay alone let in clothes shops. Hitachi's one
+  site mixes Energy, listed on its own board, with Rail, so it is struck. iCIMS is left out while its career sites are down. JOIN
+  has no adapter: its employers in Spain are small firms, few of them hiring
+  for technical roles. Manatal and Comeet have none either, not measured.
+- `"second": true` in `remote-boards.json` puts a board beside the one a
+  listed company already has. `remote_boards.mjs` sets it for another career
+  site with other postings; on another ATS it is set by hand.
+- Levels.fyi is asked about `MAX_ASKED` boards a run; the rest wait.
+- Lever refuses Common Crawl's robot, so its boards come from the older
+  indexes in `OLDER`; Ashby's and Greenhouse's are read there too. The European
+  Greenhouse answers at the same API; Lever's is asked when the other says 404.
 - `remote_levels.py` keeps a candidate that states pay without asking
   Levels.fyi, and asks about the rest: `MIN_GLOBAL` submissions anywhere and
   one in Spain, what the listed companies are asked. A candidate with a
@@ -385,9 +440,39 @@ landed.
   kept even with no posting in Spain that day ("dormant").
 - A posting on another company's account goes to the listed company its
   brand names (`ownerOf`): Glovo posts on Delivery Hero's SmartRecruiters.
-- No adapter yet: Avature, Deel's boards, Personio, Jobvite, TalentClue,
-  Beamery. Most companies still without a board run one of those or a site of
+- No adapter yet: Beamery, JOIN, ePreselec, Sesame. Most companies still without a board run one of those or a site of
   their own.
+
+### Browser Use Cloud
+
+`deploy.yml` and `boards.yml` pass the optional Actions secret
+`BROWSER_USE_API_KEY` to the crawl and board discovery. A full-access key
+provides the CDP URL. Without one, ordinary HTTP and local `--render` still
+work, and the crawl keeps postings from failed boards for up to seven days.
+Keep the key, CDP and live URLs, and session IDs out of logs.
+
+`lib/ats/sources/browser-use.js` opens [managed Chrome](https://docs.browser-use.com/cloud/browser/quickstart)
+on demand. The REST v4 request uses `proxyCountryCode: "es"` and
+`timeout: 15` (minutes). The ATS readers and the renderer share a Playwright
+CDP connection. One tab per host keeps its cookies, with 16 tabs at most.
+The crawler waits for reads to finish before rotating a session. It calls
+[stop](https://docs.browser-use.com/cloud/api-v4/browsers/update-browser-session)
+after 20 idle seconds, at shutdown and on a lost connection. Closing CDP
+alone leaves Chrome running. A process killed without cleanup or a lost
+create response can leave the browser running until its timeout. Check the
+dashboard if a stop cannot be confirmed. The run opens no further sessions
+in that case.
+
+Listing tabs skip images, media and fonts to limit proxy traffic. If CDP
+fails on a host configured for the browser, the crawler tries that host
+directly with the usual URL and response checks. A Browser Use HTTP 402
+warns once in Actions and disables paid sessions for the rest of the run.
+Check the project's [credit and key spend limit](https://docs.browser-use.com/cloud/guides/billing)
+before the next crawl. Sites that require a browser can still fail.
+
+`node --test tests/browser-use.test.mjs` uses local Chromium and a stub
+provider after `npm ci` and `npx playwright install chromium --only-shell`.
+The daily deploy needs only `npm ci --omit=dev`.
 
 ## Known gaps
 

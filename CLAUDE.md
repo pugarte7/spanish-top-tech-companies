@@ -128,14 +128,15 @@ pauses the refresh until its "Refresh paused" issue is closed.
   their application forms stored in jobs.json by the crawl (`forms`), read
   once per posting through the cloud browser, never again; `job_questions`
   serves them. Only Viterbit's page has a reader (`api/_viterbit.js`).
-- With `BROWSERBASE_API_KEY`, a host that still refuses after the retries
+- With `BROWSER_USE_API_KEY`, a host that still refuses after the retries
   (403, 405, 429, 503, a challenge, a dropped connection) gets one more try
-  in a Browserbase cloud browser (`lib/ats/sources/browserbase.js`), and the
+  in Browser Use Cloud (`lib/ats/sources/browser-use.js`), and the
   hosts in `data/browser-hosts.json` go there from the first request. The
   daily crawl logs the hosts that needed it; `boards.mjs` adds them to the
-  file. Slug guesses never use the browser. The key is an Actions secret and
-  in the Keychain (service `browserbase`); never commit, print or log it.
-  Test a "blocked" site with Node's fetch, not macOS curl.
+  file. Slug guesses never use the browser. The Actions secret, session ID
+  and CDP URL stay out of logs. Use the Spanish proxy and a 15-minute
+  timeout. Always stop the session through the API, including after a
+  failed CDP connection. Test a blocked site with Node's fetch.
 - `data/remote-boards.json` adds employers with no salary in Spain to that
   crawl: a board with a posting open to Spain (an office or hybrid job in
   Spain, or remote work naming Spain or Europe) is kept when one of them is
@@ -145,11 +146,19 @@ pauses the refresh until its "Refresh paused" issue is closed.
   salary of its in Spain. The technical posting is the test for getting in;
   once in, every posting of the board open to Spain is listed, as for a
   listed company. Knowing the employer abroad alone is not enough.
-  `remote.yml` writes it twice a month (`scripts/remote_boards.mjs`,
+  A tech company picked by hand on soti.house's maps (`vetted`, outside its
+  retail group) gets in with any posting open to Spain; one from Spain Tech
+  Radar needs the technical posting, pay is not enough. Neither directory is
+  copied into the repo: `scripts/employer_sites.mjs` reads them, opens each
+  website and takes the board it links.
+  `remote.yml` writes it twice a month, and every Wednesday from the websites
+  alone (`scripts/employer_sites.mjs`, `scripts/remote_boards.mjs`,
   `scripts/remote_levels.py`). A Levels.fyi match needs its domain in the
   postings or in the board's name, never the name alone. A new entry takes
   the name its ATS publishes for the board; a wrong one is corrected by hand
   in the file and stays. `"via": "hand"` keeps an entry whatever a run finds;
+  `"second": true` crawls it beside the board a listed company of the same
+  name already has, when each holds other postings;
   `"no"` in `data/remote-boards-none.json` strikes a board off, which is
   where a recruiter's, an aggregator's or a referrals-only board goes: its
   postings are other employers'. Nothing of these employers reaches
@@ -184,6 +193,16 @@ pauses the refresh until its "Refresh paused" issue is closed.
   and a link to its own job board. The site counts postings and republishes
   none: no title, text or link of a posting on any page. A company address
   with no page goes to the home page (`api/moved.js`).
+- `blog/<id>/es.md` and `en.md` are the guides (`scripts/blog.py`): commands
+  tested before they are written, claims about other products linked to their
+  own docs, no salary figures. `updated` moves only when the text changes.
+  `blog/BRIEF.md` is what the scheduled writer follows, and its list of topics.
+- `/es/mercado/` and `/en/market/` (`scripts/market_page.py`) count the whole
+  index after each crawl, and never show a posting or link to company pages.
+  The home page links to them and to the guides in its footer and nowhere else,
+  by the maintainer's choice: nothing for SEO goes into its content.
+- `scripts/indexnow.py` announces changed pages after a deploy, company pages
+  excluded.
 - Anything new on the site (a page, a section, an image, a line of copy)
   follows [docs/STYLE.md](docs/STYLE.md): colours, type, components, the
   mascot, motion and how the copy is written.
@@ -199,6 +218,10 @@ pauses the refresh until its "Refresh paused" issue is closed.
   (`hermes-plugin/assets/catalog-card.png`) are drawn by
   `tests/site/og-image.mjs` (`npm run og`); run it after a change to the
   headline or the mascot.
+- `/api/mcp/directory` is the same server with no Olfon offer in the cards. It
+  is the address the Claude and OpenAI directories get, since both refuse
+  advertising. `/mcp` keeps the offer, by the maintainer's choice: Olfon is
+  what earns money. `scripts/openai_zip.sh` builds OpenAI's upload with it.
 - `api/mcp.js` is the only MCP implementation. `server.json`'s version must
   equal `SERVER.version` there.
 
@@ -229,6 +252,9 @@ pauses the refresh until its "Refresh paused" issue is closed.
 - Both directories review the server's texts: every tool keeps a title and
   the three hints (read-only, destructive, open-world), and no agent text
   asks for a GitHub star or a visit back.
+- `visibility.yml` (Mondays) asks NiubiGEO, a paid outside service, how often AI
+  assistants name the site, and keeps the report as an artifact. It does
+  nothing without the secret `NIUBIGEO_API_KEY`.
 - `release.yml` tags `main` every Monday, one bullet per merged PR title, so
   keep titles short. A PR into `main` needs a label, which a hook enforces:
   `major` (breaks consumers: `data/` format, MCP tool names or arguments,

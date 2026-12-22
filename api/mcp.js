@@ -17,8 +17,8 @@
 
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
-import { jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
-import { swipeUrl } from "./_swipe.js";
+import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
+import { cardContext, swipeUrl } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
@@ -39,7 +39,7 @@ const TTL_MS = 3_600_000;
 // These three tools return the same ranked company/posting shape. Keep
 // view discovery and the links for compact results in sync.
 const JOB_SEARCHES = new Set(["find_jobs", "match_jobs", "similar_jobs"]);
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.12.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.13.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -134,7 +134,7 @@ const TOOLS = {
       description: "Use this when looking for job openings in Spain or remote work open to Spain. " +
                    "For a salary estimate without a job search use salary_stats. " +
                    "Open postings at the companies on this site, and at employers with no salaries here " +
-                   "that post work open to Spain and have a technical role among it, state its pay or have a " +
+                   "that post work open to Spain and are tech companies, have a technical role among it, state its pay or have a " +
                    "salary in Spain on Levels.fyi, " +
                    "from their public job boards " +
                    "(Greenhouse, Lever, Ashby, Workday and others), refreshed daily. Filter by text, " +
@@ -1637,8 +1637,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     if ((minSalary !== null && salaryMode === "compatible") || advanced.sort === "salary" ||
         (advanced.fields.includes("salary_context") && shown.some(j => j.salary_context?.people === 1)))
       response.salary_note = `Estimates require at least two reports for this role and company in Spain. Quote the sample size (people). few marks fewer than ${data.min_group} people. Never recommend a job based on a single report. Verify pay with the employer.`;
-    // Compact replies omit URLs from the model context. Only the view gets
-    // the links, keyed by id because grouping changes the order of the page.
+    // Keep links and card details out of the model's compact output. Only
+    // the view gets them, keyed by id because grouping changes page order.
     if (!advanced.fields.length && jobs.length) env.onCompactPage?.(jobs);
     const shorten = j => project(j, advanced.fields);
     response.companies = byCompany(jobs.map(shorten));
@@ -2007,7 +2007,7 @@ export function applicationGuide(args = {}, env = {}) {
     "either, give the person the document at the end of the session to paste back next time.";
   return {
     summary: "find_jobs searches the daily index of open postings at the companies on this site and at " +
-      "employers with no salaries here that post work open to Spain and have a technical role among " +
+      "employers with no salaries here that post work open to Spain and are tech companies, have a technical role among " +
       "it, state its pay or have a salary in Spain on Levels.fyi; " +
       "job_questions reads one posting's application form live from its board; this guide is the " +
       "procedure. Keep the person's details with the agent in a " +
@@ -2182,16 +2182,19 @@ async function answer(data, id, method, params, version, env) {
   if (method === "server/discover" && version === MODERN)
     return ok({ ...modern, supportedVersions: SUPPORTED, capabilities: { tools: {}, resources: {} },
                 instructions: data.instructions, ...cache });
-  if (method === "resources/list") return ok({ ...modern, resources: [jobsResource], ...cache });
+  if (method === "resources/list") return ok({ ...modern, resources: [env.directory ? directoryResource : jobsResource], ...cache });
   if (method === "resources/templates/list") return ok({ ...modern, resourceTemplates: [], ...cache });
   if (method === "resources/read") {
     if (typeof params.uri !== "string") return error(id, INVALID_PARAMS, "Expected a resource URI");
-    const resource = readJobsApp(params.uri);
+    const resource = readJobsApp(params.uri, env.directory);
     if (!resource) return error(id, -32002, "Resource not found");
     return ok({ ...modern, contents: [resource], ...cache });
   }
-  if (method === "tools/list")
-    return ok({ ...modern, tools: env.catalog ?? tools(data, env), ...cache });
+  if (method === "tools/list") {
+    const listed = env.catalog ?? tools(data, env);
+    return ok({ ...modern, tools: env.directory
+      ? listed.map(t => t._meta === jobsUI ? { ...t, _meta: directoryUI } : t) : listed, ...cache });
+  }
   if (method === "tools/call") return callTool(data, id, params, modern, env);
   // This revision removed ping, and Hermes Agent still sends one every 180 seconds to keep a
   // server alive. Told it is no method, it lists the tools instead, 16 KB each time: 36,136
@@ -2238,7 +2241,10 @@ async function callTool(data, id, params, extra, env) {
   try {
     const schema = tool.define(data).inputSchema;
     const toolEnv = JOB_SEARCHES.has(name) ? { ...env, onCompactPage(jobs) {
-      extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])) };
+      extra._meta = { ...extra._meta,
+        "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])),
+        "spanishtoptechcompanies.com/card-context": Object.fromEntries(jobs.map(j => [j.id, cardContext(j)])),
+      };
     } } : env;
     let out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), toolEnv);
     if (JOB_SEARCHES.has(name) && out.returned) {
@@ -2406,7 +2412,7 @@ function validationField(text) {
 
 // Calls of one MCP connection share its session id. No web ID is sent
 // to the server. An optional source is shared by everyone from a post.
-export function analytics(data, headers, msg, out, started, sessionId = null, via = null) {
+export function analytics(data, headers, msg, out, started, sessionId = null, via = null, directory = false) {
   const messages = Array.isArray(msg) ? msg : [msg];
   const replies = new Map((Array.isArray(out) ? out : [out]).filter(isObject).map((r) => [r.id, r]));
   const session = `ses_${sessionId ?? uuidv7()}`;
@@ -2415,6 +2421,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null, vi
     $mcp_server_name: SERVER.name, $mcp_server_version: SERVER.version,
     $mcp_session_linked: sessionId !== null, internal: internalRequest(headers),
     stc_campaign: ["linkedin_remote", "linkedin_salary"].includes(via) ? via : undefined,
+    stc_address: directory ? "directory" : "mcp",
     client: clientFamily(headers["user-agent"]),
     $mcp_client_user_agent: cut(headers["user-agent"]),
     $mcp_vendor_client: cut(headers["x-anthropic-client"]),
@@ -2564,6 +2571,9 @@ async function loadHistory(url) {
   return history;
 }
 
+// The address given to the plugin directories: the same server, no offer in the cards.
+const DIRECTORY = /^\/api\/mcp\/directory\/?$/;
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -2584,7 +2594,7 @@ export default {
       const blocked = decision.action === "block";
       const data = blocked ? null : await requestData(url, method);
       const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url),
-        appToken: internalRequest(headers) ? null : appToken };
+        appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname) };
       if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
         env.catalog = catalog ??= tools(data, env);
       const [status, body] = blocked
@@ -2596,7 +2606,7 @@ export default {
         ? { "Retry-After": String(decision.retry), "Cache-Control": "no-store" }
         : session.minted && status === 200 ? { "Mcp-Session-Id": session.id } : {});
       try {
-        const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id, url.searchParams.get("via"));
+        const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id, url.searchParams.get("via"), env.directory);
         const sample = requestSample(headers, method, decision, status, Date.now() - started,
           () => body ? Buffer.byteLength(JSON.stringify(body)) : 0, internalRequest(headers));
         if (sample) events.push(event("mcp_request", { ...origin(headers), ...sample }));

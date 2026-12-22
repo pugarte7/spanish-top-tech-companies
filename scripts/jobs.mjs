@@ -23,10 +23,10 @@
 // 2026-11-05: "porque tenemos que hacer el rastreo de ofertas cada vez que
 // hacemos un deploy?"). An older or unreadable index means a crawl. It never
 // fails the build. A host that refuses is retried with growing waits and slowed down;
-// with BROWSERBASE_API_KEY, one still refusing (a bot wall, a rate limit,
-// Cloudflare's challenge) gets one more try in a Browserbase cloud browser,
+// with BROWSER_USE_API_KEY, one still refusing (a bot wall, a rate limit,
+// Cloudflare's challenge) gets one more try in a Browser Use cloud browser,
 // and the hosts in data/browser-hosts.json are read there from the start
-// (lib/ats/sources/browserbase.js). The log names the hosts that needed it.
+// (lib/ats/sources/browser-use.js). The log names the hosts that needed it.
 // A board that still fails is counted under boards.issues, and its postings
 // in production's previous jobs.json are carried over unchanged for up to a
 // week (boards.stale, boards.stale_since); a board that answers 404 or with
@@ -50,6 +50,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import * as cloud from "../lib/ats/sources/browser-use.js";
 import { updateHistory } from "../api/_history.js";
 import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
@@ -88,7 +89,7 @@ const DEFAULTS = {
   // Hosts read side by side; each host still gets one request at a time.
   concurrency: 16,
   // Hosts that refuse the build's address, read through the cloud browser
-  // from the first request when BROWSERBASE_API_KEY is set.
+  // from the first request when BROWSER_USE_API_KEY is set.
   browser: "data/browser-hosts.json",
 };
 
@@ -376,6 +377,7 @@ export async function crawl(boardsList, data, ats, opts = {}) {
  * already retries 429 and 5xx a couple of times and reports them as
  * retryable_http. */
 export function throttled(issue) {
+  if (issue.code === "browser_error") return false; // A provider 402 is not a board rate limit.
   if (["retryable_http", "network_error"].includes(issue.code)) return true;
   return THROTTLE_STATUS.has(Number(/\bHTTP (\d{3})\b/.exec(issue.message)?.[1]));
 }
@@ -631,14 +633,13 @@ async function main() {
     // Says who is asking: this crawl is the site's.
     process.env.ATS_USER_AGENT ??= `spanishtoptechcompanies-jobs/${VERSION} (+${SITE}; daily job index)`;
     process.env.ATS_LOG_LEVEL ??= "error";
-    const bb = await import("../lib/ats/sources/browserbase.js");
     const direct = existsSync(opts.browser) ? JSON.parse(readFileSync(opts.browser, "utf8")) : [];
-    bb.readDirectly(direct);
-    log(bb.browserbaseEnabled()
-      ? `cloud browser on: ${direct.length} hosts read through it, any other that refuses tried there`
-      : "cloud browser off (no BROWSERBASE_API_KEY): hosts that refuse fail as before");
+    cloud.readDirectly(direct);
+    log(cloud.browserEnabled()
+      ? `Browser Use on (Spain): ${direct.length} hosts read through it, any other that refuses tried there`
+      : "cloud browser off (no BROWSER_USE_API_KEY): hosts that refuse fail as before");
     const result = await crawl(boardsList, data, await loadAts(), opts);
-    const learned = bb.learnedBrowserHosts();
+    const learned = cloud.learnedBrowserHosts();
     if (learned.length) log(`  refused plain requests, answered the browser (for ${opts.browser}): ${learned.join(", ")}`);
     const { boards } = result.index;
     const seconds = Math.round((Date.now() - started) / 1000);
@@ -673,7 +674,7 @@ async function main() {
     const readPage = (url) => fetchText(url, { allowedHosts: [hostOf(url)], retries: 1 });
     let timer;
     const stored = await Promise.race([
-      storeForms(index, prior, direct, readPage, bb.browserbaseEnabled() ? MAX_FORM_READS : 0),
+      storeForms(index, prior, direct, readPage, cloud.browserEnabled() ? MAX_FORM_READS : 0),
       new Promise((resolve) => { timer = setTimeout(resolve, FORMS_MS, null); }),
     ]).finally(() => clearTimeout(timer))
       ?? (log(`application forms: reading stopped after ${FORMS_MS / 1000}s; stored forms kept`),
@@ -702,13 +703,15 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Never fail the build over postings, and do not wait on requests abandoned
   // at the deadline.
-  // A Browserbase session (sites that challenge the build's address) is
-  // released before leaving: its minutes are billed.
-  const release = () => import("../lib/ats/sources/browserbase.js").then((m) => m.closeBrowser()).catch(() => {});
+  cloud.stopOnSignals();
   // Node leaves when nothing is left to wait on, even with main() unfinished.
-  process.on("beforeExit", () => log("left before finishing: a request never settled"));
-  main().then(() => release().then(() => process.exit(0)), (error) => {
+  process.once("beforeExit", () => log("left before finishing: a request never settled"));
+  try {
+    await main();
+  } catch (error) {
     log(`error: ${error?.stack ?? error}`);
-    release().then(() => process.exit(0));
-  });
+  } finally {
+    await cloud.shutdownBrowser();
+  }
+  process.exit(0);
 }

@@ -84,6 +84,16 @@ data "aws_iam_policy_document" "web" {
     actions   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem"]
     resources = [aws_dynamodb_table.cache.arn]
   }
+  # Atomic, anonymous 4xx counters. No UpdateItem on other cache entries.
+  statement {
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.cache.arn]
+    condition {
+      test     = "ForAllValues:StringLike"
+      variable = "dynamodb:LeadingKeys"
+      values   = ["http4:v1:*"]
+    }
+  }
   statement {
     actions   = ["ssm:GetParameters"]
     resources = [for p in aws_ssm_parameter.p : p.arn]

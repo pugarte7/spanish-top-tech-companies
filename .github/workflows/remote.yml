@@ -5,16 +5,21 @@ name: remote boards
 # crawl can read, beyond the companies with salaries here.
 # scripts/remote_boards.mjs takes every board Common Crawl's index names on
 # Greenhouse, Ashby, Lever, Teamtailor, SmartRecruiters, Recruitee, BambooHR,
-# Personio, Pinpoint, Rippling, Gem and Factorial and reads each one, for at
-# most 330 minutes: an ATS not finished by then goes on from another place
-# next time. scripts/remote_levels.py keeps those with a posting in a
-# technical role or stating pay, or that Levels.fyi knows with a salary in
-# Spain, in data/remote-boards.json. site.py adds
-# that file to the boards the daily deploy crawls, so nothing is deployed
-# from here: the next daily build reads the new boards.
+# Personio, Pinpoint, Rippling, Gem, Factorial, Workday, Oracle, Cornerstone,
+# Avature, Jobvite, SuccessFactors, Bizneo and Viterbit and reads each one, for at
+# most 315 minutes: an ATS not finished by then goes on from another place
+# next time. Before it, scripts/employer_sites.mjs opens the website of every
+# employer in Spain that soti.house's maps and Spain Tech Radar name and takes
+# the board it links, on any ATS the crawl reads; every Wednesday that part
+# runs alone, in minutes. scripts/remote_levels.py keeps those with a posting
+# in a technical role or stating pay, the maps' tech companies with any
+# posting, and those Levels.fyi knows with a salary in Spain, in
+# data/remote-boards.json. site.py adds that file to the boards the daily
+# deploy crawls, so nothing is deployed from here: the next daily build reads
+# the new boards.
 #
 # Levels.fyi is asked only about boards not judged in the last 90 days
-# (data/remote-boards-none.json), a handful per run. A refusal opens
+# (data/remote-boards-none.json), at most MAX_ASKED per run. A refusal opens
 # "Refresh paused", the same issue refresh.yml opens and waits on, and this
 # workflow skips while it is open too: it is the same account.
 #
@@ -24,7 +29,14 @@ on:
   schedule:
     # GitHub starts this repo's schedules hours late (see deploy.yml).
     - cron: "0 2 5,19 * *"
+    # Employers' websites only.
+    - cron: "0 2 * * 3"
   workflow_dispatch:
+    inputs:
+      only_sites:
+        description: "Employers' websites only"
+        type: boolean
+        default: false
 
 concurrency:
   group: remote-boards
@@ -70,11 +82,16 @@ jobs:
 
       - name: Read the boards
         if: steps.paused.outputs.skip != 'true'
+        env:
+          ONLY_SITES: ${{ github.event.schedule == '0 2 * * 3' || inputs.only_sites }}
         run: |
           npm ci --omit=dev -q
-          node scripts/remote_boards.mjs --minutes 330
+          node scripts/employer_sites.mjs || echo "Employers' websites not read."
+          only=""
+          if [ "$ONLY_SITES" = "true" ]; then only="--only-sites"; fi
+          node scripts/remote_boards.mjs --minutes 315 $only
 
-      - name: Keep the ones with a technical posting, stated pay or a salary in Spain on Levels.fyi
+      - name: Keep the ones the rule lets in
         id: judge
         if: steps.paused.outputs.skip != 'true'
         env:

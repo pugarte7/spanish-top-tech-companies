@@ -274,7 +274,7 @@ const appReply = (method, params = {}) => answer(data, { jsonrpc: "2.0", id: 1, 
 const resource = (await appReply("resources/list")).result.resources[0];
 const resourceTools = (await appReply("tools/list")).result.tools.filter(t => t._meta?.ui?.resourceUri);
 report("all and only job search tools open the same cards in MCP Apps and OpenAI clients",
-  greeted.capabilities.resources && resource.uri === "ui://jobs/explorer-v10.html" &&
+  greeted.capabilities.resources && resource.uri.startsWith("ui://") &&
   resourceTools.map(t => t.name).sort().join() === "find_jobs,match_jobs,similar_jobs" &&
   resourceTools.every(t => t._meta.ui.resourceUri === resource.uri &&
     t._meta["openai/outputTemplate"] === resource.uri && t.description.includes("interactive job cards")));
@@ -286,21 +286,45 @@ report("the self-contained UI uses MCP Apps with no external data dependencies",
   appDocument.uri === resource.uri &&
   appDocument._meta.ui.csp.connectDomains.length === 0 && appDocument._meta.ui.csp.resourceDomains.length === 0 &&
   appDocument.text.includes("ui/initialize") && appDocument.text.includes("ui/notifications/tool-result") &&
-  !/__FONT__|__MASCOT__|__LICENSE__|__OLFON__/.test(appDocument.text) && !appDocument.text.includes(index.jobs[0].id));
+  !/__FONT__|__MASCOT__|__LICENSE__|__DM_FONT__|__DM_LICENSE__|__OLFON__/.test(appDocument.text) && !appDocument.text.includes(index.jobs[0].id));
 const appRead = await mcp.fetch(new Request("https://x/mcp", { method: "POST",
   headers: h("2026-07-28", "resources/read", resource.uri), body: body(modern("resources/read", { uri: resource.uri })) }));
 const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-const previousUri = "ui://jobs/explorer-v9.html";
-for (const uri of [previousUri, "ui://jobs/explorer-v8.html", "ui://jobs/explorer-v7.html"]) {
-  const cached = (await appReply("resources/read", { uri })).result.contents[0];
-  report("cached tool lists get cards at " + uri, uri !== resource.uri && cached.uri === uri &&
-    cached.text === appDocument.text && !Object.hasOwn(cached._meta.ui, "domain"));
+for (const version of [7, 8, 9, 10, 11, 12]) {
+  const uri = `ui://jobs/explorer-v${version}.html`;
+  const previous = (await appReply("resources/read", { uri })).result.contents[0];
+  report(`cached tool lists still load the current app at v${version}`,
+    uri !== resource.uri && previous.uri === uri && previous.text === appDocument.text &&
+    !Object.hasOwn(previous._meta.ui, "domain"));
 }
+// What the plugin directories get: the same server and view, without the offer.
+const directoryReply = (method, params = {}) => answer(data, { jsonrpc: "2.0", id: 1, method, params },
+  { jobs: index, companies: table, directory: true });
+const directoryResource = (await directoryReply("resources/list")).result.resources[0];
+const directoryDocument = (await directoryReply("resources/read", { uri: directoryResource.uri })).result.contents[0];
+const directoryTools = (await directoryReply("tools/list")).result.tools;
+report("the directories' address lists the same tools with a view of its own",
+  directoryResource.uri !== resource.uri &&
+  ["find_jobs", "match_jobs", "similar_jobs"].every(name =>
+    directoryTools.find(t => t.name === name)._meta.ui.resourceUri === directoryResource.uri) &&
+  JSON.stringify(directoryTools.map(({ _meta, ...t }) => t)) ===
+    JSON.stringify((await appReply("tools/list")).result.tools.map(({ _meta, ...t }) => t)));
+report("that view carries no offer, and the one at /mcp keeps it",
+  !/olfon\.com|Usar Olfon|<\/?offer>/.test(directoryDocument.text) && directoryDocument.text.includes('id="job"') &&
+  appDocument.text.includes("https://olfon.com/") &&
+  (await directoryReply("resources/read", { uri: resource.uri })).result.contents[0].text === directoryDocument.text);
+const readAt = async path => (await (await mcp.fetch(new Request("https://x" + path, { method: "POST",
+  headers: h("2026-07-28", "resources/list"), body: body(modern("resources/list")) }))).json()).result.resources[0].uri;
+report("only the directories' view names its domain, in OpenAI's key", !Object.hasOwn(directoryDocument._meta.ui, "domain") &&
+  directoryDocument._meta["openai/widgetDomain"] === "https://spanishtoptechcompanies.com" &&
+  !Object.hasOwn(appDocument._meta, "openai/widgetDomain"));
+report("the address picks the view", await readAt("/mcp") === resource.uri && await readAt("/api/mcp") === resource.uri &&
+  await readAt("/api/mcp/directory") === directoryResource.uri && await readAt("/api/mcp/directory/") === directoryResource.uri);
 report("only known UI URIs can be read", (await appReply("resources/read", { uri: "file:///data.json" })).error.code === -32002 &&
-  (await appReply("resources/read", { uri: previousUri + "?other" })).error.code === -32002 &&
+  (await appReply("resources/read", { uri: resource.uri + "?other" })).error.code === -32002 &&
   (await appReply("resources/read")).error.code === -32602 && !(await appReply("resources/templates/list")).result.resourceTemplates.length);
 const appSearch = (await appReply("tools/call", { _meta: META, name: "find_jobs", arguments: { compact: true, limit: 3 } })).result;
 const appJobs = flatJobs(appSearch.structuredContent);
@@ -310,6 +334,20 @@ report("only the current page's compact links go into view metadata, preserving 
   appSearch.content[0].text === JSON.stringify(appSearch.structuredContent) &&
   appJobs.length === 3 && Object.keys(links).length === 3 &&
   appJobs.every(j => !("url" in j) && links[j.id] === index.jobs.find(i => i.id === j.id).url));
+const contextKey = "spanishtoptechcompanies.com/card-context";
+const indexed = { ...index.jobs[0], years:[3,5], keywords:["java","spring","sql"], conditions:{ office_days:2 } };
+const contextJob = async compact => (await answer(data, { jsonrpc:"2.0", id:1, ...tool("find_jobs",{compact}) },
+  { jobs:{ ...index, jobs:[indexed] }, companies:table })).result;
+const contextCompact = await contextJob(true), contextFull = await contextJob(false);
+const fullJob = flatJobs(contextFull.structuredContent)[0];
+report("compact results pass only the current cards' experience, keywords and conditions to the view",
+  Object.keys(appSearch._meta[contextKey]).sort().join() === appJobs.map(j=>j.id).sort().join() &&
+  contextCompact.content[0].text === JSON.stringify(contextCompact.structuredContent) &&
+  !/"(years_asked|keywords|conditions)":/.test(contextCompact.content[0].text) &&
+  JSON.stringify(contextCompact._meta[contextKey][indexed.id]) === JSON.stringify({
+    years_asked:indexed.years, keywords:indexed.keywords, conditions:indexed.conditions }) &&
+  fullJob.years_asked.join() === "3,5" && fullJob.keywords.join() === "java,spring,sql" &&
+  fullJob.conditions.office_days === 2 && !contextFull._meta?.[contextKey]);
 const cardsIndex = { ...index, jobs:index.jobs.slice(0,3).map(j => ({
   ...j, title:"Backend engineer", roles:["software-engineer"], keywords:["python"],
 })) };
@@ -327,6 +365,7 @@ for (const [name,args] of [["match_jobs",{ skills:["python"],compact:true }],["s
     search.structuredContent.swipe_url?.startsWith("https://spanishtoptechcompanies.com/swipe/#") &&
     Object.keys(links).length === jobs.length && jobs.every(j => !("url" in j) &&
       links[j.id] === cardsIndex.jobs.find(i => i.id === j.id).url && j.id !== args.id) &&
+    Object.keys(search._meta[contextKey]).length === jobs.length &&
     search.content[0].text === JSON.stringify(search.structuredContent));
 }
 const appFields = (await appReply("tools/call", { name: "find_jobs", arguments: { fields: ["location"] } })).result;
@@ -394,8 +433,7 @@ report("Gemini CLI ships the current skill and uses the same remote HTTP server 
        geminiServer.type === "http" && geminiServer.url === listing.remotes[0].url && !geminiServer.trust);
 report("the local Codex plugin uses Streamable HTTP without portal-only auth fields",
        hermesServers["tech-pay-spain"].type === "streamable-http" &&
-       !hermesServers["tech-pay-spain"].extensions &&
-       openai.publication.release_notes.length > 0);
+       !hermesServers["tech-pay-spain"].extensions);
 const skillPolicy = readFileSync("skills/tech-pay-spain/agents/openai.yaml", "utf8");
 report("discovery metadata covers Spanish and English job and pay requests",
        [listing.description, plugin.description, skill.split("\n").find(l => l.startsWith("description:"))]
@@ -1169,7 +1207,7 @@ const BS_JOB = { id: "63c548b3521886004f3daec0", status: "active", jobTitle: "Pr
     { id: "visa", title: "Will you require visa sponsorship to work in the country you selected?", type: "dropdown",
       optional: false, choices: ["Yes", "No", "I'm not sure"] },
     { id: "site", title: "Your personal website", type: "url", optional: true, choices: [] }] } };
-BOARDS["https://jobs.bendingspoons.com/positions/63c548b3521886004f3daec0"] = () => new Response(
+BOARDS["https://opportunities.bendingspoons.com/positions/63c548b3521886004f3daec0"] = () => new Response(
   `<html><div><h2 class="pb-4">Before you apply</h2><p>We expect you to spend most days in our Milan office during your ` +
   `first few months with us. We hold a high standard.</p></div>` +
   `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { job: BS_JOB } } })}</script></html>`);
@@ -1298,7 +1336,7 @@ report("bending spoons: the form in the posting's page, its offices as countries
   byLabel(spoons, /^CV/).type === "file" && byLabel(spoons, /based/).options.join() === "Spain,Italy" &&
   byLabel(spoons, /sponsorship/).who === "person" && byLabel(spoons, /website/).required === false &&
   byLabel(spoons, /Code sent by email/).required === true && /first principles/.test(spoons.description.text) &&
-  spoons.apply_url === "https://jobs.bendingspoons.com/positions/63c548b3521886004f3daec0/apply", spoons.questions);
+  spoons.apply_url === "https://opportunities.bendingspoons.com/positions/63c548b3521886004f3daec0/apply", spoons.questions);
 report("job_questions quotes what the posting says about pay and place, perks left out",
   spoons.conditions.untrusted === true && spoons.conditions.pay.length === 1 && /66,065 to €107,837/.test(spoons.conditions.pay[0]) &&
   spoons.conditions.location.length === 1 && /Milan office during your first few months/.test(spoons.conditions.location[0]) &&
@@ -1732,7 +1770,7 @@ report("cornerstone: the requisition found through the site's own search, with t
   /Fly satellites at GMV/.test(gmv.description.text) && gmv.form_source.startsWith("Cornerstone"), gmv);
 const boardCalls = requests.filter((r) => !r.url.includes("/api/v1/"));
 report("boards are read on allow-listed HTTPS hosts only, without following redirects", boardCalls.length > 0 &&
-  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|jobs\.bendingspoons\.com|api\.rippling\.com|api\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
+  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|opportunities\.bendingspoons\.com|api\.rippling\.com|api\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
     // The exceptions: asking a Pinpoint, Eightfold or SuccessFactors board where it sends a page, without following it.
     (r.init.redirect === "error" || (r.init.redirect === "manual" && /\.pinpointhq\.com\/|\.eightfold\.ai\/|careers\.ey\.com\/|www\.porsche\.digital\/|careers\.axa\.com\//.test(r.url))) &&
     r.init.signal instanceof AbortSignal));

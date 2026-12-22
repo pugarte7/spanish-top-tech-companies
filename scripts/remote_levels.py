@@ -19,6 +19,12 @@ A board's name is not an employer's: "bask-health-1", "aecom2". The name kept
 is the one the ATS publishes for the board (published_name()), when it reads
 like the board's own, else the board's words.
 
+A board employer_sites.mjs read off an employer's website comes with the
+directory that names the employer (`from`) and, when the board is its own,
+its name and website. A tech company the directory vouches for (`vetted`) is
+kept with any posting open to Spain; any other only with a technical one: the
+employers pay alone added were restaurants, a supermarket and a fruit exporter.
+
 Levels.fyi has no open search, so its slug is guessed from the board's name,
 and a guess can land on another company of the same name: Ashby's "paradox"
 is a French firm, Levels.fyi's Paradox an American one. A match counts only
@@ -52,6 +58,9 @@ NONE = ROOT / "data" / "remote-boards-none.json"
 CANDIDATES = ROOT / ".cache" / "remote" / "candidates.json"
 
 RECHECK_DAYS = 90
+# Boards Levels.fyi is asked about in one run, four requests or so each: the
+# rest wait for the next. It is the account the salaries come through.
+MAX_ASKED = 60
 # A board that has shown no posting open to Spain for this long, or none
 # stating pay when that is why it is here, leaves the crawl.
 DROP_DAYS = 45
@@ -72,7 +81,7 @@ def flat(text: str) -> str:
 
 def board_name(board: str) -> str:
     """The employer's part of a board: some ATS's is a host name."""
-    name = board.lower()
+    name = board.lower().split("/")[0]
     for suffix in (".teamtailor.com", ".pinpointhq.com", ".factorial.com"):
         name = name.removesuffix(suffix)
     return name
@@ -214,6 +223,13 @@ def title_name(page: str) -> str | None:
     return plain_name(html.unescape(site.group(1) if site else title.group(1) if title else ""))
 
 
+def domain_word(web: str | None) -> str:
+    """"acme" for https://www.acme.com and https://acme.co.uk."""
+    host = urllib.parse.urlsplit(web or "").hostname or ""
+    labels = [label for label in host.split(".")[:-1] if label not in GENERIC | {"co", "com", "org"}]
+    return labels[-1] if labels else ""
+
+
 def fits(name: str | None, board: str) -> bool:
     """Whether a published name reads like the board's own: one holds the
     other, or they start alike. "Careers", "Current Openings" and "Demo
@@ -226,10 +242,13 @@ def fits(name: str | None, board: str) -> bool:
 
 def published_name(candidate: dict, pause: float = 0.3) -> str | None:
     """The employer's name as its ATS publishes it for the board, None when
-    it publishes none that fits() or cannot be read."""
+    it publishes none that fits() the board or the employer's website, or
+    cannot be read. A name picked by hand (`vetted`) is better than either."""
+    if candidate.get("vetted") and candidate.get("name"):
+        return candidate["name"]
     ats, board = candidate["ats"], candidate["board"]
     api = NAME_APIS.get(ats)
-    address = api[0].format(board) if api else lib.BOARD_URLS.get(ats, "").format(board)
+    address = api[0].format(board) if api else lib.board_address(candidate)
     if not address:
         return None
     time.sleep(NAME_PAUSE.get(ats, pause))
@@ -240,7 +259,8 @@ def published_name(candidate: dict, pause: float = 0.3) -> str | None:
         name = plain_name(api[1](json.loads(body))) if api else title_name(body)
     except Exception:  # a board that does not answer keeps its own words
         return None
-    return name if fits(name, board) else None
+    word = domain_word(candidate.get("web"))
+    return name if fits(name, board) or (word and fits(name, word)) else None
 
 
 def decide(candidates: dict, kept: dict, none: dict, today: str, lookup, named=None) -> dict:
@@ -249,8 +269,24 @@ def decide(candidates: dict, kept: dict, none: dict, today: str, lookup, named=N
     the rest of the candidates as they were. `named` gives a new entry its
     name, published_name() in a run; a board's own words without it."""
     def name_of(candidate: dict) -> str:
-        return (named(candidate) if named else None) or pretty(candidate["board"])
+        if candidate.get("second"):
+            return candidate["name"]
+        return (named(candidate) if named else None) or plain_name(candidate.get("name")) or pretty(candidate["board"])
 
+    def way_in(candidate: dict) -> str | None:
+        """What lets a candidate in without asking Levels.fyi."""
+        if candidate.get("vetted"):
+            return "vetted"
+        if candidate.get("paid") and not candidate.get("from"):
+            return "pay"
+        return "tech" if candidate.get("tech") else None
+
+    def entry(candidate: dict, name: str, **more) -> dict:
+        kept_fields = ("query", "region", "country", "web", "levels", "second")
+        return {"name": name, "ats": candidate["ats"], "board": candidate["board"],
+                **{f: candidate[f] for f in kept_fields if candidate.get(f)}, **more, "seen": today}
+
+    asked = 0
     report = {"seen": 0, "added": [], "dropped": [], "unread": 0, "blocked": False}
     day = lib.parse_date(today)
     for candidate in candidates.get("boards", []):
@@ -266,23 +302,23 @@ def decide(candidates: dict, kept: dict, none: dict, today: str, lookup, named=N
             continue
         checked = lib.parse_date(none.get(k))
         recent = bool(checked and (day - checked).days < RECHECK_DAYS)
-        # Stated pay is enough: Levels.fyi is asked only about the rest.
-        ask_levels = not recent and not candidate.get("paid")
+        # Stated pay or the directory's word is enough: Levels.fyi is asked only about the rest.
+        way = way_in(candidate)
+        ask_levels = not recent and way not in ("pay", "vetted") and not candidate.get("second")
         found = None if ask_levels else {}
-        if ask_levels and not report["blocked"]:
+        if ask_levels and not report["blocked"] and asked < MAX_ASKED:
+            asked += 1
             try:
                 found = lookup(candidate)
             except fs.Blocked:
                 report["blocked"] = True
                 found = None
         if found:
-            kept[k] = {"name": found["name"] or name_of(candidate), "ats": candidate["ats"],
-                       "board": candidate["board"], "levels": found["slug"], "via": "levels", "seen": today}
-        elif candidate.get("paid") or candidate.get("tech"):
+            kept[k] = entry(candidate, found["name"] or name_of(candidate), levels=found["slug"], via="levels")
+        elif way:
             # A technical posting is enough whatever Levels.fyi said, or
             # could not say.
-            kept[k] = {"name": name_of(candidate), "ats": candidate["ats"], "board": candidate["board"],
-                       "via": "pay" if candidate.get("paid") else "tech", "seen": today}
+            kept[k] = entry(candidate, name_of(candidate), via=way)
         elif found is None:
             report["unread"] += 1
             continue

@@ -559,7 +559,31 @@ BOARD_URLS = {
     "bamboohr": "https://{}.bamboohr.com/careers", "personio": "https://{}.jobs.personio.com",
     "rippling": "https://ats.rippling.com/{}/jobs", "gem": "https://jobs.gem.com/{}",
     "teamtailor": "https://{}", "pinpoint": "https://{}", "factorial": "https://{}",
+    "bizneo": "https://{}", "avature": "https://{}", "jobvite": "https://jobs.jobvite.com/{}",
 }
+
+
+# The same for a board of several parts: the employer's host or name, then its career site.
+SITE_URLS = {
+    "workday": "https://{0}.{1}.myworkdayjobs.com/{2}",
+    "oracle": "https://{0}/hcmUI/CandidateExperience/en/sites/{1}",
+    "cornerstone": "https://{0}.csod.com/ux/ats/careersite/{1}/home?c={0}",
+    "sfclassic": "https://{0}/career?company={1}",
+}
+
+
+def board_address(entry: dict) -> str | None:
+    """Where people read an employer's board: its page at the ATS, else its
+    own website (a board there has no address of its own to give)."""
+    template = BOARD_URLS.get(entry["ats"])
+    if template:
+        return template.format(entry["board"])
+    template = SITE_URLS.get(entry["ats"])
+    if template:
+        return template.format(*entry["board"].split("/"))
+    if entry["ats"] == "jsonld":
+        return f"https://{entry['board'].split('/')[0]}"
+    return entry.get("web")
 
 
 def unlisted_employers(data: dict) -> list[dict]:
@@ -568,7 +592,7 @@ def unlisted_employers(data: dict) -> list[dict]:
     them, and site.py puts them in the built data.json's `employers` so that
     company_salaries can say so. The slug is Levels.fyi's when the entry has
     one, else the name's, and an employer whose slug a listed company holds
-    is left out. The only address on file is the job board."""
+    is left out. The address is its job board's (board_address())."""
     path = ROOT / "data" / "remote-boards.json"
     if not path.exists():
         return []
@@ -577,9 +601,9 @@ def unlisted_employers(data: dict) -> list[dict]:
     for key, entry in sorted(json.loads(path.read_text(encoding="utf-8")).items()):
         entry.update(BOARD_OWNERS.get(key.lower(), {}))
         slug = entry.get("levels") or slugify(entry["name"])
-        template = BOARD_URLS.get(entry["ats"])
-        if not slug or slug in taken or not template:
+        address = board_address(entry)
+        if not slug or slug in taken or not address:
             continue
         taken.add(slug)
-        out.append({"name": entry["name"], "levels": slug, "url": template.format(entry["board"])})
+        out.append({"name": entry["name"], "levels": slug, "url": address})
     return out

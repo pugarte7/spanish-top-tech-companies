@@ -9,7 +9,7 @@ name: deploy
 # Needs repository secrets AWS_DEPLOY_ROLE, AWS_SITE_BUCKET and
 # AWS_DISTRIBUTION (ops/aws's outputs deploy_role, site_bucket and edge_id;
 # the role is taken with GitHub's own token, there is no key), optionally
-# BROWSERBASE_API_KEY (career sites that challenge the runner), and
+# BROWSER_USE_API_KEY (career sites that challenge the runner), and
 # optionally the variable SITE_URL for absolute links in llms.txt. Without
 # the role it builds and tests but does not deploy.
 #
@@ -79,32 +79,37 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/site.py
 
-      # zod and fast-xml-parser, which lib/ats needs to crawl the boards.
+      # The ATS parsers and the Playwright CDP client, without a local browser.
       - name: Install
         run: npm ci --omit=dev
 
       - name: /mcp answers
         run: node tests/mcp.test.mjs
 
-      # Some career sites refuse the runner's address. With BROWSERBASE_API_KEY
-      # the crawl reads data/browser-hosts.json through a Browserbase cloud
-      # browser and tries there any other host still refusing; without it
-      # they fail and keep their last postings for up to a week, as before.
-      # STC_ENV puts PostHog in the pages: the build above, for the tests, has none.
+      # The build above runs without analytics. Production includes PostHog.
       - name: Build for production
         if: env.AWS_DEPLOY_ROLE != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          BROWSERBASE_API_KEY: ${{ secrets.BROWSERBASE_API_KEY }}
           OPENAI_APPS_CHALLENGE: ${{ vars.OPENAI_APPS_CHALLENGE }}
           STC_ENV: production
-        run: |
-          set -o pipefail
-          {
-            python3 scripts/site.py
-            node scripts/jobs.mjs
-            python3 scripts/site.py --companies || echo '::warning::The company pages were not built'
-          } 2>&1 | tee "$RUNNER_TEMP/build.log"
+        run: python3 scripts/site.py
+
+      # Actions signals the step's entry process on cancellation. Replace the
+      # shell with Node so it can stop Browser Use before the runner exits.
+      # Only the crawler needs the key. Keep tee out of the parent pipeline.
+      - name: Read job boards or reuse the current index
+        if: env.AWS_DEPLOY_ROLE != ''
+        shell: bash
+        env:
+          BROWSER_USE_API_KEY: ${{ secrets.BROWSER_USE_API_KEY }}
+        run: exec node scripts/jobs.mjs > >(tee "$RUNNER_TEMP/build.log") 2>&1
+
+      - name: Build company pages
+        if: env.AWS_DEPLOY_ROLE != ''
+        env:
+          STC_ENV: production
+        run: python3 scripts/site.py --companies || echo '::warning::The company pages were not built'
 
       - name: Summary
         if: ${{ hashFiles('_site/api/v1/jobs.json') != '' }}
@@ -130,6 +135,12 @@ jobs:
         if: env.AWS_DEPLOY_ROLE != ''
         timeout-minutes: 20
         run: bash scripts/deploy_aws.sh
+
+      # Bing and the others behind IndexNow hear of the pages that changed.
+      - name: Announce changed pages
+        if: env.AWS_DEPLOY_ROLE != ''
+        continue-on-error: true
+        run: python3 scripts/indexnow.py
 
       # The pay employers state in their postings, kept day by day:
       # scripts/offers.py merges today's jobs.json into offers.csv on the

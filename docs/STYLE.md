@@ -78,6 +78,9 @@ tinted backgrounds.
   is left out, never shown as zero or a placeholder.
 - **Rows**: a name and its count per line, between hairlines, for what a
   company has open by role. Six at most, the last one for the rest.
+- **Guides**: the headline at the legal page's size, the date in grey, a
+  column of 66 characters, links in blue and underlined, and the link to copy
+  once, at the end. No mascot.
 - **Agent logos**: the icon alone, with no name beside it.
 
 ## The mascot

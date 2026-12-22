@@ -16,7 +16,7 @@ const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ATS_HOSTS = new Set(["boards-api.greenhouse.io", "boards-api.eu.greenhouse.io",
   "jobs.deel.com", "jobs.jobvite.com", "api.gem.com",
   "api.lever.co", "api.eu.lever.co", "jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com",
-  "apply.workable.com", "jobs.bendingspoons.com", "api.rippling.com", "api.smartrecruiters.com", "www.amazon.jobs"]);
+  "apply.workable.com", "opportunities.bendingspoons.com", "api.rippling.com", "api.smartrecruiters.com", "www.amazon.jobs"]);
 
 // Workday and Recruitee give each employer its own subdomain.
 const ATS_HOST_PATTERNS = [/^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/, /^wd\d+\.myworkdaysite\.com$/,
@@ -503,7 +503,7 @@ const BENDING_SPOONS_TYPES = { pdf_upload: "file", url: "url", short_answer: "te
 
 // Bending Spoons: the posting's own page carries the form in its __NEXT_DATA__.
 async function bendingspoonsForm(env, board, external) {
-  const html = await fetchBoard(env, `https://jobs.bendingspoons.com/positions/${encodeURIComponent(external)}`, { text: true });
+  const html = await fetchBoard(env, `https://opportunities.bendingspoons.com/positions/${encodeURIComponent(external)}`, { text: true });
   const m = /<script id="__NEXT_DATA__" type="application\/json"[^>]*>([\s\S]*?)<\/script>/.exec(html);
   let job;
   try { job = m ? JSON.parse(m[1])?.props?.pageProps?.job : null; } catch { job = null; }
@@ -528,7 +528,7 @@ async function bendingspoonsForm(env, board, external) {
   const text = [job.highLevelDescription, ...(Array.isArray(job.responsibilities) ? job.responsibilities : []),
     ...titled(job.requirements), ...titled(job.sellingPoints), before]
     .map((h) => htmlText(h)).filter(Boolean).join("\n\n");
-  return { apply_url: `https://jobs.bendingspoons.com/positions/${encodeURIComponent(external)}/apply`,
+  return { apply_url: `https://opportunities.bendingspoons.com/positions/${encodeURIComponent(external)}/apply`,
            questions: [...standard, ...asked], description: text, captcha: null,
            location: labels(job.officeLocations, "title") };
 }
@@ -2425,11 +2425,21 @@ const JSONAPI = {
     return { apply_url: job.url, captcha: pageCaptcha(form), description: null, questions: htmlFormQuestions(form),
              source: "Plexus Tech's posting page and its own form, read now" };
   } },
-  // Personio's own careers pages sit behind Vercel's challenge (429 to this server on 2026-12-04).
-  personio: { hosts: ["www.personio.com"], read: async (env, external, job) => {
+  automattic: { hosts: ["automattic.com"], read: async (env, external, job) => {
     const { page, refused } = await ownPage(env, job.url);
-    return refused ?? browserForm(job.url, "www.personio.com", "The application form on Personio's careers page",
-      "Personio's careers page answered, but its form is built in the browser", { description: pageText(page) });
+    if (refused) return refused;
+    const form = formAround(page, /<form\b[^>]*id="application_form"/);
+    if (!form || /name="job_id"\s+value="(\d+)"/.exec(form)?.[1] !== external)
+      throw new BoardError("Automattic's application form does not match this posting");
+    // Its empty location select becomes a city search in the browser.
+    const fields = form.replace(/<select\b([^>]*\bname="location"[^>]*)>\s*<\/select>/i, "<input$1>");
+    const questions = formFields(K, fields, { requiredClass: "required" })
+      .filter(([key]) => key !== "wwu_hp_ref")
+      .map(fieldQuestion)
+      .map((q) => ["location", "email"].includes(q.key) ? { ...q, type: q.key } : q);
+    const at = page.indexOf('class="wp-block-automattic-2011-job-description"');
+    return { apply_url: job.url, captcha: pageCaptcha(form), description: at < 0 ? null : htmlText(elementAt(page, at)),
+             questions, source: "Automattic's posting and application form, read now" };
   } },
   "united-nations-es": { hosts: ["careers.un.org"], read: async (env, external, job) =>
     browserForm(job.url, "careers.un.org", "The posting and its application on UN Careers (careers.un.org)",

@@ -24,6 +24,7 @@ const to = out => (out.statusCode ? [out.statusCode, out.headers?.location?.valu
 test("each redirect is the one production gave", () => {
   for (const [address, status, location] of [
     ["/", 307, "/es/"], ["/?x=1", 307, "/es/?x=1"],
+    ["/swipe", 308, "/swipe/"], ["/swipe?via=launch", 308, "/swipe/?via=launch"],
     ["/es", 308, "/es/"], ["/en", 308, "/en/"], ["/es?x=1", 308, "/es/?x=1"],
     ["/es/legal", 308, "/es/legal/"], ["/es/legal?x=1&y=2", 308, "/es/legal/?x=1&y=2"], ["/es/a/b", 308, "/es/a/b/"],
     ["/es/salarios", 308, "/es/"], ["/es/salarios/", 308, "/es/"], ["/es/salarios/foo/bar", 308, "/es/"],
@@ -123,7 +124,7 @@ test("/mcp answers a POST, compressed for a client that takes it, and says 405 t
   t.mock.method(globalThis, "fetch", async url => { asked.push(String(url)); return new Response(data); });
   const post = (path, headers = {}) => answer(event("POST", path, { headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), env);
-  for (const path of ["/mcp", "/mcp/", "/api/mcp"]) {
+  for (const path of ["/mcp", "/mcp/", "/api/mcp", "/api/mcp/directory", "/api/mcp/directory/"]) {
     const out = await post(path);
     assert.equal(out.statusCode, 200, path);
     assert.equal(out.headers["content-encoding"], undefined);
@@ -188,7 +189,8 @@ test("short swipe links remember just the ordered public IDs and warnings for a 
   };
   const a = { id:"workday:site:a", company:"A", title:"First", ats:"workday", url:"https://example.org/a" };
   const b = { id:"ashby:site:b", company:"B", title:"Second" };
-  const c = { id:"ashby:site:c", company:"A", title:"Third" };
+  const c = { id:"ashby:site:c", company:"A", title:"Third", years:[2,null],
+    keywords:["typescript","react"], conditions:{ contract_type:"permanent", office_days:2 } };
   const jobs = [{ ...c, salary_match:"maximum", location_match:"remote_global" }, b,
     { ...a, salary_basis:"estimate", location_match:"remote_europe" }];
   const link = new URL(await swipeUrl(jobs, cache));
@@ -208,6 +210,10 @@ test("short swipe links remember just the ordered public IDs and warnings for a 
   assert.deepEqual(cards.map(j=>j.id),[c.id,a.id]);
   assert.deepEqual(cards.map(j=>j.location_match),["remote_global","remote_europe"]);
   assert.deepEqual(cards.map(j=>j.salary_match),["maximum","estimate"]);
+  assert.deepEqual(cards[0].years_asked,c.years);
+  assert.deepEqual(cards[0].keywords,c.keywords);
+  assert.deepEqual(cards[0].conditions,c.conditions);
+  assert.equal(cards[1].years_asked,undefined);
   assert.equal(cards[1].manual_step,"sign_in");
   assert.equal(cards[1].url,a.url);
   assert.equal((await swipeResponse(request(),()=>{throw Error();},cache)).status,503);
@@ -228,6 +234,7 @@ test("the swipe endpoint accepts a portable batch and rejects invalid input befo
   const encode = rows => "v1." + deflateRawSync(JSON.stringify(rows)).toString("base64url");
   const row = [job.id,0,0];
   for (const invalid of ["","v1.bad","https://example.org",encode([]),encode([row,row]),encode([["unsafe id",0,0]]),
+    ...["#", "#bad slug", "#a#b", "#a/b", "#a?", "#"+"a".repeat(200)].map(s => encode([[job.id+s,0,0]])),
     encode([[job.id,4,0]]),encode([[job.id,0,0,"link"]]),encode("x".repeat(13000)),
     encode(Array.from({length:51},(_,i)=>["ashby:test:"+i,0,0]))])
     assert.equal((await post(invalid)).statusCode,400);
@@ -240,4 +247,39 @@ test("the swipe endpoint accepts a portable batch and rejects invalid input befo
   assert.equal(res.statusCode,200);
   assert.equal(JSON.parse(res.body).structuredContent.companies[0].postings[0].id,job.id);
   assert.deepEqual(asked,[`https://${HOST}/api/v1/jobs.json`]);
+});
+
+test("4xx counters group a minute, never paths, request IDs, query strings or error details", async () => {
+  const { counter } = await import("../ops/aws/client-errors.mjs");
+  const bad = Buffer.from(JSON.stringify({ id: "private", error: { code: -32020, message: "private" } }));
+  const c = counter("POST", "/mcp/", 400, bad, 123_000);
+  assert.deepEqual(c, { key: "http4:v1:2", field: "400:POST:mcp_headers", expires: 180 + 7 * 86400 });
+  assert.deepEqual(counter("POST", "/api/mcp", 400, bad, 179_999), c);
+  assert.notEqual(counter("POST", "/mcp", 400, bad, 180_000).key, c.key);
+  for (const [path, name] of [
+    ["/api/swipe", "swipe"], ["/.well-known/oauth-protected-resource/mcp", "oauth_discovery"],
+    ["/.well-known/private", "other_discovery"], ["/api/v1/private.json.br", "published_data"],
+    ["/api/private", "other_api"], ["/es/private/index.html", "site"], ["/private.css", "asset"],
+    ["/robots.txt", "crawler_metadata"], ["/.private", "private_file"], ["/private", "unknown_path"],
+  ]) assert.equal(counter("private", path, 404, bad).field, "404:OTHER:" + name);
+  assert.equal(counter("GET", "/mcp", 405, bad).field, "405:GET:mcp");
+  assert.equal(counter("POST", "/api/swipe", 410, bad).field, "410:POST:swipe");
+  for (const [code, group] of [[-32700,"mcp_json"], [-32600,"mcp_request"], [-32022,"mcp_version"], [0,"mcp"]])
+    assert.equal(counter("POST", "/mcp", 400, Buffer.from(JSON.stringify({ error: { code } }))).field, "400:POST:" + group);
+});
+
+test("shared-board aliases resolve in order in short links and portable batches", async () => {
+  const aliases = [{ id:"workday:site:a#second-brand", company:"Second Brand", slug:"second-brand" }];
+  const a = { id:"workday:site:a", company:"First", title:"Developer", aliases };
+  const b = { id:"ashby:other:b", company:"Other", title:"Designer" };
+  const load = () => ({ generated_at:"2026-12-22", jobs:[a, b] });
+  const saved = new Map();
+  for (const store of [null, { set:(k,v)=>saved.set(k,v), get:k=>saved.get(k) }]) {
+    const key = new URL(await swipeUrl([aliases[0], b], store)).hash.slice(1);
+    const res = await swipeResponse(new Request("https://example.org/api/swipe", { method:"POST", body:key }), load, store);
+    assert.equal(res.status, 200);
+    const { companies } = (await res.json()).structuredContent;
+    assert.deepEqual(companies.map(c => [c.company, c.postings[0].id]),
+      [["Second Brand", aliases[0].id], ["Other", b.id]]);
+  }
 });

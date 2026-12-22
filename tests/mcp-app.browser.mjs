@@ -13,12 +13,14 @@ const sample = { matches:110, generated_at:"2026-09-24", filters:{ query:"backen
   { company:"Acme", salary_context:{ median:350000 }, postings:[
     { id:"ashby:test:a", rank:1, title:"Engineer", workplace:"remote", salary:yearly(42000,58000), posted_at:"2026-03-20" },
     { id:"ashby:test:b", rank:4, title:"Architect", workplace:"onsite", salary:yearly(null,98000), url },
-    { id:"ashby:test:c", rank:5, title:"Team lead", workplace:"hybrid", salary:{ ...yearly(97000,110000), variable_included:true } },
+    { id:"ashby:test:c#shared-brand", rank:5, title:"Team lead", workplace:"hybrid", salary:{ ...yearly(97000,110000), variable_included:true } },
   ] },
   { company:"Other", postings:[
     { id:"ashby:test:d", rank:2, title:'<img src=x onerror="alert(1)">', workplace:"remote", workplace_conflict:{ workplace:"hybrid" },
+      years_asked:[5,2], keywords:['<img src=x onerror="alert(1)">'], seniority:"senior",
       url:"javascript:alert(1)" },
-    { id:"ashby:test:e", rank:3, title:"Developer", location:"Madrid, 28001 +1 more&hellip, Spain", workplace:"remote", salary:yearly(60000,80000), posted_at:"2026-04-04" },
+    { id:"ashby:test:e", rank:3, title:"Developer", location:"Madrid, 28001 +1 more&hellip, Spain", workplace:"remote",
+      years_asked:[2,null], keywords:["cpp","csharp","dotnet"], salary:yearly(60000,80000), posted_at:"2026-04-04" },
   ] },
 ] };
 const browser = await chromium.launch();
@@ -53,13 +55,51 @@ try {
     await app.locator(control).click();
     await app.locator(`#job[data-index="${index}"]`).waitFor({ state:"detached" });
   };
-  await show(sample);
+  const keywords = ["java","spring","nodejs","postgresql","aws","ci-cd","english","java"];
+  const conditions = {contract_type:"permanent",schedule:"full_time",office_days:2,visa_sponsorship:"no"};
+  await show(sample, { "spanishtoptechcompanies.com/card-context": {
+    "ashby:test:a": { years_asked:[3,5], keywords, conditions },
+  } });
   await app.getByText("Ofertas de backend").waitFor();
   assert.match(await app.locator(".summary").textContent(),/5 de 110/);
   assert.equal(await app.locator("#beta, #review, #layout, input[data-index], .row").count(),0);
   assert(await app.locator("#metrics").isHidden());
   assert.equal(await app.locator("article").count(),1);
   assert.equal(await job.locator("h2").textContent(),"Engineer");
+  assert.match(await job.locator(".meta").innerText(),/3–5 años de experiencia/);
+  const tags = job.locator(".tags span:visible");
+  assert.deepEqual(await tags.allTextContents(),["Java","Spring","Node.js","PostgreSQL","AWS"]);
+  const more = job.locator("#job-more");
+  assert.equal(await more.getAttribute("aria-expanded"),"false");
+  await more.press("Enter");
+  assert.equal(await more.getAttribute("aria-expanded"),"true");
+  const sheet = app.locator("#job-extra");
+  assert(await sheet.isVisible());
+  assert.deepEqual((await sheet.locator(".tags span").allTextContents()).slice(5),["CI/CD","Inglés"]);
+  assert.match(await sheet.textContent(),/Indefinido.*Completa.*2 días a la semana.*visado.*No.*opcionales/s);
+  // A detail sheet is inert to the shortcuts used on the deck.
+  await sheet.locator("#job-close").press("ArrowRight");
+  await sheet.locator("#job-close").press("Escape");
+  await sheet.waitFor({state:"hidden"});
+  await app.locator('#job-more[aria-expanded="false"]').waitFor();
+  assert.equal(await job.locator("#job-tags b").innerText(),"+2");
+  await job.locator("#job-tags").click();
+  assert.equal(await sheet.locator(".tags span").count(),7);
+  await sheet.locator("#job-close").click();
+  await sheet.waitFor({state:"hidden"});
+  assert.equal(await tags.count(),5);
+  assert.equal(await job.getAttribute("data-index"),"0");
+  assert.deepEqual(await messages(),[]);
+  // Starting on Show more must not create a dead zone for swipes.
+  const toggle = await more.boundingBox();
+  await page.mouse.move(toggle.x + toggle.width/2,toggle.y + toggle.height/2);
+  await page.mouse.down();
+  await page.mouse.move(toggle.x - 240,toggle.y + toggle.height/2,{steps:10});
+  await page.mouse.up();
+  await app.locator('#job[data-index="1"]').waitFor();
+  assert.equal(await app.locator("#review").count(),0);
+  await app.locator("#undo").click();
+  await app.locator('#job[data-index="0"]').waitFor();
   assert.doesNotMatch(await app.locator("main").textContent(),/350/);
   await job.locator("a").click();
   await page.waitForFunction(() => window.messages.some(m => m.method === "ui/open-link"));
@@ -75,9 +115,13 @@ try {
   await app.locator('#job[data-index="1"]').waitFor();
   assert.equal(await app.locator("#beta").count(),0);
   assert.equal(await job.locator("img, a").count(),0);
+  assert.equal(await job.locator(".job-facts").count(),0);
+  assert.doesNotMatch(await job.textContent(),/experiencia|PostgreSQL/);
   assert.match(await job.textContent(),/Modalidad por confirmar.*Sin dato salarial/s);
   await app.locator("#skip").press("ArrowLeft");
   await app.locator('#job[data-index="2"]').waitFor();
+  assert.match(await job.locator(".meta").innerText(),/2\+ años de experiencia/);
+  assert.deepEqual(await tags.allTextContents(),["C++","C#",".NET"]);
   await app.locator("#undo").click();
   await app.locator('#job[data-index="1"]').waitFor();
   await app.locator("#undo").click();
@@ -105,6 +149,7 @@ try {
   assert.deepEqual(await messages(),[]);
   await app.locator(".title").first().click();
   assert.match(await app.locator(".more").textContent(), /Madrid \+1, Spain/);
+  assert.match(await app.locator(".more").textContent(),/2\+ años.*C\+\+, C#, \.NET/s);
   await app.getByText("3 ofertas seleccionadas").waitFor();
   assert.equal(await app.locator("#beta").count(),1);
   assert.equal(await app.locator(".offer strong").textContent(),"¿Prefieres apagar el portátil y que nos encarguemos nosotros?");
@@ -115,6 +160,7 @@ try {
   assert.equal(await rows.count(),3);
   await app.locator("#compare").click();
   assert.equal(await app.locator(".card").count(),3);
+  assert.match(await app.locator(".card").nth(1).textContent(),/3–5 años.*PostgreSQL.*Indefinido/s);
   await app.locator("#compare").click();
   await app.locator("#back").click();
   assert.match(await job.textContent(),/Incluye variable/);
@@ -126,7 +172,8 @@ try {
   await mark();
   await app.getByRole("button",{name:"Remoto",exact:true}).click();
   assert.equal(await job.count(),0);
-  assert.equal(await app.locator(".selection strong").textContent(),"4 ofertas marcadas");
+  assert.equal(await app.locator("#review strong").textContent(),"4");
+  assert.equal(await app.locator("#review").getAttribute("aria-label"),"Revisar selección (4)");
   await page.locator("iframe").evaluate(el => { el.style.width = "320px"; });
   const checkHeader = async () => {
     const header = await app.locator("header").evaluate(async el => {
@@ -167,15 +214,16 @@ try {
   const [batch] = await messages();
   assert.equal(batch.params.role,"user");
   const prompt = batch.params.content[0].text;
-  assert.deepEqual(JSON.parse(prompt.split("\n").at(-1)),["ashby:test:a","ashby:test:b","ashby:test:c","ashby:test:d"]);
+  assert.deepEqual(JSON.parse(prompt.split("\n").at(-1)),["ashby:test:a","ashby:test:b","ashby:test:c#shared-brand","ashby:test:d"]);
   assert.match(prompt,/application_guide.*job_questions.*explicit approval/);
-  assert.doesNotMatch(prompt,/alert|<img|https|Acme|350000/);
+  assert.doesNotMatch(prompt,/alert|<img|https|Acme|350000|PostgreSQL|CI\/CD/);
   await send({id:batch.id,result:{}});
   await app.getByText("Selection sent to chat").waitFor();
   await app.locator("#back").click();
   assert.equal(await app.locator("#review, #beta").count(),0);
   assert.equal(await job.locator("h2").textContent(),"Developer");
-  assert.equal(await job.locator(".walk").textContent(),"1 of 1");
+  assert.equal(await app.locator(".walk span").textContent(),"1 / 1");
+  assert.equal(await app.locator(".walk progress").getAttribute("max"),"1");
   await mark();
   await app.locator("#review").click();
   assert.equal(await app.locator("#beta").count(),0);
@@ -211,10 +259,22 @@ try {
   assert.equal(await app.locator("#job, .row, #prepare, #layout").count(),0);
   await show({ matches:2, companies:[{ company:"Example", postings:[
     { id:"workday:example:1", rank:1, title:"Engineer", board_last_read_at:"2026-12-17T01:54:44Z",
-      manual_step:"sign_in", location_match:"remote_europe", salary_match:"estimate" },
+      manual_step:"sign_in", location_match:"remote_europe", salary_match:"estimate", years_asked:[0,2],
+      keywords:["typescript","javascript","ai","ai-agents","distributed-systems","ci-cd"], conditions:{office_days:1} },
     { id:"ashby:example:2", rank:2, title:"Developer", older_than_90_days:true, salary_match:"maximum", salary:yearly(42000,58000) },
   ] }] });
   await app.getByText(/Board last checked on 17 Dec 2026/).waitFor();
+  assert.match(await job.locator(".meta").innerText(),/0–2 years of experience/);
+  const firstTags = await tags.allTextContents();
+  assert(firstTags.length>=2 && firstTags.length<=4);
+  assert.deepEqual(firstTags,["TypeScript","JavaScript","AI","AI agents"].slice(0,firstTags.length));
+  assert.equal(await job.locator("#job-tags b").innerText(),"+"+(6-firstTags.length));
+  assert(await job.locator("#job-tags").evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await job.getByRole("button",{name:"Show more"}).click();
+  assert.equal(await sheet.locator(".tags span").count(),6);
+  assert.match(await sheet.textContent(),/1 day a week/);
+  assert(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await sheet.locator("#job-close").click();
   assert.match(await job.textContent(),/from Spain.*sign in.*company pay.*Pay unavailable/s);
   assert(await app.locator("body").evaluate(b => b.scrollWidth <= 320));
   await mark();
@@ -309,7 +369,7 @@ try {
     async sendFollowUpMessage({prompt}){this.prompt=prompt;} };
     window.dispatchEvent(new Event("openai:set_globals"));
   }, sample);
-  await app.getByText("1 oferta marcada").waitFor();
+  await app.getByRole("button",{name:"Revisar selección (1)"}).waitFor();
   await app.locator("#job").waitFor();
   await app.locator("#review").click();
   await app.locator("#prepare").click();
@@ -335,9 +395,10 @@ try {
   web.setDefaultTimeout(4000);
   web.on("pageerror", e => errors.push(e.message));
   const postings = sample.companies.flatMap(c => c.postings.map(p => ({ ...p, company:c.company })));
+  Object.assign(postings[2],{ years:[4,null], keywords, conditions });
   const key = new URL(await swipeUrl([postings[2], postings[1], postings[0]],null)).hash;
   const site = "https://spanishtoptechcompanies.com";
-  const assets = new Set(["/swipe/index.html","/swipe/olfon.svg","/fonts/InterTight-Variable.woff2","/favicon.svg"]);
+  const assets = new Set(["/swipe/index.html","/swipe/olfon.svg","/fonts/InterTight-Variable.woff2","/fonts/dm-sans-latin.woff2","/favicon.svg"]);
   let lastKey, previewCalls = 0, retry = false;
   await web.route("**/*",async route => {
     const req = route.request(), address = new URL(req.url());
@@ -374,8 +435,17 @@ try {
   assert.equal(lastKey,key);
   assert.match(await web.locator(".summary").textContent(),/1 oferta ya no/);
   assert.equal(await web.locator("#layout, .row, #review").count(),0);
+  assert.match(await web.locator("#job .meta").innerText(),/4\+ años de experiencia/);
+  assert.equal(await web.locator(".tags span:visible").count(),4);
+  await web.getByRole("button",{name:"Ver más"}).click();
+  assert.equal(await web.locator("#job-extra .tags span:visible").count(),7);
+  assert.match(await web.locator("#job-extra").textContent(),/Indefinido.*2 días a la semana/s);
+  await web.locator("#job-close").click();
   await web.locator("#choose").click();
   await web.getByText("Engineer",{exact:true}).waitFor();
+  assert.equal(await web.locator("#job-tags").count(),0);
+  assert.equal(await web.locator("#job-extra[open]").count(),0);
+  assert.equal(await web.locator("#review strong").textContent(),"1");
   await web.locator("#choose").click();
   await web.locator(".end").waitFor();
   await web.locator("#review").click();

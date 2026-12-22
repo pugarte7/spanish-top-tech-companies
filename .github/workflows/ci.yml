@@ -25,6 +25,9 @@ jobs:
       - name: Verified companies are checked
         run: python3 tests/test_verify.py
 
+      - name: Guides and market page
+        run: python3 tests/test_blog.py
+
       - name: Run history lines
         run: python3 tests/test_run_summary.py
 
@@ -66,7 +69,9 @@ jobs:
 
       # Offline: the boards are stubbed, the crawl runs only in deploys.
       - name: Job index
-        run: node tests/jobs.test.mjs
+        run: |
+          node tests/jobs.test.mjs
+          node --test tests/browser-use.test.mjs
 
       - name: Board readers
         run: node tests/readers.test.mjs

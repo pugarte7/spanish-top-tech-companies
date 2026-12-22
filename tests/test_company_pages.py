@@ -11,6 +11,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import blog
 import company_pages
 
 ROLES = {"software-engineer": "Software Engineer", "sales": "Sales"}
@@ -104,7 +105,9 @@ if "--built" in sys.argv:
         assert "Zeppelin" not in built and "/jobs/" not in built, lang
         assert not (site / lang / folder / "few").exists(), lang
     sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
-    assert sitemap.count("<url>") == 6, sitemap
+    # Home, legal, the market page and Acme in two languages, and the guides.
+    assert sitemap.count("<url>") == 8 + 2 * len(blog.addresses()), sitemap
+    assert "Zeppelin" not in (site / "es" / "mercado" / "index.html").read_text(encoding="utf-8")
     assert "<loc>https://spanishtoptechcompanies.com/en/companies/acme/</loc><lastmod>2026-12-10</lastmod>" in sitemap, sitemap
 
 print("the company pages count postings and repeat none")

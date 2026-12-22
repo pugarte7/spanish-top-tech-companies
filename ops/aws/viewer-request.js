@@ -40,6 +40,7 @@ function handler(event) {
 
   var q = query(request);
   if (uri === '/') return redirect(307, '/es/' + q);
+  if (uri === '/swipe') return redirect(308, '/swipe/' + q);
   // The salary pages the site had until 2026-11, and the company lists.
   var old = /^\/(es\/salarios|en\/salaries)(\/.*)?$/.exec(uri);
   if (old) return redirect(308, '/' + old[1].slice(0, 2) + '/' + q);

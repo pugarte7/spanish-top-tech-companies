@@ -29,12 +29,12 @@ broke = run_summary.line({**RUN, "conclusion": "failure", "jobs": [{"steps": [
 assert broke["failed"] == ["Store what the agent found"], broke
 
 # The crawl's refusals are counted by what was said, whatever the host.
-CRAWL = """jobs:   a.wd1.myworkdayjobs.com refused Acme ([browser_error] Browserbase answered HTTP 402 creating a session); retrying in 15s
-jobs:   b.wd5.myworkdayjobs.com refused Bolt (Inc) ([browser_error] Browserbase answered HTTP 402 creating a session); retrying in 30s
+CRAWL = """jobs:   a.wd1.myworkdayjobs.com refused Acme ([browser_error] Browser Use answered HTTP 402 creating a session); retrying in 15s
+jobs:   b.wd5.myworkdayjobs.com refused Bolt (Inc) ([browser_error] Browser Use answered HTTP 402 creating a session); retrying in 30s
 jobs:   c.example refused Cabify ([blocked] HTTP 403); retrying in 15s
 jobs: 769 boards queried
 """
-assert run_summary.refused(CRAWL) == ("[browser_error] Browserbase answered HTTP 402 creating a session x2, "
+assert run_summary.refused(CRAWL) == ("[browser_error] Browser Use answered HTTP 402 creating a session x2, "
                                       "[blocked] HTTP 403 x1"), run_summary.refused(CRAWL)
 assert run_summary.refused("") == ""
 print("all passed")

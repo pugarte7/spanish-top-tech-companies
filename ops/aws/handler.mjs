@@ -10,6 +10,7 @@
 // distribution.
 import { timingSafeEqual } from "node:crypto";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
+import { counter, increment } from "./client-errors.mjs";
 import calls from "../../api/calls.js";
 import mcp, { loadJobs } from "../../api/mcp.js";
 import { swipeResponse } from "../../api/_swipe.js";
@@ -59,7 +60,7 @@ function route(request, url) {
   const path = url.pathname;
   // A function's address with a slash after it is the same address.
   const api = path.startsWith("/api/") ? path.replace(/\/$/, "") : path;
-  if (/^\/(?:api\/)?mcp\/?$/.test(path)) return mcp.fetch(request);
+  if (/^\/(?:(?:api\/)?mcp|api\/mcp\/directory)\/?$/.test(path)) return mcp.fetch(request);
   if (api === "/api/swipe") return swipeResponse(request, () => loadJobs(url));
   if (api === "/api/calls") return calls.fetch(request);
   if (api === "/api/stars") return stars.fetch(request);
@@ -119,6 +120,13 @@ export async function answer(event, env = process.env) {
   }
   const out = Object.fromEntries(response.headers);
   let bytes = method === "HEAD" ? Buffer.alloc(0) : Buffer.from(await response.arrayBuffer());
+  if (env.STC_CACHE_TABLE && response.status >= 400 && response.status < 500) {
+    // Only authenticated edge requests reach this point. Best effort, like analytics.
+    const count = counter(method, url.pathname, response.status, bytes);
+    pending.push(increment(env.STC_CACHE_TABLE, count).catch(() => {
+      console.error("HTTP counters unavailable");
+    }));
+  }
   if (method === "POST") bytes = compress(bytes, String(sent["accept-encoding"] ?? ""), out);
   return { statusCode: response.status, headers: out, body: bytes };
 }

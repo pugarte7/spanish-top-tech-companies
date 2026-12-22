@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { carryOver, crawl, stampSeen, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
 import { KEYWORDS } from "../api/_classify.js";
 
+delete process.env.BROWSER_USE_API_KEY;
 process.env.ATS_MIN_INTERVAL_MS = "0";
 process.env.ATS_LOG_LEVEL = "error";
 
@@ -253,6 +254,7 @@ assert.ok(throttled({ code: "http_error", message: "[http_error] HTTP 403 from b
 assert.ok(throttled({ code: "retryable_http", message: "HTTP 503 from x" }));
 assert.ok(!throttled({ code: "not_found", message: "board not found (404): x" }));
 assert.ok(!throttled({ code: "http_error", message: "HTTP 400 from x" }));
+assert.ok(!throttled({ code: "browser_error", message: "Browser Use answered HTTP 402 creating a session" }));
 
 // Refused twice, then served: retried, nothing lost, the other host untouched.
 requested = [];
@@ -532,7 +534,7 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
 <filter7><label>Country</label><value>Germany</value></filter7><filter8><label>Internal Posting Location</label><value>Walldorf</value></filter8>
 <filter10><label>Additional Locations</label><value>Virtual - Germany</value></filter10></Job>
 </Job-Listing>`,
-    "https://jobs.acme.es/jobs": (url) => new URL(url).searchParams.get("page") === "2" ? `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/dev-2"><div class="title">Developer</div><div class="details"><span>Teletrabajo/Remoto</span></div></a>` : `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/qa-1"><div class="title">QA Senior</div><div class="details"><span>Madrid</span><span>Híbrido</span></div></a><a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/trabaja-con-nosotros"><div class="title">Trabaja con nosotros</div><div class="details"><span>Presencial</span></div></a><a rel="next" class="next" href="/jobs?page=2">Siguiente</a>`,
+    "https://jobs.acme.es/jobs": (url) => new URL(url).searchParams.get("page") === "2" ? `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/dev-2"><div class="title">Developer</div><div class="details"><span>Teletrabajo/Remoto</span></div></a>` : `<a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/qa-1"><div class="title">QA Senior</div><div class="details"><span class="aggregation">Tecnología</span><span>Madrid</span><span>Híbrido (Oficina y remoto)</span></div></a><a class="job-card card-grid-image" href="https://jobs.acme.es/jobs/trabaja-con-nosotros"><div class="title">Trabaja con nosotros</div><div class="details"><span>Presencial</span></div></a><a rel="next" class="next" href="/jobs?page=2">Siguiente</a>`,
     "https://api-prod.letsdeel.com/deelapi/guest/ats/organizations/11111111-1111-4111-8111-111111111111/job_boards/22222222-2222-4222-8222-222222222222/job_postings": JSON.stringify([
       { id: "33333333-3333-4333-8333-333333333333", title: "Product Manager", richtextDescription: "<p>Ship.</p>", createdAt: "2026-10-22T15:37:26.054Z",
         isCompensationVisible: true, job: { workArrangementEnum: "REMOTE",
@@ -715,9 +717,6 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   const { jobLocationClasses } = await import("../lib/ats/ranking/location.js");
   const posted = [];
   const API = {
-    "https://cg-jobstream-api.azurewebsites.net/api/job-search": { count: 1, data: [
-      { id: "1-es_ES_SAPBTP", title: "Senior Data Engineer", location: "Valencia", country_code: "es-es",
-        description: "<p>Data</p>", apply_job_url: "https://careers.capgemini.com/job/1/", indexed_at: "2026-10-28T17:11:57.000Z" }] },
     "https://www.sage.com/api/sagedotcom/careersearch/getcareersearchdata/": { vacancies: { TotalSize: 2, Records: [
       { Id: "VN1", Name: "Director of Engineering", Url: "https://sagehr.example/apply?vacancyNo=VN1",
         OfficeLocation: "Barcelona", Country: "Spain", ActiveDate: "2026-11-05", Description: "x" },
@@ -756,9 +755,6 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   const read = (name, ats, board) =>
     adapterFor(ats).listJobs(CompanySchema.parse({ name, ats, board }), "2026-11-09T00:00:00Z");
   const inSpain = (jobs) => jobs.filter((j) => jobLocationClasses(j).some((c) => ["spain", "remote-spain", "remote-europe"].includes(c)));
-  const cap = await read("Capgemini", "jsonapi", "capgemini-es");
-  assert.deepEqual(cap.map((j) => [j.title, j.locationsRaw, j.url]),
-                   [["Senior Data Engineer", ["Valencia, Spain"], "https://careers.capgemini.com/job/1/"]]);
   const sage = await read("Sage", "jsonapi", "sage");
   assert.deepEqual(inSpain(sage).map((j) => j.externalId), ["VN1"], "Sage lists every country; Spain is filtered after");
   const sd = await read("Schwarz Digits", "jsonapi", "schwarz-digits");
@@ -819,6 +815,26 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(typeof body === "string" ? body : JSON.stringify(body), { status: 200 });
 };
 const sfCompany = (name, board) => ({ name, ats: "successfactors", board, query: "", tier: "B", tags: [] });
+// Capgemini splits its Spain results by posting locale. A vacancy in two lists is one job.
+{
+  const { adapterFor } = await import("../lib/ats/sources/registry.js");
+  const board = { name: "Capgemini", ats: "jsonapi", board: "capgemini-es" };
+  const host = "https://careers.capgemini.com";
+  const list = (locale) => `${host}/search/?q=&locationsearch=Spain&locale=${locale}&sortColumn=sort_title&sortDirection=asc`;
+  for (const [locale, id] of [["es_ES", "100001"], ["en_US", "200002"], ["en_GB", "300003"]]) {
+    SF[list(locale)] = `Resultados <b>1 – 1</b> de <b>1</b>${sfRow(id, "Data Engineer", "Valencia, ES")}`;
+    SF[`${host}/job/Madrid-${id}/${id}/`] = `<script data-company-job-code="${id.slice(0, 3)}-${locale}"></script>
+      <span itemprop="description">Build pipelines.</span>`;
+  }
+  SF[list("en_US")] = SF[list("en_US")].replace("de <b>1", "de <b>2") + sfRow("100001", "Data Engineer", "Valencia, ES");
+  const jobs = await adapterFor(board.ats).listJobs(board, "2026-12-22T00:00:00Z");
+  assert.deepEqual(jobs.map((j) => [j.ats, j.board, j.externalId]), [
+    ["jsonapi", "capgemini-es", "100-es_ES_SAPBTP"], ["jsonapi", "capgemini-es", "200-en_US_SAPBTP"],
+    ["jsonapi", "capgemini-es", "300-en_GB_SAPBTP"]], "keep the old job IDs and all three locales");
+  assert.deepEqual([jobs[0].title, jobs[0].locationsRaw, jobs[0].url, jobs[0].descriptionText],
+                   ["Data Engineer", ["Valencia, Spain"], `${host}/job/Madrid-100001/100001/`, "Build pipelines."]);
+  assert.ok(sfSeen.every(([url]) => new URL(url).origin === host));
+}
 // Only the first posting page is read; the others keep what the table says.
 process.env.ATS_SUCCESSFACTORS_MAX_DETAILS = "1";
 const sfJobs = await sf.successfactorsAdapter.listJobs(sfCompany("Acme", "careers.acme.example"), "2026-11-09T00:00:00Z");
@@ -886,6 +902,67 @@ assert.deepEqual([phenomJobs[0].descriptionText, phenomJobs[1].descriptionText],
 assert.equal(phenomJobs[0].workplaceType, "hybrid");
 assert.equal(phenomJobs[0].postedAt, "2026-10-13T00:00:00.000Z");
 assert.match(phenomJobs[0].applyUrl, /myworkdayjobs\.com/);
+// iCIMS took Career Sites offline on 17 Dec. Read each board once while it
+// reports a major outage, including any employer already back online.
+{
+  const savedFetch = globalThis.fetch, savedNow = Date.now;
+  const portal = (host) => careerSite(host.endsWith(".icims.com") ? "icimsclassic" : "icims", host);
+  const companies = ["careers.keysight.com", "empty.example", "missing.example", "down.icims.com",
+                     "offline.icims.com", "redirect.example"].map(portal);
+  let status = "major_outage", checks = 0, requests = 0;
+  let time = savedNow() - 3 * 3600_000;
+  Date.now = () => time;
+  globalThis.fetch = async (url, init) => {
+    if (url === "https://statuspage.icims.com/api/v2/summary.json") {
+      checks++;
+      if (status === "unknown") return new Response("status unreadable", { status: 503 });
+      return Response.json({ components: [{ name: "Career Sites", status: "major_outage" }] });
+    }
+    if (url === "https://statuspage.icims.com/api/v2/components.json") {
+      checks++;
+      if (status === "unknown" || status === "summary") return new Response("status unreadable", { status: 503 });
+      return Response.json({ components: [{ name: "Career Sites", status }, { name: "Video Studio", status: "major_outage" }] });
+    }
+    requests++;
+    switch (new URL(url).hostname) {
+      case "empty.example": return Response.json({ jobs: [], totalCount: 0 });
+      case "missing.example": return new Response("", { status: 404 });
+      case "down.icims.com": return new Response("<h1>Temporarily unavailable</h1>");
+      case "offline.icims.com": throw new TypeError("fetch failed");
+      case "redirect.example": return Response.redirect("https://elsewhere.example/");
+      default: return savedFetch(url, init);
+    }
+  };
+  try {
+    const run = await crawl({ companies }, data, await loadAts(), fast);
+    assert.deepEqual([checks, requests, run.retries], [1, companies.length, 0], "one shared status check, no retries or foreign redirects");
+    assert.deepEqual(run.index.boards.issues, { "icims:provider_outage": 2, "icims:source_host_not_allowed": 1,
+                                               "icimsclassic:provider_outage": 2 });
+    assert.equal(run.index.jobs.length, 2, "a board that has recovered is read as usual");
+    const id = "icims:missing.example:42";
+    const prior = { ...previousIndex, jobs: [old(id, "Missing", "Engineer")] };
+    const kept = carryOver(run.index, run.failures, prior, Date.parse(prior.generated_at) + 6 * 86400_000);
+    assert.equal(kept.boards.stale_since["icims:missing.example"], prior.generated_at);
+    const expired = carryOver(run.index, run.failures, kept, Date.parse(prior.generated_at) + 8 * 86400_000);
+    assert.ok(!expired.jobs.some((j) => j.id === id), "an outage does not extend the seven-day limit");
+
+    for (status of ["operational", "unknown"]) {
+      time += 3600_000;
+      const back = await crawl({ companies: companies.slice(1, 3) }, data, await loadAts(), fast);
+      assert.deepEqual(back.index.boards.issues, { "icims:not_found": 1 }, "empty and 404 are authoritative without a confirmed outage");
+      assert.equal(back.index.boards.failed, 1);
+    }
+    assert.equal(checks, 4, "an unreadable status checks the summary before falling back to normal reads");
+    status = "summary";
+    time += 3600_000;
+    const fallback = await crawl({ companies: companies.slice(1, 3) }, data, await loadAts(), fast);
+    assert.deepEqual(fallback.index.boards.issues, { "icims:provider_outage": 2 });
+    assert.equal(checks, 6, "both boards share one status and one summary request");
+  } finally {
+    globalThis.fetch = savedFetch;
+    Date.now = savedNow;
+  }
+}
 const icimsJobs = await adapterFor("icims").listJobs(careerSite("icims", "careers.keysight.com"), "2026-11-09T00:00:00Z");
 assert.deepEqual(icimsJobs.map((j) => j.url), ["53254", "53300"].map((id) => `https://careers.keysight.com/jobs/${id}?lang=en-us`));
 assert.deepEqual(inSpain(icimsJobs), ["53254", "53300"], "a second location in Spain counts");
@@ -978,13 +1055,17 @@ const spoonsList = [
     additionalRemoteWorkCountries: [{ isoCode: "US", name: "United States", enablesRemoteWork: true }] },
   { id: "aa3", status: "active", isEvent: true, jobTitle: "Hackathon", officeLocations: [office("Madrid (Spain)", "ES", "Spain")] },
 ];
-globalThis.fetch = async () => new Response(`<html><script id="__NEXT_DATA__" type="application/json">${
-  JSON.stringify({ props: { pageProps: { list: spoonsList } } })}</script></html>`, { status: 200 });
+globalThis.fetch = async (url, init) => {
+  assert.equal(String(url), "https://opportunities.bendingspoons.com/");
+  assert.equal(init.redirect, "manual");
+  return new Response(`<html><script id="__NEXT_DATA__" type="application/json">${
+    JSON.stringify({ props: { pageProps: { list: spoonsList } } })}</script></html>`, { status: 200 });
+};
 const spoonsBoard = { name: "Bending Spoons", ats: "bendingspoons", board: "jobs.bendingspoons.com", tier: "A", tags: ["spain"] };
 const spoonsJobs = await spoonsAts.adapterFor("bendingspoons").listJobs(spoonsAts.CompanySchema.parse(spoonsBoard), new Date().toISOString());
 assert.deepEqual(spoonsJobs.map((j) => j.externalId), ["aa1", "aa2"], "events are not postings");
 assert.deepEqual(spoonsJobs[0].locationsRaw, ["Madrid, Spain", "Milan, Italy"]);
-assert.equal(spoonsJobs[0].url, "https://jobs.bendingspoons.com/positions/aa1");
+assert.equal(spoonsJobs[0].url, "https://opportunities.bendingspoons.com/positions/aa1");
 assert.ok(/Reasoning/.test(spoonsJobs[0].descriptionText));
 const spoonsRows = spoonsJobs.map((j) => entry(j, spoonsBoard, "bending-spoons", spoonsAts.location)).filter(Boolean);
 assert.deepEqual(spoonsRows.map((r) => r.id), ["bendingspoons:jobs.bendingspoons.com:aa1"], "only the Madrid role is open to Spain");
@@ -994,8 +1075,11 @@ await assert.rejects(spoonsAts.adapterFor("bendingspoons").listJobs(
 const apple = spoonsAts.adapterFor("apple");
 assert.equal(apple.boardFromUrl("https://www.apple.com/careers/us/")?.board, "spain-ESPC");
 assert.equal(apple.boardFromUrl("https://www.apple.com/iphone/"), null);
-assert.equal(spoonsAts.adapterFor("bendingspoons").boardFromUrl("https://jobs.bendingspoons.com/positions/x")?.board,
-             "jobs.bendingspoons.com");
+for (const host of ["jobs.bendingspoons.com", "opportunities.bendingspoons.com"]) {
+  assert.equal(spoonsAts.adapterFor("bendingspoons").boardFromUrl(`https://${host}/positions/x`)?.board,
+               "jobs.bendingspoons.com");
+}
+assert.equal(spoonsAts.adapterFor("bendingspoons").boardFromUrl("https://other.bendingspoons.com/"), null);
 
 // --- JSON-LD career sites: a listing, then one JobPosting per page ----------
 const { jsonldAdapter, jobPostings } = await import("../lib/ats/sources/jsonld.js");
@@ -1072,7 +1156,7 @@ assert.deepEqual(pageLinks('<a href="/jobs/page/2/">2</a><a href="/jobs/?page=3"
   assert.deepEqual(rendered, [], "no browser when the HTML links a board");
 }
 // --- Remote boards: employers with no salary in Spain on file ---------------
-const { boardOf, cause, causes, hostsIn, judge, notHeld, rotated, technical } = await import("../scripts/remote_boards.mjs");
+const { boardAt, boardOf, cause, causes, hostsIn, judge, notHeld, optionsFor, rotated, technical, withoutRepeats } = await import("../scripts/remote_boards.mjs");
 assert.deepEqual([{ code: "not_found" }, { code: "timeout" }, { code: "retryable_http", details: { status: 429 } },
                   { code: "http_error", details: { status: 403 } }, new TypeError("no jobs")].map(cause),
                  ["gone", "timeout", "refused 429", "refused 403", "unread TypeError"],
@@ -1115,6 +1199,7 @@ const inText = judge([posting("8", ["Valencia, Spain"], { descriptionPlain: "Sal
 assert.deepEqual([inText.open, inText.paid], [2, 1], "pay in the description counts where the crawl reads it: in Spain or remote from it");
 assert.deepEqual(judge([posting("10", ["Berlin, Germany"], pay)], asRemote).hosts, [], "nothing open to Spain, nothing to ask about");
 assert.equal(boardOf("com,ashbyhq,jobs)/linear/abc 2026", "com,ashbyhq,jobs)/", "path"), "linear");
+assert.equal(boardOf("io,greenhouse,eu,job-boards)/proton/jobs/1", "io,greenhouse,eu,job-boards)/", "path"), "proton");
 assert.equal(boardOf("com,ashbyhq,jobs)/api/x", "com,ashbyhq,jobs)/", "path"), null);
 assert.equal(boardOf("com,teamtailor,acme)/jobs", "com,teamtailor,", "host"), "acme");
 assert.equal(boardOf("com,teamtailor,www)/", "com,teamtailor,", "host"), null);
@@ -1122,6 +1207,83 @@ assert.equal(boardOf("com,workable,apply)/j/ABC123", "com,workable,apply)/", "pa
 assert.deepEqual(rotated(["a", "b", "c"], 1), ["c", "a", "b"]);
 assert.deepEqual([rotated([], 5), rotated(["a", "b", "c"], 3)], [[], ["a", "b", "c"]]);
 assert.equal(boardOf("com,ashbyhq,jobs)/%zz", "com,ashbyhq,jobs)/", "path"), null);
+
+// The systems whose board is read off the whole address, and their employers' several career sites.
+{
+  const { boardFromUrl } = await import("../lib/ats/presets/spain.js");
+  const at = (kind, url) => boardAt(`key 2026 {"url": "${url}", "status": "200"}`, kind, boardFromUrl);
+  assert.equal(at("workday", "https://acme.wd3.myworkdayjobs.com/en-US/Careers/job/Madrid/Dev_R1"), "acme/wd3/Careers");
+  assert.equal(at("workday", "https://acme.wd3.myworkdayjobs.com/robots.txt"), null);
+  assert.equal(at("workday", "https://acme.wd3.myworkdayjobs.com/Internal_Careers"), null, "an internal site");
+  assert.equal(at("avature", "https://acme.avature.net/en_US/careers/JobDetail/1"), "acme.avature.net/careers", "one site whatever the language");
+  assert.equal(at("oracle", "https://acme.wd3.myworkdayjobs.com/Careers"), null, "another system's");
+  assert.deepEqual(optionsFor("workday", "acme/wd3/Careers"), { query: "Spain" });
+  assert.deepEqual(optionsFor("workday", "acme/wd3/Careers", { query: "España" }), { query: "España" });
+  const site = (board, titles, more) => ({ ats: "cornerstone", board, open: titles.length, titles, ...more });
+  const index = [{ ats: "cornerstone", id: "cornerstone:gmv/4:1", title: "Flight Engineer", location: "Vigo, Spain", company: "GMV", slug: "gmv" }];
+  const kept = (list, ...rest) => withoutRepeats(list, ...rest).map(({ board, name, second }) => [board, name, second]);
+  assert.deepEqual(kept([site("gmv/6", ["flight engineer|vigo, spain"])], index), [], "a site that repeats a listed company's board");
+  assert.deepEqual(kept([site("gmv/7", ["data engineer|madrid, spain"])], index), [["gmv/7", "GMV", true]], "one with other postings goes beside it");
+  assert.deepEqual(kept([site("acme/2", ["a|x"]), site("acme/1", ["a|x", "b|x"]), site("acme/3", ["c|x"])]),
+                   [["acme/1", undefined, undefined], ["acme/3", undefined, undefined]], "the widest site first");
+  assert.deepEqual(kept([site("acme/2", ["a|x"]), site("acme/1", ["a|x", "b|x"])], [], new Set(["cornerstone:acme/2"])),
+                   [["acme/2", undefined, undefined]], "the one on file stays before a wider one half of which it repeats");
+  const roche = ["a", "b", "c", "d", "e"].map((title) => ({ ats: "phenom", id: `phenom:roche:${title}`, title, location: "Madrid", company: "Roche", slug: "roche" }));
+  const workday = (titles) => ({ ats: "workday", board: "roche/wd3/ext", open: titles.length, titles });
+  assert.deepEqual(kept([workday(["a|spain", "b|spain", "c|spain", "x|spain", "y|spain"])], roche), [], "a company's postings again, on another ATS");
+  assert.equal(kept([workday(["a|spain", "b|spain"])], roche).length, 1, "two common titles say nothing");
+  assert.equal(boardAt(`k 1 {"url": "https://sandboxacme.avature.net/careers"}`, "avature", boardFromUrl), null, "a sandbox");
+  assert.deepEqual(kept([{ ats: "ashby", board: "a", open: 1, titles: ["a|x"] }, { ats: "ashby", board: "b", open: 1, titles: ["a|x"] }]).length, 2);
+}
+
+// --- Boards read off employers' own websites --------------------------------
+{
+  const sites = await import("../scripts/employer_sites.mjs");
+  const push = (data) => `<script>self.__next_f.push([1,${JSON.stringify(data)}])</script>`;
+  const map = (country) => push('5:["$",{"companies":[{"name":"Acme (antes Foo)","website":"http://www.acme.com/es","group":"AI","summary":"a [b] \\"c\\""},')
+    + push(`{"name":"Den","website":"https://den.vc","group":"Hub"},{"name":"Shop","website":"https://shop.es","group":"Commerce & Retail"},{"name":"No site","group":"AI"}],"places":[{"id":"x","country":"${country}"}]}]`);
+  assert.deepEqual(sites.sotiEmployers(map("es")), [{ name: "Acme", web: "https://www.acme.com/es", careers: null, vetted: true },
+                                                    { name: "Shop", web: "https://shop.es", careers: null, vetted: false }],
+                   "a map's companies, the shops not vouched for, without its hubs and the ones with no website");
+  assert.deepEqual(sites.sotiEmployers(map("pt")), [], "a map of another country gives none");
+  assert.deepEqual(sites.sotiEmployers("<html></html>"), []);
+  assert.deepEqual(sites.radarEmployers([{ nombre: "Beta", dominio: "beta.es", tipo: "producto", enlaces: { empleo: "http://beta.es/jobs" } },
+                                         { nombre: "Shop", dominio: "shop.es", tipo: "no_tech" }]),
+                   [{ name: "Beta", web: "https://beta.es", careers: "https://beta.es/jobs" }]);
+  const named = (name, web) => ({ name, web });
+  assert.deepEqual(sites.notCrawled(
+    [named("Acme", "https://acme.com"), named("Beta", "https://www.beta.es"), named("Beta Spain", "https://beta.es/es"),
+     named("Gamma", "https://gamma.io"), named("Delta", "https://delta.io"), named("Boardless", "https://boardless.com")],
+    { companies: [{ name: "Acme Corp", web: "https://www.acme.com", levels: "acme" }, { name: "Boardless", web: null, levels: "boardless" }] },
+    { acme: {} }, { a: { name: "Gamma Inc", board: "gamma.teamtailor.com" }, b: { name: "D", board: "x", web: "https://delta.io/" } }).map((e) => e.name),
+    ["Beta", "Boardless"], "one per website, but not the ones whose board is crawled already");
+  assert.deepEqual(sites.careersLinks('<a href="/es/unete">Go</a><a href="/team">Trabaja con nosotros</a><a href="/blog">Blog</a>'
+    + '<a href="http://careers.acme.com/x">C</a><a href="https://other.com/jobs">Jobs</a><a href="/jobs.pdf">Jobs</a>', "https://www.acme.com/"),
+    ["https://www.acme.com/es/unete", "https://www.acme.com/team", "https://careers.acme.com/x"]);
+  const pages = { "https://acme.com": '<a href="/empleo">Empleo</a>', "https://acme.com/empleo": '<a href="https://acme.factorialhr.es/">Ofertas</a>',
+                  "https://fund.vc": ["a", "b", "c"].map((s) => `<a href="https://${s}.teamtailor.com/jobs">`).join("") };
+  const read = [];
+  const deps = { ...spain, fetchPage: async (url) => { read.push(url); return pages[url] ?? null; } };
+  assert.deepEqual(await sites.siteBoards(named("Acme", "https://acme.com"), deps), [{ ats: "factorial", board: "acme.factorial.com", region: "global" }],
+                   "the careers page's board, on the one host Factorial's boards share");
+  assert.deepEqual(read, ["https://acme.com", "https://acme.com/empleo"]);
+  assert.deepEqual(await sites.siteBoards(named("Fund", "https://fund.vc"), deps), [], "a portfolio's boards are not its own");
+  assert.deepEqual(await sites.siteBoards({ ...named("Beta", "https://beta.es"), careers: "https://beta.viterbit.site/" }, deps),
+                   [{ ats: "jsonld", board: "beta.viterbit.site/sitemap.xml", region: "global", query: "sitemap;match=^/[^/]+/$" }]);
+  assert.equal(sites.belongs(named("Acme", "https://acme.com"), "jobs.acme.com"), true);
+  assert.equal(sites.belongs(named("Acme", "https://acme.com"), "parent", [{ title: "Engineer", descriptionText: "Join Acme, a Parent company" }]), true);
+  assert.equal(sites.belongs(named("Acme", "https://acme.com"), "parent", [{ title: "Engineer", descriptionText: "Acmeology" }]), false);
+  assert.deepEqual(spain.pageBoards("https://empleo.acme.es/", '<script src="https://assets.viterbit.com/a.js">').map((b) => b.board),
+                   ["empleo.acme.es/sitemap.xml"], "Viterbit on the employer's own domain");
+  for (const home of ["https://www.acme.es/", "https://acme.es/"]) {
+    assert.deepEqual(spain.pageBoards(home, '<script src="https://assets.viterbit.com/a.js"></script><img src="https://assets.bizneo.com/a.png">'), [],
+                     "a widget on the main site is not a board");
+  }
+  assert.deepEqual(spain.pageBoards("https://empleo.acme.com/jobs", '<script src="https://assets.bizneo.com/a.js">').map((b) => `${b.ats}:${b.board}`), ["bizneo:empleo.acme.com"]);
+  assert.deepEqual(spain.pageBoards("https://acme.com/careers", '<iframe src="https://ats.rippling.com/embed/acme/jobs?s=x">').map((b) => `${b.ats}:${b.board}`), ["rippling:acme"]);
+  assert.deepEqual(spain.boardsLinkedFrom('{"url":"https:\\/\\/acme.na.teamtailor.com\\/jobs"}').map((b) => b.board), ["acme.na.teamtailor.com"],
+                   "a link inside a script's JSON");
+}
 
 console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs.length}, fallbacks ok`);
 
@@ -1220,22 +1382,19 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
 
 // --- Cloudflare's challenge and the cloud browser ---------------------------------
 {
-  const { isChallenge, browserbaseEnabled } = await import("../lib/ats/sources/browserbase.js");
+  const { isChallenge, browserEnabled } = await import("../lib/ats/sources/browser-use.js");
   const res = (status, headers) => new Response("", { status, headers });
   assert.ok(isChallenge(res(403, { "cf-mitigated": "challenge" })));
   assert.ok(isChallenge(res(403, { server: "cloudflare", "server-timing": 'chlray;desc="a5dfefc7393b013e"' })));
   assert.ok(!isChallenge(res(403, { server: "cloudflare" })), "a plain Cloudflare 403 is a refusal, not a challenge");
   assert.ok(!isChallenge(res(429, { "cf-mitigated": "challenge" })));
   // Without the key a challenge stays the HTTP 403 it always was.
-  const key = process.env.BROWSERBASE_API_KEY;
-  delete process.env.BROWSERBASE_API_KEY;
-  assert.ok(!browserbaseEnabled());
+  assert.ok(!browserEnabled());
   const saved = globalThis.fetch;
   globalThis.fetch = async () => new Response("<title>Just a moment...</title>", { status: 403, headers: { "cf-mitigated": "challenge" } });
   const { fetchText } = await import("../lib/ats/sources/http.js");
   await assert.rejects(fetchText("https://www.revolut.com/careers/", { allowedHosts: ["www.revolut.com"], retries: 0 }), /HTTP 403/);
   globalThis.fetch = saved;
-  if (key !== undefined) process.env.BROWSERBASE_API_KEY = key;
 }
 
 // --- Undated postings keep the day the index first listed them --------------------
@@ -1320,6 +1479,31 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     "VENDEDOR/A - MÁLAGA": undefined,
   };
   assert.deepEqual(Object.keys(roles).map((t) => titleRoles(t, known)[0]), Object.values(roles));
+}
+
+// --- Titles that name the technology and not the job --------------------------------
+{
+  const { CLASSIFIED, titleRoles } = await import("../api/_classify.js");
+  const titles = {
+    "Kubernetes Containers Specialist": "software-engineer",
+    "Member of Technical Staff, Search": "software-engineer",
+    "¡Únete a nuestro equipo de Java!": "software-engineer",
+    "Head of AI": "software-engineering-manager,data-science-manager",
+    "Rust Engineering Lead - Linux and Open Source": "software-engineering-manager",
+    "Chief Technology Officer (CTO)": "software-engineering-manager",
+    "SOC L2": "security-analyst", "Infraestructura de Clave Pública (PKI)": "security-analyst",
+    "Técnico/a CyberArk": "security-analyst",
+    "DBA SQL Server": "information-technologist", "TÉCNICO/A JUNIOR DE NETWORKING": "information-technologist",
+    "Experto/a en Gobierno del dato": "data-analyst", "PowerBI Specialist": "data-analyst",
+    "ML Researcher": "data-scientist", "Ingenieri@s FPGA": "hardware-engineer",
+    // The technology is where the job is, or what it sells or teaches.
+    "Project Controls Manager - Data Centres": "", "Python Teacher": "", "AI Trainers Network - Greek": "",
+    "Vigilantes Seguridad Monistrol": "", "Clinical Data Coordinator": "", "Head of AI Expansion": "",
+    "Experto de Códigos de Red y Sistemas Eléctricos de Potencia": "",
+    // A title an earlier rule reads keeps its roles.
+    "Kubernetes Engineer": "software-engineer", "Java Project Manager": "project-manager",
+  };
+  assert.deepEqual(Object.fromEntries(Object.keys(titles).map((t) => [t, titleRoles(t, CLASSIFIED).join()])), titles);
 }
 
 // --- Pay in the description, and postings that are not office work -----------------
