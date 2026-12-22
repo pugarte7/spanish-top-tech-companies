@@ -258,6 +258,15 @@ try {
   await app.getByText(/Unable to show jobs/).waitFor();
   assert.equal(await app.locator("#job, .row, #prepare, #layout").count(),0);
   await show({ matches:2, companies:[{ company:"Example", postings:[
+    { id:"successfactors:example:1", rank:1, title:"Engineer", often_asks:"account" },
+    { id:"jsonapi:example:2", rank:2, title:"Developer", often_asks:"captcha" },
+  ] }] });
+  await app.getByText(/usually asks for an account/).waitFor();
+  assert.doesNotMatch(await job.textContent(),/need to sign in/);
+  await mark();
+  await app.getByText(/usually brings up a CAPTCHA/).waitFor();
+  assert(await app.locator("body").evaluate(b => b.scrollWidth <= 320));
+  await show({ matches:2, companies:[{ company:"Example", postings:[
     { id:"workday:example:1", rank:1, title:"Engineer", board_last_read_at:"2026-12-17T01:54:44Z",
       manual_step:"sign_in", location_match:"remote_europe", salary_match:"estimate", years_asked:[0,2],
       keywords:["typescript","javascript","ai","ai-agents","distributed-systems","ci-cd"], conditions:{office_days:1} },

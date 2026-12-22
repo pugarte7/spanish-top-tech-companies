@@ -80,6 +80,8 @@ function warnings(job) {
     (job.board_last_read_at || job.older_than_90_days || job.long_open) && "Confirma que sigue abierta.",
     ["remote_europe", "remote_global"].includes(job.location_match) && "Confirma que admiten trabajar desde España.",
     job.manual_step === "sign_in" && "Hay que iniciar sesión en su portal.",
+    job.often_asks === "account" && "Su portal suele pedir una cuenta.",
+    job.often_asks === "captcha" && "Al enviar suele salir un captcha.",
     job.salary_match === "maximum" && "Solo el máximo llega a lo que pides.",
     (job.salary_match === "estimate" || job.salary_basis === "estimate") &&
       "El sueldo es una referencia de la empresa, no de la oferta.",

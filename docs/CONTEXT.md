@@ -263,6 +263,10 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   left to pass. The buttons and arrow keys work on desktop too.
   Users can review and compare their picks before requesting drafts.
   Submission always requires separate approval.
+- `OFTEN_ASKS` in `api/_postings.js` is the list of systems that usually ask
+  for an account or a CAPTCHA, kept by hand from what `report_application`
+  collects. A system goes in when half or more of its applications met it, and
+  the wording stays "usually". It never filters or reorders.
 - `api/_show.js` decides. Cards go to a client that declares the MCP Apps
   MIME type, in the request or in `initialize`, and to the hosts whose makers
   document that they draw them (Claude, Cowork, ChatGPT). Any other client,

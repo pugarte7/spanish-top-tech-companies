@@ -15,11 +15,23 @@ function currentOwner(job) {
 
 export const successor = key => Object.values(owners).find(o => plainWords(o.previous).replace(/ /g, "") === key)?.name;
 
+// What sending on a system, or on one employer's own site, usually takes from the
+// person, set by hand from report_application: here half or more of the applications of
+// the month to 2026-12-22 met it (SuccessFactors 26 of 39, Phenom 8 of 15, Amazon 5 of 5,
+// iCIMS 5 of 7, Radancy 4 of 5; a CAPTCHA in 16 of Revolut's 22 reports). A habit, never
+// a certainty: it is said before the person chooses, and hides or reorders nothing.
+const OFTEN_ASKS = {
+  successfactors: "account", sfclassic: "account", phenom: "account", amazon: "account",
+  icims: "account", icimsclassic: "account", radancy: "account",
+  "jsonapi:revolut": "captcha",
+};
+
 // Workday exposes the posting publicly but requires the person to sign in
 // to see the actual form. Other portals may reveal this only at read time.
 export function accountStep(job, form) {
-  return job.ats === "workday" || form?.account_required
-    ? { account_required: true, manual_step: "sign_in" } : {};
+  if (job.ats === "workday" || form?.account_required) return { account_required: true, manual_step: "sign_in" };
+  const often = OFTEN_ASKS[job.ats] ?? OFTEN_ASKS[job.id.split(":", 2).join(":")];
+  return often ? { often_asks: often } : {};
 }
 
 const normalized = new WeakMap();
