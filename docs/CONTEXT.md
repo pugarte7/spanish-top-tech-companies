@@ -304,6 +304,10 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   agent refused the tool once for a hidden one. A GET with
   `Accept: text/event-stream`, or with an MCP session or version header, still
   gets the 405 the protocol asks for.
+- That page opens with a part for people, since the link is shared and tapped
+  on phones: what to do, the link with a copy button and the cards. Its one
+  script picks Spanish or English and copies; the policy names it by its hash.
+  The directories' address leaves that part out.
 - `/api/jobs?q=backend&lugar=madrid` (`api/jobs.js`) is that address: five
   jobs in the same `message` a chat without cards gets, cards link included,
   and the link to the next five. `from=directory` leaves out the ad and the cards. It is `noindex`.
