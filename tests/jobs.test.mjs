@@ -1538,6 +1538,9 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     "Project Controls Manager - Data Centres": "", "Python Teacher": "", "AI Trainers Network - Greek": "",
     "Vigilantes Seguridad Monistrol": "", "Clinical Data Coordinator": "", "Head of AI Expansion": "",
     "Experto de Códigos de Red y Sistemas Eléctricos de Potencia": "",
+    // These developers sell.
+    "Senior Business Developer – ServiceNow": "business-development", "AI Sales Developer - UK Market": "sales",
+    "Salesforce Developer": "software-engineer", "Business Central Developer": "software-engineer",
     // A title an earlier rule reads keeps its roles.
     "Kubernetes Engineer": "software-engineer", "Java Project Manager": "project-manager",
   };

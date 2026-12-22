@@ -129,7 +129,9 @@ export const ROLE_TITLES = [
   ["human-resources", /\bhr\b|\bhrbp\b|\bhuman resources\b|\bpeople (partner|operations|ops|business partner|manager|specialist)\b|\brecursos humanos\b|\bpayroll\b|\btalent (management|development|organization|analytics|culture)\b|\bnominas?\b/],
   ["marketing-operations", /\bmarketing (operations|ops|automation)\b/],
   ["marketing", /\bmarketing\b|\bseo\b|\bcontent (manager|writer|strategist)\b|\bbrand (manager|designer|lead)\b|\bcommunications? (manager|lead|specialist)\b/],
-  ["business-development", /\bbusiness development\b|\bpartnerships? (manager|lead|director)\b|\bbdr\b/],
+  // A "Business Developer" or "Sales Developer" sells; the software catch-all below reads any developer.
+  ["sales", /\bsales developers?\b/],
+  ["business-development", /\bbusiness (development|developers?)\b|\bdesarrollador\w* (de )?negocio|\bpartnerships? (manager|lead|director)\b|\bbdr\b/],
   ["bizops-manager", /\b(business|biz) ?operations\b|\bbizops\b|\bstrategy (and |& )?operations\b/],
   ["accountant", /\baccount(ant|ing)\b|\bcontab\w*|\bbookkeeper\b|\bauditor\b|\baudit\b|\bauditoria\b|\btax\b|\bfiscal\b|\bcontroller\b|\bcontrolling\b|\btreasury\b|\btesoreria\b/,
     /\b(it|security|cyber|quality|calidad|clinical|document|consult\w*|sap|engineer|ingenier[oa])\b/],
