@@ -33,7 +33,7 @@ openai["publication"].setdefault("release_notes", "First version in the director
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("plugin.json", json.dumps(manifest, indent=2, ensure_ascii=False))
     z.writestr("mcp.json", json.dumps(servers, indent=2))
-    for path in sorted((plugin / "skills").rglob("*.md")):
+    for path in sorted(p for p in (plugin / "skills").rglob("*") if p.suffix in (".md", ".yaml")):
         name = path.relative_to(plugin).as_posix()
         z.writestr(name, text(name))
     z.write(plugin / "assets/logo.png", "assets/logo.png")

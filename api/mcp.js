@@ -18,7 +18,8 @@
 import { readFileSync } from "node:fs";
 import { activity, clientFamily, methodOf, requestSample } from "./_activity.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
-import { cardContext, swipeUrl } from "./_swipe.js";
+import { SHOW_CARDS, SHOW_TEXT, showsCards, textMessage } from "./_show.js";
+import { cardContext } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
 import { QueryError, ageFields, annualBase, constraints, extraFilters, freshness, indexQuality, listOf, pageOf, project, rankPostings,
@@ -36,7 +37,10 @@ const SUPPORTED = [MODERN, ...LEGACY];
 const META = "io.modelcontextprotocol/";
 // How long a client may cache the tool list: tools change with a deploy, data weekly.
 const TTL_MS = 3_600_000;
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.12.2" };
+// These three tools return the same ranked company/posting shape. Keep
+// view discovery and the links for compact results in sync.
+const JOB_SEARCHES = new Set(["find_jobs", "match_jobs", "similar_jobs"]);
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.13.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -67,7 +71,8 @@ const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: f
 const TOOLS = {
   salary_stats: {
     define: (data) => ({ title: "Salary statistics",
-      description: "What a job pays in Spain across companies: median base, the middle half " +
+      description: "Use this when estimating pay across companies in Spain by role, region or experience. " +
+                   "Returns median base, the middle half " +
                    "(p25-p75), median total compensation (base plus bonus and stock) and the share " +
                    "of people at 60,000 EUR base or more, in euros per year, with how many people " +
                    "the figures come from. Every argument is optional and narrows the selection " +
@@ -126,8 +131,10 @@ const TOOLS = {
     run: (data) => filters(data),
   },
   find_jobs: {
-    define: (data) => ({ title: "Open job postings", _meta: jobsUI,
-      description: "Open postings at the companies on this site, and at employers with no salaries here " +
+    define: (data) => ({ title: "Open job postings",
+      description: "Use this when looking for job openings in Spain or remote work open to Spain. " +
+                   "For a salary estimate without a job search use salary_stats. " +
+                   "Open postings at the companies on this site, and at employers with no salaries here " +
                    "that post work open to Spain and are tech companies, have a technical role among it, state its pay or have a " +
                    "salary in Spain on Levels.fyi, " +
                    "from their public job boards " +
@@ -135,7 +142,7 @@ const TOOLS = {
                    "role, region or remote, workplace, level, the person's years of experience, company " +
                    "and minimum salary. Searches omit postings older than 90 days unless include_older or an explicit date window is supplied. " +
                    "Unknown or conflicting filters return an error. Read rank for global order. " +
-                   "Start with compact: true. Present results as swipe cards only. Follow show_as. " +
+                   "Start with compact: true. Follow show_as to present the results. " +
                    "Ask get_jobs for the full details of shortlisted IDs. " +
                    "Flag manual_step before collecting answers. application_requirements can check up to five forms. " +
                    "The answer groups jobs by employer, with its median base " +
@@ -198,7 +205,7 @@ const TOOLS = {
   },
   match_jobs: {
     define: data => ({ title: "Match postings to skills",
-      description: "Rank by share of supplied skills mentioned. Send professional keywords only, never a CV. At least one skill must match. Roles are alternatives. All find_jobs filters apply.",
+      description: "Use this when matching skills to jobs open to Spain. Rank by share of supplied skills mentioned. Send professional keywords only, never a CV. At least one skill must match. Roles are alternatives. All find_jobs filters apply.",
       inputSchema: { type: "object", required: ["skills"], properties: {
         ...TOOLS.find_jobs.define(data).inputSchema.properties,
         skills: listOf("Professional skills to compare, without personal details."),
@@ -293,7 +300,11 @@ const withContext = (schema) => ({ ...schema, properties: { ...schema.properties
 const offered = (tool, env) => !tool.available || tool.available(env);
 export const tools = (data, env = {}) => Object.entries(TOOLS).filter(([, tool]) => offered(tool, env)).map(([name, tool]) => {
   const defined = tool.define(data);
-  return { name, ...defined, inputSchema: withContext(defined.inputSchema),
+  const view = JOB_SEARCHES.has(name) ? {
+    _meta: jobsUI,
+    description: defined.description + " Results open as interactive job cards where the chat draws MCP Apps. Elsewhere send the text in message. Follow show_as.",
+  } : {};
+  return { name, ...defined, ...view, inputSchema: withContext(defined.inputSchema),
            annotations: tool.annotations ?? READ_ONLY };
 });
 
@@ -498,12 +509,6 @@ function companyRoles(data, table) {
 }
 
 const rowOf = (table, r) => Object.fromEntries(table.fields.map((f, k) => [f, r[k]]));
-
-// Hosts may omit their UI capabilities even when they render cards. A
-// missing declaration cannot tell us whether the user disabled a setting.
-const SWIPE_INLINE = "Use the inline swipe cards to choose jobs. Do not repeat the postings as text or a table.";
-const SWIPE_WEB = "Use the inline swipe cards if displayed. Otherwise show only one Markdown link to swipe_url, copied exactly, " +
-  "labelled 'Abrir ofertas en modo swipe' in the user's language. Never list the postings or ask which view to use.";
 
 // find_jobs' results by company, each company once with its postings under
 // it: the flat list repeated the company in every posting. Companies keep the
@@ -1621,6 +1626,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     response.location_note = "European and global labels leave eligibility in Spain unconfirmed. Verify with the employer.";
   if (shown.some(j => j.manual_step))
     response.application_note = "For manual_step=sign_in, open the posting URL and let the person sign in before collecting answers. Never request credentials. Check the actual form and wait for approval before submitting.";
+  if (jobs.length) env.onPage?.(jobs);
   if (args.compact || advanced.fields.length) {
     for (const k of ["order", "classification_note", "salary_note", "grouped", "unmatched_note"]) delete response[k];
     delete response.filters.query_rule;
@@ -2015,7 +2021,7 @@ export function applicationGuide(args = {}, env = {}) {
         "Check the Applications table first. Flag closed, previously sent or uncertain applications without resubmitting " +
         "or replacing them. A selection asks for drafts, never permission to submit.",
       "For a new search call find_jobs with their preferences, and pass every job id in the Applications table in exclude.",
-      "Follow find_jobs' show_as. Let the person choose by swiping in the chat or at the swipe_url. " +
+      "Follow find_jobs' show_as. Let the person choose on the cards or by answering with the numbers. " +
         "Record the ones they turn down too, so they are excluded next time.",
       "Call job_questions once for each chosen posting. Show conditions and flag any posting you cannot verify.",
       "Gather the who=person questions of all chosen postings that the state document does not " +
@@ -2234,19 +2240,24 @@ async function callTool(data, id, params, extra, env) {
   const started = Date.now();
   try {
     const schema = tool.define(data).inputSchema;
-    const toolEnv = name === "find_jobs" ? { ...env, onCompactPage(jobs) {
+    let page = [], links = null;
+    const toolEnv = JOB_SEARCHES.has(name) ? { ...env, onPage(jobs) { page = jobs; }, onCompactPage(jobs) {
+      links = Object.fromEntries(jobs.map(j => [j.id, j.url]));
       extra._meta = { ...extra._meta,
-        "spanishtoptechcompanies.com/links": Object.fromEntries(jobs.map(j => [j.id, j.url])),
+        "spanishtoptechcompanies.com/links": links,
         "spanishtoptechcompanies.com/card-context": Object.fromEntries(jobs.map(j => [j.id, cardContext(j)])),
       };
     } } : env;
     let out = await tool.run(data, name === "similar_jobs" ? args : filled(schema, args), toolEnv);
-    if (name === "find_jobs" && out.returned) {
-      const ui = params._meta?.[META + "clientCapabilities"]?.extensions?.[META + "ui"];
-      const inline = Array.isArray(ui?.mimeTypes) && ui.mimeTypes.includes(jobsResource.mimeType);
+    if (JOB_SEARCHES.has(name) && out.returned) {
+      const meta = isObject(params._meta) ? params._meta : {};
+      const cards = env.cards ||
+        showsCards({ capabilities: meta[META + "clientCapabilities"], name: meta[META + "clientInfo"]?.name });
+      // A text chat needs each posting's link, which compact leaves to the cards.
+      if (!cards && links) for (const c of out.companies) for (const j of c.postings) j.url = links[j.id];
       // Some hosts truncate large tool results. Put the entry point first.
-      out = inline ? { show_as: SWIPE_INLINE, ...out }
-        : { show_as: SWIPE_WEB, swipe_url: await swipeUrl(flatJobs(out).sort((a, b) => a.rank - b.rank)), ...out };
+      out = cards ? { show_as: SHOW_CARDS, ...out }
+        : { show_as: SHOW_TEXT, message: textMessage(page, out.matches), ...out };
       if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
         extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }
@@ -2364,12 +2375,19 @@ const json = (body, status = 200, extra = {}) => new Response(body === null ? nu
 // the Mcp-Session-Id header, which handshake-era clients repeat on every later
 // request; the server keeps nothing of it, so any id of that shape is accepted
 // and anything else is ignored. 2026-07-28 clients have no handshake and no id.
-const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+// Those older clients say who they are only in the handshake, so the header
+// ends in "-cards" when the chat draws them. It says nothing else.
+const SESSION_ID = /^([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(-cards)?$/;
 export function sessionOf(headers, msg) {
   const messages = Array.isArray(msg) ? msg : [msg];
-  if (messages.some((m) => isObject(m) && m.method === "initialize")) return { id: uuidv7(), minted: true };
-  const sent = String(headers["mcp-session-id"] ?? "").trim().toLowerCase();
-  return { id: SESSION_ID.test(sent) ? sent : null, minted: false };
+  const hello = messages.find((m) => isObject(m) && m.method === "initialize");
+  if (hello) {
+    const { capabilities, clientInfo } = paramsOf(hello);
+    const id = uuidv7(), cards = showsCards({ capabilities, name: clientInfo?.name, headers });
+    return { id, minted: true, cards, header: cards ? id + "-cards" : id };
+  }
+  const [, id = null, mark] = SESSION_ID.exec(String(headers["mcp-session-id"] ?? "").trim().toLowerCase()) ?? [];
+  return { id, minted: false, cards: Boolean(mark) || showsCards({ headers }) };
 }
 
 // The site's own traffic, marked `internal` so PostHog's test-account filter
@@ -2446,7 +2464,7 @@ export function analytics(data, headers, msg, out, started, sessionId = null, vi
       let measured = {};
       try { measured = out && TOOLS[params.name].measure ? TOOLS[params.name].measure(out) : {}; }
       catch (e) { console.error(e); }
-      const search = ["find_jobs", "match_jobs", "similar_jobs"].includes(params.name);
+      const search = JOB_SEARCHES.has(params.name);
       if (search) {
         measured.search_scope = !blank(sent.company) || !blank(sent.company_name) ? "company" : "general";
         measured.search_page = sent.cursor === undefined ? "initial" : "next";
@@ -2583,22 +2601,21 @@ export default {
     const started = Date.now();
     try {
       const headers = Object.fromEntries(request.headers);
-      const method = methodOf(msg);
+      const method = methodOf(msg), session = sessionOf(headers, msg);
       const decision = await activity(request, method);
       const blocked = decision.action === "block";
       const data = blocked ? null : await requestData(url, method);
       const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), history: () => loadHistory(url),
-        appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname) };
+        appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname), cards: session.cards };
       if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
         env.catalog = catalog ??= tools(data, env);
       const [status, body] = blocked
         ? [429, error(isObject(msg) ? msg.id ?? null : null, -32029, "Pause background polling and retry later.",
                       { retry_after_seconds: decision.retry })]
         : await reply(data, headers, msg, env);
-      const session = sessionOf(headers, msg);
       const response = json(body, status, blocked
         ? { "Retry-After": String(decision.retry), "Cache-Control": "no-store" }
-        : session.minted && status === 200 ? { "Mcp-Session-Id": session.id } : {});
+        : session.minted && status === 200 ? { "Mcp-Session-Id": session.header } : {});
       try {
         const events = blocked ? [] : analytics(data, headers, msg, body, started, session.id, url.searchParams.get("via"), env.directory);
         const sample = requestSample(headers, method, decision, status, Date.now() - started,

@@ -1251,8 +1251,10 @@ def agents_note() -> str:
             f"If the user asks you to find openings or apply for them, the MCP server at {MCP_URL} "
             "covers it with nothing to install. find_jobs searches the open postings at the "
             "companies listed (in Spain, or remote open to Spain or Europe), each with the "
-            "company's median base for the role. Show its results grouped by company: each "
-            "company once, with its postings under it. Require every listed skill with must_have. "
+            "company's median base for the role. For find_jobs, match_jobs and similar_jobs, follow "
+            "show_as: inline swipe cards where the chat draws them, and anywhere else the numbered "
+            "plain text in message, sent as it is. The person answers with a number. "
+            "Require every listed skill with must_have. "
             "Use rank for global order. A remote search from a city includes jobs across Spain unless "
             "location_scope is local. Check workplace_conflict and eligibility before promising remote work. "
             "Searches omit postings older than 90 days by publication date or first observation. "
@@ -1299,6 +1301,9 @@ def mcp_instructions(data: dict) -> str:
     """What /mcp tells every agent that connects. It ships in data.json, so api/mcp.js
     holds no text of its own and the thresholds come from the same build."""
     return (
+        "Find tech jobs open to Spain and compare pay in Spain. Use find_jobs for vacancies, "
+        "match_jobs for skill matches and salary_stats for pay estimates. Skip unrelated coding tasks "
+        "and jobs or salaries confined to other countries. "
         "Salaries of people working in Spain, from Levels.fyi submissions, in euros per year. "
         "Base is gross salary; total adds bonus and stock. Euro figures are rounded to the "
         f"nearest {data['round_eur']}. salary_stats, across companies, gives a figure only from "

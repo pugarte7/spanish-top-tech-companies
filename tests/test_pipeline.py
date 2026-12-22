@@ -20,6 +20,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -1371,8 +1372,37 @@ def test_offers_keep_the_first_and_last_day() -> None:
           [(r["first_seen"], r["last_seen"]) for r in rows if r["min"] == "55000"], [("2026-11-07", "2026-11-10")])
 
 
+def test_plugin_distributions() -> None:
+    from mcp_packages import clients_zip
+
+    with tempfile.TemporaryDirectory() as folder:
+        path = pathlib.Path(folder) / "plugin.zip"
+        subprocess.run(["sh", str(ROOT / "scripts/openai_zip.sh"), str(path)], check=True, capture_output=True)
+        with zipfile.ZipFile(path) as upload:
+            check("portal gets only portable plugin files", sorted(upload.namelist()),
+                  ["assets/logo.png", "mcp.json", "plugin.json", "skills/tech-pay-spain/SKILL.md",
+                   "skills/tech-pay-spain/agents/openai.yaml"])
+            remote = json.loads(upload.read("mcp.json"))["mcpServers"]["tech-pay-spain"]
+            check("portal declares anonymous access", remote["extensions"],
+                  {"com.openai": {"auth": {"type": "none"}}})
+            check("portal connects the address without advertising", remote["url"],
+                  "https://spanishtoptechcompanies.com/api/mcp/directory")
+        clients_zip(path)
+        with zipfile.ZipFile(path) as clients:
+            for name in (".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json",
+                         "hermes-plugin/.claude-plugin/plugin.json", "hermes-plugin/.mcp.json",
+                         "hermes-plugin/plugin.json", "gemini-extension.json"):
+                check(f"clients include {name}", clients.read(name), (ROOT / name).read_bytes())
+            check("local Codex uses /mcp without portal auth",
+                  json.loads(clients.read("hermes-plugin/mcp.json"))["mcpServers"]["tech-pay-spain"],
+                  {"type": "streamable-http", "url": "https://spanishtoptechcompanies.com/mcp"})
+            for name in ("skills/tech-pay-spain/SKILL.md", "skills/tech-pay-spain/agents/openai.yaml"):
+                check(f"Gemini and the marketplaces ship the same {name}",
+                      clients.read(name), clients.read("hermes-plugin/" + name))
+
+
 def main() -> int:
-    for test in (test_offers_keep_the_first_and_last_day, test_aggregates_ignore_the_hash_seed, test_location_guard, test_unscoped_classifier,
+    for test in (test_plugin_distributions, test_offers_keep_the_first_and_last_day, test_aggregates_ignore_the_hash_seed, test_location_guard, test_unscoped_classifier,
                  test_purge_runs_even_when_spain_data_exists,
                  test_figures_are_converted_to_euros,
                  test_every_year_is_kept,

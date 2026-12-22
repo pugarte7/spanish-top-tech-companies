@@ -6,22 +6,39 @@ Find tech jobs in Spain, or remote ones open to Spain, and have your agent apply
 
 ## Install
 
-Hermes:
+The plugin connects to the hosted MCP and includes the `tech-pay-spain` skill. No account or API key is required. Pick one client and restart it after installation.
 
+### Codex
+
+```sh
+codex plugin marketplace add pugarte7/spanish-top-tech-companies
+codex plugin add spanish-top-tech-companies@spanish-top-tech-companies
 ```
+
+### Claude Code
+
+```sh
+claude plugin marketplace add pugarte7/spanish-top-tech-companies
+claude plugin install spanish-top-tech-companies@spanish-top-tech-companies
+```
+
+### Gemini CLI
+
+```sh
+gemini extensions install https://github.com/pugarte7/spanish-top-tech-companies
+```
+
+### Hermes
+
+```sh
 hermes plugins install spanish-top-tech-companies
 ```
 
-Claude Code:
+### Other clients
 
-```
-/plugin marketplace add pugarte7/spanish-top-tech-companies
-/plugin install spanish-top-tech-companies@spanish-top-tech-companies
-```
+Add `https://spanishtoptechcompanies.com/mcp` as a remote MCP server without authentication. See the [client guide](../docs/mcp-clients.md) for local installs and direct MCP commands.
 
-No account and no API key. The package holds no code: it connects your agent to the hosted MCP server at `https://spanishtoptechcompanies.com/mcp` and bundles the `tech-pay-spain` skill, which tells the agent how to use it.
-
-Any other agent, ChatGPT included, connects the server alone: add `https://spanishtoptechcompanies.com/mcp` as a custom MCP server, with no authentication. In Hermes that is `hermes mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
+Job searches open as swipe cards in clients that render MCP Apps. Everywhere else, Hermes and WhatsApp included, the matches arrive as a short numbered text with direct links. Answer with the numbers you like and ask for drafts.
 
 ## What to ask
 

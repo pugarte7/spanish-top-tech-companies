@@ -258,14 +258,21 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 
 ### Job search in chat
 
-- Every `find_jobs` page with results opens as swipe cards. Swipe right to
-  select, left to pass. The buttons and arrow keys work on desktop too.
+- Results from `find_jobs`, `match_jobs` and `similar_jobs` open as swipe
+  cards where the chat draws them, and only there. Swipe right to select and
+  left to pass. The buttons and arrow keys work on desktop too.
   Users can review and compare their picks before requesting drafts.
   Submission always requires separate approval.
-- Hosts advertising the MCP Apps MIME type on the request get the inline
-  view. If that capability is missing the result also carries a `swipe_url`
-  for the agent to show when the cards are absent. The structured postings
-  remain available to tools. There is no reliable signal for a disabled UI.
+- `api/_show.js` decides. Cards go to a client that declares the MCP Apps
+  MIME type, in the request or in `initialize`, and to the hosts whose makers
+  document that they draw them (Claude, Cowork, ChatGPT). Any other client,
+  or an unknown one, gets text: `message`, five postings ready for WhatsApp,
+  and each posting's link. A repeated list beats a person who sees nothing.
+  Add a host to that list only with its maker's documentation. Codex is out:
+  OpenAI's docs promise it no cards.
+- Clients of the older protocol say who they are only in `initialize`, so
+  their `Mcp-Session-Id` ends in `-cards` when they draw cards. It holds
+  nothing about the person.
 - The site builder uses the same HTML for `/swipe/` with `web/swipe.js`.
   The bare address previews recent jobs. A link with a fragment resolves
   through `POST /api/swipe` against the current index, in the original order.
