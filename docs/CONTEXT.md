@@ -279,6 +279,10 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   them with nothing installed. On `/mcp` it is a batch with the first 50
   of the search: the page cannot repeat one with filters, a role included. On `/api/jobs` it
   is the same search. `/api/mcp/directory` sends no link: that page offers Olfon.
+- A posting that states no pay gets the company's median for its role in that
+  `message`, worded as what the company pays, with the number of salaries and
+  Levels.fyi as the source. Only for the posting's own role and from two people
+  up: the company's figure over every role, or one person's, stays out.
 - Clients of the older protocol say who they are only in `initialize`, so
   their `Mcp-Session-Id` ends in `-cards` when they draw cards. It holds
   nothing about the person.
