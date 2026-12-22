@@ -118,6 +118,11 @@ const REPORTED = ["teamtailor:avantio.teamtailor.com:8694643"];
  * boards that can be down at once before it is taken for a mistake. */
 const CHECK_MS = 20 * 60_000;
 const MAX_DOWN = 0.05;
+/** A deploy that reads again the boards that looked down waits three minutes at
+ * most: this, and the minute a crawl gives the reads under way. Postings whose
+ * page was not opened by REREAD_TEXTS_MS keep what the board's list says. */
+const REREAD_MINUTES = 2;
+const REREAD_TEXTS_MS = 150_000;
 /** Most application forms read in one run: each is a page in the cloud browser,
  * whose minutes are billed. A posting left over is read the next day. */
 const MAX_FORM_READS = 250;
@@ -387,7 +392,7 @@ export async function crawl(boardsList, data, ats, opts = {}) {
       // A posting the list already places where nobody in Spain could take
       // it is not worth the request for its text: SmartRecruiters' boards of
       // global employers list thousands, read one request at a time.
-      const result = await discoverJobs([item.company], undefined, { wanted: (job) => {
+      const result = await discoverJobs([item.company], undefined, { until: opts.textsUntil, wanted: (job) => {
         const classes = openToSpain(job, location.analyzeLocation);
         return Boolean(classes) && (!item.board.remote || classes.some((c) => SPAIN_CLASSES.has(c)));
       } });
@@ -642,6 +647,35 @@ export async function onlyCurrent(index, companies, data, opts) {
   return stampSeen({ ...index, jobs: sortJobs([...jobs, ...added]) }, index);
 }
 
+/**
+ * For a push deploy: reads again, alone, the boards whose postings are out
+ * because their site looked down, so they need not wait for the next crawl. A
+ * board that fails, or whose newest postings still do not open, stays out.
+ */
+export async function backAgain(index, companies, data, opts) {
+  const shut = index.boards.down ?? {};
+  const boards = companies.filter((company) => shut[boardKey(company)]);
+  if (!boards.length) return index;
+  // A deploy pays for no browser.
+  delete process.env.BROWSER_USE_API_KEY;
+  const { index: read, failures } = await crawl({ companies: boards }, data, await loadAts(),
+    { ...opts, minutes: REREAD_MINUTES, concurrency: boards.length, textsUntil: Date.now() + REREAD_TEXTS_MS });
+  const failed = new Set(failures.map(boardKey));
+  const answered = [...new Set(boards.map(boardKey))].filter((key) => !failed.has(key));
+  const { findDown } = await import("../lib/ats/applyPage.js");
+  const still = await findDown(read, { boards: answered, pauseMs: opts.pause * 1000 });
+  const back = new Set(answered.filter((key) => !still.has(key)));
+  const ids = new Set(index.jobs.map((job) => job.id));
+  const added = read.jobs.filter((job) => back.has(boardOf(job)) && !ids.has(job.id));
+  log(`${back.size} of ${failed.size + answered.length} boards that looked down read again, ${added.length} postings back`);
+  for (const f of failures) log(`  still out: ${f.company} (${boardKey(f)}) ${f.code}`);
+  for (const [key, why] of still) log(`  still out: ${key} ${why}`);
+  const { down: _, ...rest } = index.boards;
+  const down = Object.fromEntries(Object.entries(shut).filter(([key]) => !back.has(key)));
+  return stampSeen({ ...index, boards: { ...rest, ...(Object.keys(down).length && { down }) },
+                     jobs: sortJobs([...index.jobs, ...added]) }, index);
+}
+
 /** Without the postings of `ids` that nobody can open any more; the rest of their boards stays. */
 export async function withoutClosed(index, ids, opts) {
   const { findDown } = await import("../lib/ats/applyPage.js");
@@ -850,10 +884,16 @@ async function main() {
     const prior = await previous(opts.previous);
     const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (reused) {
-      let kept = await onlyOpen(withoutTests(reused), opts);
+      let kept = withoutTests(reused);
+      const listed = () => [JSON.parse(readFileSync(opts.boards, "utf8")).companies, JSON.parse(readFileSync(opts.data, "utf8"))];
       try {
-        const { companies } = JSON.parse(readFileSync(opts.boards, "utf8"));
-        kept = await onlyCurrent(kept, companies, JSON.parse(readFileSync(opts.data, "utf8")), opts);
+        kept = await backAgain(kept, ...listed(), opts);
+      } catch (error) {
+        log(`boards that looked down not read again: ${error.message}`);
+      }
+      kept = await onlyOpen(kept, opts);
+      try {
+        kept = await onlyCurrent(kept, ...listed(), opts);
       } catch (error) {
         log(`boards that changed not looked at: ${error.message}`);
       }
