@@ -393,6 +393,22 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   posting is asked for, and the name to trust is the ATS's.
 - Bizneo and Viterbit serve a board on the employer's own subdomain, known by
   their assets' host. On the main site the same mark is only a widget.
+- Workday, Oracle, Cornerstone, Avature, Jobvite, SuccessFactors, Bizneo and
+  Viterbit are read off Common Crawl by the whole address (`in: "url"`,
+  `boardAt()`), since the board is more than one word of it. Workday is asked
+  for "Spain" only. A multinational has several career sites there, often with
+  the same postings: `withoutRepeats()` keeps a site when most of its postings
+  are on none before it, and compares with production's `jobs.json` for the
+  companies listed. It also drops a board, on any ATS, when most of its titles
+  are already one company's there. Only a technical posting lets a new employer
+  in on these systems: stated pay alone let in clothes shops. Hitachi's one
+  site mixes Energy, listed on its own board, with Rail, so it is struck. iCIMS is left out while its career sites are down. JOIN
+  has no adapter: its employers in Spain are small firms, few of them hiring
+  for technical roles. Manatal and Comeet have none either, not measured.
+- `"second": true` in `remote-boards.json` puts a board beside the one a
+  listed company already has. `remote_boards.mjs` sets it for another career
+  site with other postings; on another ATS it is set by hand.
+- Levels.fyi is asked about `MAX_ASKED` boards a run; the rest wait.
 - Lever refuses Common Crawl's robot, so its boards come from the older
   indexes in `OLDER`; Ashby's and Greenhouse's are read there too. The European
   Greenhouse answers at the same API; Lever's is asked when the other says 404.

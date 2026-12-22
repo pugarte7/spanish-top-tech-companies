@@ -5,7 +5,8 @@ name: remote boards
 # crawl can read, beyond the companies with salaries here.
 # scripts/remote_boards.mjs takes every board Common Crawl's index names on
 # Greenhouse, Ashby, Lever, Teamtailor, SmartRecruiters, Recruitee, BambooHR,
-# Personio, Pinpoint, Rippling, Gem and Factorial and reads each one, for at
+# Personio, Pinpoint, Rippling, Gem, Factorial, Workday, Oracle, Cornerstone,
+# Avature, Jobvite, SuccessFactors, Bizneo and Viterbit and reads each one, for at
 # most 315 minutes: an ATS not finished by then goes on from another place
 # next time. Before it, scripts/employer_sites.mjs opens the website of every
 # employer in Spain that soti.house's maps and Spain Tech Radar name and takes
@@ -18,7 +19,7 @@ name: remote boards
 # the new boards.
 #
 # Levels.fyi is asked only about boards not judged in the last 90 days
-# (data/remote-boards-none.json), a handful per run. A refusal opens
+# (data/remote-boards-none.json), at most MAX_ASKED per run. A refusal opens
 # "Refresh paused", the same issue refresh.yml opens and waits on, and this
 # workflow skips while it is open too: it is the same account.
 #

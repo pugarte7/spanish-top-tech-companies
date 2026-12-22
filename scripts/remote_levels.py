@@ -58,6 +58,9 @@ NONE = ROOT / "data" / "remote-boards-none.json"
 CANDIDATES = ROOT / ".cache" / "remote" / "candidates.json"
 
 RECHECK_DAYS = 90
+# Boards Levels.fyi is asked about in one run, four requests or so each: the
+# rest wait for the next. It is the account the salaries come through.
+MAX_ASKED = 60
 # A board that has shown no posting open to Spain for this long, or none
 # stating pay when that is why it is here, leaves the crawl.
 DROP_DAYS = 45
@@ -78,7 +81,7 @@ def flat(text: str) -> str:
 
 def board_name(board: str) -> str:
     """The employer's part of a board: some ATS's is a host name."""
-    name = board.lower()
+    name = board.lower().split("/")[0]
     for suffix in (".teamtailor.com", ".pinpointhq.com", ".factorial.com"):
         name = name.removesuffix(suffix)
     return name
@@ -266,6 +269,8 @@ def decide(candidates: dict, kept: dict, none: dict, today: str, lookup, named=N
     the rest of the candidates as they were. `named` gives a new entry its
     name, published_name() in a run; a board's own words without it."""
     def name_of(candidate: dict) -> str:
+        if candidate.get("second"):
+            return candidate["name"]
         return (named(candidate) if named else None) or plain_name(candidate.get("name")) or pretty(candidate["board"])
 
     def way_in(candidate: dict) -> str | None:
@@ -277,10 +282,11 @@ def decide(candidates: dict, kept: dict, none: dict, today: str, lookup, named=N
         return "tech" if candidate.get("tech") else None
 
     def entry(candidate: dict, name: str, **more) -> dict:
-        kept_fields = ("query", "region", "country", "web")
+        kept_fields = ("query", "region", "country", "web", "levels", "second")
         return {"name": name, "ats": candidate["ats"], "board": candidate["board"],
                 **{f: candidate[f] for f in kept_fields if candidate.get(f)}, **more, "seen": today}
 
+    asked = 0
     report = {"seen": 0, "added": [], "dropped": [], "unread": 0, "blocked": False}
     day = lib.parse_date(today)
     for candidate in candidates.get("boards", []):
@@ -298,9 +304,10 @@ def decide(candidates: dict, kept: dict, none: dict, today: str, lookup, named=N
         recent = bool(checked and (day - checked).days < RECHECK_DAYS)
         # Stated pay or the directory's word is enough: Levels.fyi is asked only about the rest.
         way = way_in(candidate)
-        ask_levels = not recent and way not in ("pay", "vetted")
+        ask_levels = not recent and way not in ("pay", "vetted") and not candidate.get("second")
         found = None if ask_levels else {}
-        if ask_levels and not report["blocked"]:
+        if ask_levels and not report["blocked"] and asked < MAX_ASKED:
+            asked += 1
             try:
                 found = lookup(candidate)
             except fs.Blocked:
