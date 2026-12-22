@@ -1775,6 +1775,10 @@ export async function jobQuestions(data, args = {}, env = {}) {
     // (64 such calls in the week to 2026-12-12): when its board is still read, say what
     // that means and what the company has open now.
     const board = splitId(id)?.slice(0, 2).join(":");
+    if (index.boards?.down?.[board])
+      throw new QueryError(`'${id}' is not in the index of ${index.generated_at ?? "today"} because its application site ` +
+        "is down, so nobody can apply there now. It comes back to the index by itself when the site answers, " +
+        "if it is still open.", "not_found");
     const same = board ? index.jobs.filter((j) => isObject(j) && typeof j.id === "string" && j.id.startsWith(`${board}:`)) : [];
     throw new QueryError(`no job '${id}' in the index of ${index.generated_at ?? "today"}; ids come ` +
       "from find_jobs, and a posting that closed leaves the index" + (same.length
