@@ -568,6 +568,32 @@ function closeNames(listed, name) {
   return scored.slice(0, 5).map(([, , n]) => n);
 }
 
+// What a query word nobody writes was probably meant to be: a known technology,
+// a synonym or a word of five titles or more, one slip away, or two in a word of
+// eight letters. Two letters swapped are one slip ("pyhton").
+const TITLE_WORDS = new WeakMap();
+const TITLE_WORD_MIN = 5;
+function closeWords(list, term) {
+  if (term.length < 5 || term.includes(" ")) return [];
+  if (!TITLE_WORDS.has(list)) {
+    const counts = new Map();
+    for (const { title } of list) for (const w of new Set(title.split(" "))) counts.set(w, (counts.get(w) ?? 0) + 1);
+    const known = new Set([...[...KEYWORD_FORMS.values()].flat(), ...SYNONYM_OF.keys()].filter((w) => !w.includes(" ")));
+    TITLE_WORDS.set(list, new Map([...new Set([...known, ...counts.keys()])]
+      .filter((w) => w.length >= 4 && (counts.get(w) >= TITLE_WORD_MIN || (known.has(w) && keywordOf(w))))
+      .map((w) => [w, counts.get(w) ?? 0])));
+  }
+  const swapped = new Set(Array.from({ length: term.length - 1 }, (_, i) =>
+    term.slice(0, i) + term[i + 1] + term[i] + term.slice(i + 2)));
+  const slack = term.length >= 8 ? 2 : 1;
+  return [...TITLE_WORDS.get(list)]
+    .filter(([w]) => Math.abs(w.length - term.length) <= slack)
+    .map(([w, n]) => [swapped.has(w) ? 1 : distance(term, w), -n, w])
+    .filter(([d]) => d <= slack)
+    .sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2].localeCompare(q[2]))
+    .slice(0, 3).map(([, , w]) => w);
+}
+
 // Listed companies whose name starts with the other's as whole words: BBVA and
 // BBVA Technology, CaixaBank and CaixaBank Tech, IBM and IBM Research. Levels.fyi
 // keeps a subsidiary or a local branch on a page of its own, and so does the
@@ -1186,12 +1212,17 @@ function noMatch({ data, index, args, filtersSet, pass, withTerms, dropped, empl
           : close.length ? ` Close names in the index: ${close.join(", ")}.` : "");
     }
   }
-  if (dropped.query && !pass({ ...filtersSet, ...ALL_NEUTRAL, terms: filtersSet.terms, tellingTerms: filtersSet.tellingTerms }).results.length)
-    advice.query_note = "No posting in today's index names these words. query matches a posting's " +
+  if (dropped.query && !pass({ ...filtersSet, ...ALL_NEUTRAL, terms: filtersSet.terms, tellingTerms: filtersSet.tellingTerms }).results.length) {
+    const close = filtersSet.terms.filter((t) => !t.at.some(Boolean))
+      .map(({ term }) => ({ word: term, close: closeWords(list, term) })).filter((t) => t.close.length);
+    if (close.length) advice.query_suggestions = close;
+    advice.query_note = (close.length ? `Close words in the index: ${close.map((t) => `${t.close.join(", ")} (for ${t.word})`).join("; ")}. ` : "") +
+      "No posting in today's index names these words. query matches a posting's " +
       "title, company, department and location, and the keywords read from its description (skills, " +
       "tools, industries and spoken languages from a fixed list; each result's keywords shows them). " +
       "A word outside that list is looked for in the title only: try a broader word, or search by " +
       "role (role: frontend) and read the descriptions with job_questions.";
+  }
   return { no_match: advice };
 }
 
