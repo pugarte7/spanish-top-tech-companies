@@ -119,7 +119,9 @@ data "aws_cloudfront_origin_request_policy" "all_but_host" {
 }
 
 # The JSON and the pages are for anyone to read from any page. Two years of
-# HTTPS only, as before.
+# HTTPS only, as before. No other site may put a page in a frame, where a click
+# could be stolen. The policy names no script source: the pages have inline
+# scripts and PostHog's. /swipe/ sends no referrer, by its own meta tag.
 resource "aws_cloudfront_response_headers_policy" "site" {
   name = "stc-site"
   cors_config {
@@ -140,13 +142,27 @@ resource "aws_cloudfront_response_headers_policy" "site" {
       access_control_max_age_sec = 63072000
       override                   = true
     }
+    content_type_options {
+      override = true
+    }
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+    content_security_policy {
+      content_security_policy = "frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+      override                = true
+    }
   }
 }
 
-# The function writes its own CORS headers.
+# The function writes its own CORS headers, and /mcp its own content policy.
 resource "aws_cloudfront_response_headers_policy" "function" {
   name = "stc-function"
   security_headers_config {
+    content_type_options {
+      override = true
+    }
     strict_transport_security {
       access_control_max_age_sec = 63072000
       override                   = true

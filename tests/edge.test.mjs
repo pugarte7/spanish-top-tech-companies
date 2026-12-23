@@ -305,3 +305,12 @@ test("shared-board aliases resolve in order in short links and portable batches"
       [["Second Brand", aliases[0].id], ["Other", b.id]]);
   }
 });
+
+test("the site's pages carry their security headers, and /mcp keeps its own policy", () => {
+  const edge = readFileSync(new URL("../ops/aws/edge.tf", import.meta.url), "utf8");
+  const policy = name => edge.split(`"aws_cloudfront_response_headers_policy" "${name}" {`)[1].split("\n}\n")[0];
+  for (const block of ["strict_transport_security {", "content_type_options {", "referrer_policy {", "frame-ancestors 'self'"])
+    assert.ok(policy("site").includes(block), block);
+  assert.ok(policy("function").includes("content_type_options {"));
+  assert.ok(!policy("function").includes("content_security_policy"), "it would replace the one api/_open.js sends");
+});
