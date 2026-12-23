@@ -427,7 +427,11 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   on `vercel.json`'s schedule), since GitHub starts its own schedules hours
   late. A run crawls unless production's `jobs.json` is under
   `JOBS_REUSE_HOURS` old: 36 for a push, 12 for GitHub's schedule, which is
-  the fallback, and 1 for a dispatch.
+  the fallback, and 1 for a dispatch. The crawl is a job of its own, with its
+  own queue, so a push deploys while it reads. The deploy job takes its index
+  as an artifact and builds from `main` as it is by then. GitHub keeps one
+  run waiting per queue: a push that arrives while a crawl's deploy waits for
+  another deploy takes its place, and that index waits for the next crawl.
 - A host answering 402/403/405/429/503 or 5xx is throttling: its boards are
   retried with backoff and after five refusals in a row the host is left for
   the run. A board that still fails keeps its postings from production's
