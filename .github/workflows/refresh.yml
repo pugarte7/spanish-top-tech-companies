@@ -99,7 +99,7 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$DATA_DEPLOY_KEY" > ~/.ssh/data_key
           chmod 600 ~/.ssh/data_key
-          ssh-keyscan -q github.com >> ~/.ssh/known_hosts
+          cat .github/known_hosts >> ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/data_key -o IdentitiesOnly=yes"
           echo "GIT_SSH_COMMAND=$GIT_SSH_COMMAND" >> "$GITHUB_ENV"
           bash scripts/private_data.sh pull >> "$RUN_LOG" 2>&1 \

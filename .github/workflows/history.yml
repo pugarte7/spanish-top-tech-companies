@@ -49,7 +49,7 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$DATA_DEPLOY_KEY" > ~/.ssh/data_key
           chmod 600 ~/.ssh/data_key
-          ssh-keyscan -q github.com >> ~/.ssh/known_hosts
+          cat .github/known_hosts >> ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/data_key -o IdentitiesOnly=yes"
           export STC_DATA="$RUNNER_TEMP/data/website/companies.csv"
           # What the failed steps printed is public already; kept because it expires.
