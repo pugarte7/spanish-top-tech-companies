@@ -25,4 +25,25 @@ Eightfold and Oracle boards carry two values each, `host/domain`
 locations and the caller decides what is in Spain. Neither publishes its
 application form, so `job_questions` returns their apply URL.
 
+## Adding a job board system
+
+1. Write `sources/<name>.js` exporting an adapter. `sources/pinpoint.js` is a
+   short one to copy: `kind`, `listUrl`, `boardUrl`, `listJobs` (the postings,
+   through `normalizePublicJob`), `verifyBoard`, `probeUrls` and
+   `boardFromUrl` (the board an address names, or null).
+2. Read only through `sources/http.js`, naming the hosts in `allowedHosts`:
+   it spaces the requests, retries and says who is asking.
+3. Keep each posting's place and way of working as the board gives them, and
+   leave out what it does not say. No label is better than a wrong one.
+4. Add it to `ADAPTERS` in `sources/registry.js` and to the systems
+   `CompanySchema` takes in `domain/campaign.js`.
+5. Give it a form reader in `FORMS` (`api/_forms.js`), or one that says the
+   form cannot be read. `tests/forms.test.mjs` fails without it.
+6. Test it over a stubbed fetch in `tests/readers.test.mjs`, with an answer cut
+   down from a real one and no person's name in it.
+7. Try it on one real board, then add the board to `data/careers.json`.
+
+Only public job boards, read as any visitor could. A captcha or a sign-in is
+where a reader stops.
+
 MIT licensed; see LICENSE in this folder.

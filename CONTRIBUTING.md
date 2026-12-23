@@ -12,18 +12,28 @@ Use [**Add a company**](../../issues/new?template=add-company.yml). Fill the for
 
 ## 2. Open a pull request
 
-Pull requests are welcome for the code, the checks and the docs. The salaries themselves are not in the repository: they are one row per person, so they live in a private `companies.csv` on the maintainer's machine (`lib.DATA`, or wherever `STC_DATA` points), and only aggregates are published, in the site's `data/`. The rest of this section is for whoever holds that file.
-
-All the data is that one file: one row per salary, with the company's own columns repeated on each of its rows. A company is on file while it has any salary on file; the site's `data/` is generated from it, and publishes a company only once it has a LinkedIn page or a website and five submissions on Levels.fyi worldwide over every role (see [METHODOLOGY.md](METHODOLOGY.md#which-companies-are-on-the-list)). A `Name,linkedin_id` row with the salary columns empty is how one is added by hand.
-
-Every row is **one person in Spain, in any job family, at any seniority**, paid whatever they are paid — the website covers every role, so juniors and other roles belong in it. What a company calls the level does not matter. [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server) explains which salaries count.
+Pull requests are welcome for the code, the checks and the docs. The salaries themselves are not in the repository: they are one row per person, so they live in a private `companies.csv` on the maintainer's machine (`lib.DATA`, or wherever `STC_DATA` points), and only aggregates are published, in the site's `data/`. [The private salaries file](#the-private-salaries-file) is for whoever holds that file.
 
 ```bash
 git clone https://github.com/pugarte7/spanish-top-tech-companies
 cd spanish-top-tech-companies
 ```
 
-Nothing to install. The scripts use plain Python 3.9 or newer.
+The Python scripts need nothing but Python 3.9 or newer. The MCP server, the job boards and their tests need Node 22:
+
+```bash
+npm ci
+npm test                 # builds the site and runs every test that needs no browser
+npm test -- search       # only the tests with "search" in the name
+```
+
+Neither needs the private file or any key. A good first change is a job board the crawl does not read yet: [lib/ats/README.md](lib/ats/README.md#adding-a-job-board-system) says what it takes.
+
+### The private salaries file
+
+All the data is that one file: one row per salary, with the company's own columns repeated on each of its rows. A company is on file while it has any salary on file; the site's `data/` is generated from it, and publishes a company only once it has a LinkedIn page or a website and five submissions on Levels.fyi worldwide over every role (see [METHODOLOGY.md](METHODOLOGY.md#which-companies-are-on-the-list)). A `Name,linkedin_id` row with the salary columns empty is how one is added by hand.
+
+Every row is **one person in Spain, in any job family, at any seniority**, paid whatever they are paid — the website covers every role, so juniors and other roles belong in it. What a company calls the level does not matter. [METHODOLOGY.md](METHODOLOGY.md#the-website-and-the-mcp-server) explains which salaries count.
 
 **A new salary for a company already listed:** copy one of its rows and change the entry columns below — `role` (required; `software-engineer`, `data-scientist`… the taxonomy's slug), `base`, `total`, `years_experience`, `city`, `reported`, `source`, `source_url`, `date` — and any of `title`, `specialization`, `level`, `work_arrangement`, `employment_type`, `bonus`, `stock`, `currency`, `perspective` and `notes` you actually know.
 
@@ -109,12 +119,14 @@ The details themselves come from Levels.fyi, which gets some of them wrong (it l
 ### Before you push
 
 ```bash
-python3 tests/test_pipeline.py   # regressions we have actually shipped
+npm test                         # what CI runs, but for the browser
 python3 scripts/validate.py      # must pass
 python3 scripts/site.py --refresh  # rewrites data/ and builds the site
 ```
 
-Label the pull request `patch` (fixes, copy, data, tooling), `minor` (something new and visible) or `major` (breaks whoever reads `data/`, the API or the MCP tools): merging it publishes a release named after its title.
+The last two need the private file: without it, `npm test` is enough.
+
+Label the pull request `patch` (fixes, copy, data, tooling), `minor` (something new and visible) or `major` (breaks whoever reads `data/`, the API or the MCP tools): its title becomes a line of the week's release notes. From a fork you cannot set labels: say in the description which one fits.
 
 Commit the regenerated `data/`, never `companies.csv`: it is private and git ignores it. CI has no data, so it runs the tests and builds the site from `data/`; `validate.py` and `site.py --refresh` run wherever the file is, and in the weekly refresh.
 
