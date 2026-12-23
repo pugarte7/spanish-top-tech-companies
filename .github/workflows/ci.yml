@@ -55,6 +55,10 @@ jobs:
       - name: Site builds and /mcp answers
         run: python3 scripts/site.py && node tests/mcp.test.mjs
 
+      # A change of shape here breaks whoever reads /api/v1/.
+      - name: Published JSON follows its schemas
+        run: node tests/schema.test.mjs
+
       - name: MCP activity and discovery
         run: node --test tests/mcp-activity.test.mjs tests/calls.test.mjs
 

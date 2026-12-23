@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spanishtoptechcompanies.com/api/v1/schema/data.json",
+  "title": "Salary aggregates",
+  "description": "/api/v1/data.json: salaries in Spain by role, region and years. Every cell holds min_group people or more.",
+  "type": "object",
+  "properties": {
+    "generated": {
+      "type": "string"
+    },
+    "data_as_of": {
+      "type": "string"
+    },
+    "reported": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "median": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "median"
+      ]
+    },
+    "min_base": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "min_group": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "min_ranked": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "min_global": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "quartile_min": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "round_eur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "threshold": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hist": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "high": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "low",
+        "high",
+        "step"
+      ]
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      }
+    },
+    "years": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "regions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "en": {
+            "type": "string"
+          },
+          "es": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "en",
+          "es"
+        ]
+      }
+    },
+    "companies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "web": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "levels": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkedin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "cells": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "People behind the figures."
+          },
+          "median": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Gross base a year in euros, rounded."
+          },
+          "p25": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null under quartile_min people."
+          },
+          "p75": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null under quartile_min people."
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Median with bonus and stock."
+          },
+          "share": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Share of people at the threshold or over."
+          },
+          "hist": {
+            "type": "array",
+            "items": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "description": "People in each step of the top-level hist. null hides a count too small to publish."
+          }
+        },
+        "required": [
+          "n",
+          "median",
+          "p25",
+          "p75"
+        ]
+      },
+      "description": "Keyed role|region|years, an empty part being all of them."
+    },
+    "company_cells": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "c": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Place in companies."
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "People behind the figures."
+            },
+            "median": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Gross base a year in euros, rounded."
+            },
+            "p25": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "null under quartile_min people."
+            },
+            "p75": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "null under quartile_min people."
+            },
+            "total": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Median with bonus and stock."
+            },
+            "share": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Share of people at the threshold or over."
+            }
+          },
+          "required": [
+            "c",
+            "n",
+            "median"
+          ]
+        }
+      },
+      "description": "Keyed like cells."
+    },
+    "employers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    "instructions": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "generated",
+    "data_as_of",
+    "min_group",
+    "quartile_min",
+    "threshold",
+    "roles",
+    "years",
+    "regions",
+    "companies",
+    "cells",
+    "company_cells"
+  ]
+}

@@ -1158,6 +1158,8 @@ def main(argv: list[str]) -> int:
         (OUT / lang / "legal" / "index.html").write_text(legal_page(lang), encoding="utf-8")
     (OUT / "index.html").write_text(root_page(data), encoding="utf-8")
     write_guides()
+    # What the files of /api/v1/ hold, for whoever reads them (tests/schema.test.mjs).
+    shutil.copytree(lib.ROOT / "schemas" / "v1", OUT / "api" / "v1" / "schema")
     (OUT / "sitemap.xml").write_text(sitemap(static_pages(data)), encoding="utf-8")
     (OUT / f"{indexnow.KEY}.txt").write_text(indexnow.KEY, encoding="utf-8")
     (OUT / "robots.txt").write_text(
@@ -1383,6 +1385,7 @@ more submissions on Levels.fyi from anywhere in the world over every role.
 - [Salary aggregates for agents (markdown)]({SITE}/llms-full.txt): national, per role, region, experience and the best-paying companies
 - [Salary aggregates (JSON)]({SITE}/api/v1/data.json): `cells["role|region|years"]` (empty part = all) gives n, median, p25, p75 (null under {data['quartile_min']} people), total, share at 60k+; `company_cells` the same per company from {data['min_group']} people, `c` indexing `companies`
 - [Company salaries by selection (JSON)]({SITE}/api/v1/company-cells.json): keyed like `cells`, every company with data down to one salary, rows in `fields` order (`c` indexing data.json's `companies`); what the MCP server's company tools read
+- [JSON Schemas]({SITE}/api/v1/schema/jobs.json): what each of these files holds, at `/api/v1/schema/` and the file's name (`jobs.json`, `jobs-summary.json`, `boards.json`, `data.json`, `company-cells.json`)
 
 ## Tools
 

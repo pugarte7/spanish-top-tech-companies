@@ -116,6 +116,8 @@ python3 scripts/site.py --refresh  # rewrites data/ and builds the site
 
 Label the pull request `patch` (fixes, copy, data, tooling), `minor` (something new and visible) or `major` (breaks whoever reads `data/`, the API or the MCP tools): merging it publishes a release named after its title.
 
+A change to the shape of a file in `/api/v1/` changes its schema in `schemas/v1/` too, or `tests/schema.test.mjs` fails.
+
 Commit the regenerated `data/`, never `companies.csv`: it is private and git ignores it. CI has no data, so it runs the tests and builds the site from `data/`; `validate.py` and `site.py --refresh` run wherever the file is, and in the weekly refresh.
 
 ## What makes a submission usable
