@@ -280,7 +280,7 @@ export function entry(job, board, slug, location, known = new Set()) {
  * the title. "Test Lead", "Engineer in Test" and "Banco de Prueba" are jobs,
  * and SandboxAQ and The Sandbox employers. */
 const SANDBOX = /^(?!the\W*sandbox).*[a-z].*sandbox\W*\d*$/i;
-const TEST_TITLE = new RegExp(["^\\W*(?:my )?test(?: job| posting|\\W*\\d*$)", "^\\W*template job description\\b", "\\btpl_",
+const TEST_TITLE = new RegExp(["^\\W*(?:my )?test(?: job| posting|\\W*\\d*$)", "^\\W*template job description\\b", "\\benter (?:display )?job title\\b", "\\btpl_",
   "^\\W*prueba\\b(?! de\\b)", "(?<!\\bde )\\bprueba\\W*\\d*$", "\\b(?:do not apply|no inscribirse)\\b"].join("|"), "i");
 export const isTest = ({ title, company, id }) =>
   SANDBOX.test(company) || SANDBOX.test(id.split(":")[1]) || TEST_TITLE.test(title);
