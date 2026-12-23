@@ -1707,7 +1707,11 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["Barcelona VE, Anzoátegui, Venezuela", []], ["Heroica Puebla de Zaragoza, Mexico", []], ["Santiago; Madrid", ["MD"]],
     ["Santiago de Compostela, Spain", ["GA"]], ["San Francisco, CA", []], ["Madrid; C/Raimundo Fernandez Villaverde, Spain", ["MD"]],
     ["Vila Real; Barcelona", ["CT"]], ["Atlanta, Georgia, United States,Barcelona", ["CT"]], ["Andorra, AD700, Spain", []],
-    ["Mieres, Spain", []], ["Spain", []], ["Durango, Mexico", []],
+    ["Mieres, Spain", []], ["Spain", []],
+    // A postal code, a list with ">", a short form and places that are no municipality.
+    ["Benjamín Outram 1, 28918 LEGANES, Spain", ["MD"]], ["Rio Jubia 116, 15404 FERROL, Spain", ["GA"]], ["Berroa 19 Pt. Baja, Local 9, 31192 ARANGUREN, Spain", ["NC"]],
+    ["Main St 5, 28918 Springfield, United States", []], ["Building 99123, Spain", []], ["WEMEA > Spain > Viladecans", ["CT"]],
+    ["S.Sebastian De Los Reyes, Spain", ["MD"]], ["El Puerto Sta Maria, Spain", ["AN"]], ["Port d'Alcudia, Spain", ["IB"]], ["Orcoyen, Spain", ["NC"]], ["Durango, Mexico", []],
   ]) assert.deepEqual(regionsOf(place), codes, place);
   assert.deepEqual(regionsOf("Leganés"), [], "a bare town may be anywhere");
   assert.deepEqual(regionsOf("Leganés", ["spain"]), ["MD"]);
