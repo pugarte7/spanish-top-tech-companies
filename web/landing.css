@@ -85,9 +85,10 @@ mark { background: none; color: var(--accent); }
 .stats div { flex: 1 1 0; min-width: 0; padding: 0 8px; }
 .stats b { display: block; font-size: clamp(24px, 4.5vw, 34px); font-weight: 500; letter-spacing: -.02em;
            line-height: 1.1; font-variant-numeric: tabular-nums; }
-.stats span { font-size: 13px; color: var(--grey); }
-.index-date { display: block; margin-top: 10px; font-size: 13px; color: var(--grey); }
-.index-date[hidden] { display: none; }
+.stats span { display: block; margin-top: 6px; font-size: 13px; line-height: 1.35; color: var(--grey); text-wrap: balance; }
+/* Its line is kept while the date is read, so nothing below it moves. */
+.index-date { display: block; min-height: 1.4em; margin-top: 28px; font-size: 13px; line-height: 1.4; color: var(--grey); }
+.index-date[hidden] { visibility: hidden; }
 .stats b i { font-style: normal; display: inline-block; }
 .stats b i.roll { animation: roll 380ms var(--ease); }
 @keyframes roll { from { transform: translateY(.45em); opacity: 0; } }

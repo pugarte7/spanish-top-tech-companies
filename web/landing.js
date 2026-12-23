@@ -105,9 +105,9 @@ async function slow() {
     show("postings", jobs.postings); show("companies", jobs.companies);
     const stamp = document.querySelector(".index-date");
     if (stamp && Number.isFinite(Date.parse(jobs.generated_at))) {
-      const date = new Date(jobs.generated_at).toLocaleDateString(LANG, { dateStyle: "medium", timeZone: "Europe/Madrid" });
+      const date = new Date(jobs.generated_at).toLocaleDateString(LANG, { day: "numeric", month: "long", timeZone: "Europe/Madrid" });
       stamp.dateTime = jobs.generated_at;
-      stamp.textContent = (LANG === "es" ? "Fecha del índice · " : "Index date · ") + date;
+      stamp.textContent = (LANG === "es" ? "Ofertas actualizadas el " : "Postings updated on ") + date;
       stamp.hidden = false;
     }
   } catch { /* the index is written after the build: none on a local one */ }
