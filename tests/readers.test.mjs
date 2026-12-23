@@ -140,6 +140,11 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
   assert.equal(structuredWorkplace("Not Remote"), "unknown");
   assert.equal(structuredWorkplace("Remote / Hybrid"), "unknown");
   assert.equal(structuredWorkplace("Hybrid", "Remote"), "unknown");
+  // Workday's remoteType is each employer's own wording (2026-12-24).
+  for (const [label, mode] of [["Site Based", "onsite"], ["No mobile working", "onsite"], ["Hybrid (8 days/month)", "hybrid"],
+    ["This position is a hybrid of office/remote working", "hybrid"], ["Remote (Sales)", "remote"], ["Remote (hybrid possible)", "unknown"],
+    ["Remote (2 days in office)", "unknown"], ["Office or Home", "unknown"], ["Office - Flexible", "unknown"], ["Flexible", "unknown"]])
+    assert.equal(structuredWorkplace(label), mode, label);
   assert.equal(parsePostingPage('<meta itemprop="jobLocationType" content="TELECOMMUTE">').workplaceType, "remote");
   const rows = [
     [{ name: "Location type:", value: ["Remote"] }],
