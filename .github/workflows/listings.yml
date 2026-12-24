@@ -33,6 +33,7 @@ permissions:
 jobs:
   hermes:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ secrets.LISTINGS_TOKEN }}
     steps:
@@ -50,6 +51,7 @@ jobs:
 
   clawhub:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CLAWHUB_TOKEN: ${{ secrets.CLAWHUB_TOKEN }}
       CLAWHUB_VERSION: 0.26.0
