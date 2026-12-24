@@ -2000,6 +2000,12 @@ report("find_jobs: postings matching more words come first, Spanish synonyms too
   both.jobs.slice(0, 2).every((j) => j.matched_terms.length === 2) &&
   both.jobs.slice(0, 2).some((j) => j.title === "Ingeniero de Software Embebido") &&
   both.jobs.slice(2).every((j) => j.matched_terms.length === 1), both.jobs.map((j) => [j.title, j.matched_terms]));
+const { queryTerms: termsOf } = await import("../api/mcp.js");
+const same = (...words) => new Set(words.map((w) => termsOf(w)[0].alternatives.join())).size === 1;
+report("find_jobs: a job's name in Spanish, for a man or a woman, and in English are one word",
+  same("programador", "programadora", "desarrolladora", "developer") && same("becario", "becaria", "prácticas", "internship") &&
+  same("científica", "científico", "scientist") && same("arquitecta", "architect") && same("analista", "analyst") &&
+  same("consultora", "consultant") && same("administradora", "administrator") && !same("becaria", "programadora"));
 const fe = await search({ query: "front-end" });
 report("find_jobs: front-end finds Frontend", fe.jobs.some((j) => j.title === "Senior Frontend Engineer"));
 const sre = await search({ role: "SRE" });

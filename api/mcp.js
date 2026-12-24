@@ -740,7 +740,12 @@ const SYNONYMS = [
   ["ai", "artificial intelligence", "ia"], ["qa", "quality assurance"], ["infra", "infrastructure"],
   ["k8s", "kubernetes"], ["js", "javascript"], ["ts", "typescript"], ["pm", "product manager"],
   ["ux", "user experience"], ["engineer", "ingeniero", "ingeniera"],
-  ["developer", "desarrollador", "desarrolladora", "programmer", "programador"],
+  ["developer", "desarrollador", "desarrolladora", "programmer", "programador", "programadora"],
+  // "programadora" and "becaria" found nothing on 2026-12-24 while "programador" found 485.
+  ["intern", "internship", "trainee", "becario", "becaria", "practicas"],
+  ["scientist", "cientifico", "cientifica"], ["architect", "arquitecto", "arquitecta"],
+  ["analyst", "analista"], ["consultant", "consultor", "consultora"],
+  ["administrator", "administrador", "administradora"],
   ["data", "datos"], ["senior", "sr"], ["junior", "jr"], ["remote", "remoto", "teletrabajo"],
   ["security", "seguridad"], ["sales", "ventas"], ["designer", "disenador", "disenadora"],
   ["presales", "pre sales", "preventa"],
