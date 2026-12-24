@@ -8,7 +8,7 @@ The easiest way, and anonymous. Add it at [levels.fyi/salaries/add](https://www.
 
 ## 1. Open an issue
 
-Use [**Add a company**](../../issues/new?template=add-company.yml). Fill the form and the maintainer adds it to the data. Salaries come only from Levels.fyi: to share yours, [submit it there](https://www.levels.fyi/salaries/add).
+Use [**Add a company**](../../issues/new?template=add-company.yml). Fill the form and the maintainer adds it. It asks for no salary, since an issue is public and tied to your account. Salaries come only from Levels.fyi: to share yours, [submit it there](https://www.levels.fyi/salaries/add).
 
 ## 2. Open a pull request
 

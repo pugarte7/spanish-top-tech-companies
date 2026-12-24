@@ -1,14 +1,12 @@
 name: Add a company
-description: An employer paying a software engineer 60k+ gross in Spain that isn't listed yet.
+description: An employer that hires in Spain and is missing from the site or the job search.
 title: "Add: "
-labels: ["new company"]
 body:
   - type: markdown
     attributes:
       value: |
-        Anything you write here is public and attached to your GitHub account.
-        If you're sharing your own salary, think about that first.
-        Never include names, teams, or anything that identifies a person.
+        Anything you write here is public and attached to your GitHub account, so please leave salaries out.
+        They come only from Levels.fyi: [add yours there](https://www.levels.fyi/salaries/add), anonymously, and it is picked up on the next weekly refresh.
 
   - type: input
     id: name
@@ -25,10 +23,17 @@ body:
     validations: { required: true }
 
   - type: input
+    id: careers
+    attributes:
+      label: Job board
+      description: The page that lists its open jobs. With it the postings can be read every day.
+      placeholder: https://jobs.ashbyhq.com/acme
+
+  - type: input
     id: linkedin
     attributes:
       label: LinkedIn company ID or URL
-      description: Optional, but it makes the entry much easier to verify.
+      description: Optional, but it makes the company much easier to verify.
 
   - type: dropdown
     id: presence
@@ -39,69 +44,19 @@ body:
         - Has an office or legal entity in Spain
         - Fully remote, hires people living in Spain
         - Only hires here through an employer of record
+        - I don't know
     validations: { required: true }
-
-  - type: dropdown
-    id: contract
-    attributes:
-      label: How do they pay you?
-      multiple: true
-      options:
-        - Spanish payroll (nómina)
-        - Employer of record (Deel, Remote, Oyster…)
-        - Contractor
-        - Freelance / autónomo
-    validations: { required: true }
-
-  - type: dropdown
-    id: work_model
-    attributes:
-      label: Work model
-      options: [remote, hybrid, onsite]
-    validations: { required: true }
-
-  - type: input
-    id: band
-    attributes:
-      label: Base salary, gross annual, EUR
-      description: One software engineer's base salary, 60000 or more. Bonus and equity below.
-      placeholder: "72000"
-    validations: { required: true }
-
-  - type: input
-    id: years
-    attributes:
-      label: Years of experience
-      description: Any. What the company calls the level does not matter.
-      placeholder: "8"
-    validations: { required: true }
-
-  - type: input
-    id: extras
-    attributes:
-      label: Bonus and equity
-      placeholder: "10% target bonus, RSUs 4y/1y cliff"
 
   - type: textarea
-    id: source
+    id: notes
     attributes:
-      label: Where does this come from?
-      description: A link, or say "my own offer" / "an offer I received". No source, no merge.
-    validations: { required: true }
-
-  - type: input
-    id: verified
-    attributes:
-      label: When was this true?
-      placeholder: "2026-08"
-    validations: { required: true }
+      label: Anything else
+      description: Another name it goes by, a parent company, a second job board.
 
   - type: checkboxes
     id: confirm
     attributes:
       label: Before submitting
       options:
-        - label: This is one software engineer's base salary, gross, before IRPF, in euros.
-          required: true
-        - label: Nothing here identifies a specific person.
+        - label: Nothing here is a salary or identifies a specific person.
           required: true
