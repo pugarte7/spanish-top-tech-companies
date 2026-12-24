@@ -2130,6 +2130,12 @@ report("a salary floor nobody reaches is the filter to drop",
 const django = await jobsOut({ query: "Django FastAPI", workplace: "remote" });
 report("words no posting names say what query reads, keywords included, and suggest nothing",
   /keywords read from its description/.test(django.no_match.query_note ?? "") && !django.no_match.suggestions, django.no_match);
+const slip = await jobsOut({ query: "kubernets" }), swap = await jobsOut({ query: "pyhton" });
+report("a misspelled word gets the close ones, and an unknown one gets none",
+  slip.no_match.query_suggestions?.[0].word === "kubernets" && slip.no_match.query_suggestions[0].close[0] === "kubernetes" &&
+  /^Close words in the index: kubernetes/.test(slip.no_match.query_note) &&
+  swap.no_match.query_suggestions?.[0].close[0] === "python" &&
+  !(await jobsOut({ query: "zzyzxqwv" })).no_match.query_suggestions, [slip.no_match, swap.no_match]);
 report("a search that matches has no no_match", !(await jobsOut({ company: "glovo" })).no_match);
 const remoteStats = (await toolCall("salary_stats", { region: "remote", role: "software-engineer" })).structuredContent;
 const spainStats = (await toolCall("salary_stats", { role: "software-engineer" })).structuredContent;
