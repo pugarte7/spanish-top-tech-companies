@@ -90,6 +90,8 @@ const DEFAULTS = {
   reuse: Number(process.env.JOBS_REUSE_HOURS) || 0,
   // Seconds between attempts on a site that looks down.
   pause: 30,
+  // Seconds before production's index is asked for again, one more time that long after each failure.
+  retry: 10,
   // Hosts read side by side; each host still gets one request at a time.
   concurrency: 16,
   // Hosts that refuse the build's plain requests, read through a browser
@@ -805,12 +807,12 @@ function write(path, index) {
 
 /** Production's index, asked up to `tries` times: the undated postings' `seen`
  * days are lost if it cannot be read. */
-async function previousIndex(url, tries = 3) {
+async function previousIndex({ previous: url, retry }, tries = 3) {
   let prior;
   for (let k = 1; k <= tries; k += 1) {
     prior = await previous(url);
     if (typeof prior === "object") return prior;
-    if (k < tries) await sleep(10_000 * k);
+    if (k < tries) await sleep(retry * 1000 * k);
   }
   return prior;
 }
@@ -832,7 +834,7 @@ function args(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].replace(/^--/, "");
     if (!(key in out) && key !== "fixture") throw new Error(`unknown option ${argv[i]}`);
-    out[key] = ["minutes", "concurrency", "reuse", "pause"].includes(key) ? Number(argv[++i]) : argv[++i];
+    out[key] = ["minutes", "concurrency", "reuse", "pause", "retry"].includes(key) ? Number(argv[++i]) : argv[++i];
   }
   return out;
 }
@@ -934,7 +936,7 @@ async function main() {
     for (const [code, n] of Object.entries(boards.issues)) log(`  ${code}: ${n}`);
     for (const f of result.failures) log(`  - ${f.company} (${f.ats}:${f.board}) ${f.code}: ${f.message.slice(0, 160)}`);
     index = result.index;
-    const prior = await previousIndex(opts.previous);
+    const prior = await previousIndex(opts);
     if (typeof prior !== "object") log(`previous ${opts.previous} unreadable (${prior}): undated postings seen from today`);
     if (result.failures.some((f) => f.code !== "not_found")) {
       if (typeof prior === "object") {

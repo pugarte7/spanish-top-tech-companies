@@ -458,7 +458,7 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const previous = `http://127.0.0.1:${server.address().port}/api/v1/jobs.json`;
 const script = (...args) => new Promise((resolve, reject) => {
   // Not execFileSync: the stub server answers on this process's event loop.
-  execFile(process.execPath, ["scripts/jobs.mjs", "--previous", previous, ...args],
+  execFile(process.execPath, ["scripts/jobs.mjs", "--previous", previous, "--retry", "0", ...args],
            (error) => (error ? reject(error) : resolve()));
 });
 const broken = (out) => script("--boards", join(tmp, "missing.json"), "--out", out);
