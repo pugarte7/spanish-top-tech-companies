@@ -62,6 +62,7 @@ FROM (
     min(timestamp) >= now() - INTERVAL 7 DAY AS recent
   FROM events
   WHERE event IN ('$pageview', 'copy') AND timestamp >= now() - INTERVAL 14 DAY
+    AND endsWith(toString(properties.$host), 'spanishtoptechcompanies.com')
   GROUP BY sid
   HAVING countIf(event = '$pageview') > 0
 )
@@ -72,6 +73,7 @@ CONNECTIONS = """
 SELECT countIf(timestamp >= now() - INTERVAL 7 DAY), countIf(timestamp < now() - INTERVAL 7 DAY)
 FROM events
 WHERE event = '$mcp_initialize' AND timestamp >= now() - INTERVAL 14 DAY
+  AND properties.$mcp_server_name = 'tech-pay-spain'
   AND ifNull(toString(properties.internal), '') != 'true'
   AND ifNull(toString(properties.$virt_mcp_harness), 'Other') != 'Other'"""
 
