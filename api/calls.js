@@ -1,8 +1,9 @@
 // How many times agents have called the MCP's tools, for the home page's first
 // figure: PostHog's count of `$mcp_tool_call` (api/mcp.js sends one per call)
 // since the server went up, without the site's own and the maintainer's calls
-// (`internal`). The page shows the latest successful PostHog reading. Events
-// take up to a minute to arrive and the reading can be older during outages.
+// (`internal`) or those of other servers that report to the same project. The
+// page shows the latest successful PostHog reading. Events take up to a minute
+// to arrive and the reading can be older during outages.
 //
 // The page asks once a minute. Keep the last successful total across requests
 // and refresh it in the background. A slow query used to hide the whole column
@@ -15,6 +16,7 @@ import { getCache, waitUntil } from "./_runtime.js";
 const HOST = "https://eu.posthog.com", PROJECT = 331969;
 const QUERY = "SELECT count() FROM events WHERE event = '$mcp_tool_call' " +
               "AND timestamp >= toDateTime('2026-11-01 00:00:00') " +
+              "AND properties.$mcp_server_name = 'tech-pay-spain' " +
               "AND ifNull(toString(properties.internal), '') != 'true'";
 
 const FRESH_MS = 30_000;
