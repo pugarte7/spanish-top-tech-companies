@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node scripts/test.mjs",
     "og": "node tests/site/og-image.mjs"
   },
   "devDependencies": {
