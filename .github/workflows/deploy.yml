@@ -25,6 +25,9 @@ name: deploy
 # production's jobs.json is under JOBS_REUSE_HOURS old: 36 for a push, so a
 # code change deploys in minutes, 12 for the schedule below, and 1 for a
 # dispatch, so one started twice crawls once.
+#
+# The crawl is a job of its own and holds nobody up: a push deploys in minutes
+# while it reads the boards. Its index reaches the deploy job as an artifact.
 
 on:
   push:
@@ -44,28 +47,108 @@ on:
         type: boolean
         default: false
 
-# Deploys queue instead of cancelling each other: a push during the daily
-# crawl (some 45 minutes, up to 90) used to cancel it, losing the day's postings
-# (2026-11-09). A queued push deploy then reuses the fresh index.
-concurrency:
-  group: deploy
-  cancel-in-progress: false
-
 permissions:
-  contents: write   # the `offers` branch; nothing else is pushed
-  id-token: write   # the token AWS trades for the deploy role
+  contents: read
 
 jobs:
-  deploy:
+  # Reads the job boards (some 45 minutes, up to 90). Not for a push or a
+  # refresh, which reuse production's index.
+  crawl:
+    if: github.event_name != 'push' && !inputs.reuse_jobs
     runs-on: ubuntu-latest
+    timeout-minutes: 150
+    # Crawls queue: the second finds a fresh index and reads nothing.
+    concurrency:
+      group: crawl
+      cancel-in-progress: false
+    env:
+      SITE_URL: ${{ vars.SITE_URL }}
+      AWS_DEPLOY_ROLE: ${{ secrets.AWS_DEPLOY_ROLE }}
+      JOBS_REUSE_HOURS: ${{ github.event_name == 'schedule' && '12' || '1' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      # The list of boards is part of the site's build.
+      - name: Build the list of boards
+        run: python3 scripts/site.py
+
+      - name: Install
+        run: npm ci --omit=dev
+
+      # Before the hour the crawl takes: what the deploy job would stop at.
+      - name: /mcp answers
+        run: node tests/mcp.test.mjs
+
+      # The browser of the boards that refuse a plain request.
+      - name: Camoufox
+        if: env.AWS_DEPLOY_ROLE != ''
+        uses: ./.github/actions/camoufox
+        timeout-minutes: 10
+        continue-on-error: true
+
+      # Actions signals the step's entry process on cancellation. Replace the
+      # shell with Node so it can stop Browser Use before the runner exits.
+      # Only the crawler needs the key. Keep tee out of the parent pipeline.
+      - name: Read job boards or reuse the current index
+        if: env.AWS_DEPLOY_ROLE != ''
+        shell: bash
+        env:
+          BROWSER_USE_API_KEY: ${{ secrets.BROWSER_USE_API_KEY }}
+        run: exec node scripts/jobs.mjs > >(tee "$RUNNER_TEMP/build.log") 2>&1
+
+      - name: Summary
+        if: ${{ hashFiles('_site/api/v1/jobs.json') != '' }}
+        run: python3 scripts/run_summary.py postings _site/api/v1/jobs.json "$RUNNER_TEMP/build.log"
+
+      # Without the index the job tools fail: production keeps what it has.
+      - name: Job index built
+        if: env.AWS_DEPLOY_ROLE != ''
+        run: test -s _site/api/v1/jobs.json || { echo "::error::no jobs.json was built; not deploying"; exit 1; }
+
+      - name: Hand the index over
+        if: env.AWS_DEPLOY_ROLE != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: job-index
+          path: |
+            _site/api/v1/jobs.json
+            _site/api/v1/jobs-summary.json
+            _site/api/v1/job-history.json
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    needs: crawl
+    if: ${{ !cancelled() && (needs.crawl.result == 'success' || needs.crawl.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120   # a push crawls here when production's index is too old to reuse
+    # Deploys queue instead of cancelling each other.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: write   # the `offers` branch; nothing else is pushed
+      id-token: write   # the token AWS trades for the deploy role
     env:
       SITE_URL: ${{ vars.SITE_URL }}
       AWS_DEPLOY_ROLE: ${{ secrets.AWS_DEPLOY_ROLE }}
       AWS_SITE_BUCKET: ${{ secrets.AWS_SITE_BUCKET }}
       AWS_DISTRIBUTION: ${{ secrets.AWS_DISTRIBUTION }}
-      JOBS_REUSE_HOURS: ${{ (github.event_name == 'push' || inputs.reuse_jobs) && '36' || github.event_name == 'schedule' && '12' || '1' }}
+      JOBS_REUSE_HOURS: "36"
+      CRAWLED: ${{ needs.crawl.result == 'success' }}
     steps:
+      # main as it is now: a push deployed during the crawl must not be undone.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -99,20 +182,15 @@ jobs:
           STC_ENV: production
         run: python3 scripts/site.py
 
-      # The browser of the boards that refuse a plain request. Only a crawl
-      # opens it: a deploy that reuses the index does not wait for it.
-      - name: Camoufox
-        # 36 is a push's republish: no crawl, no browser. Any crawl value opens it.
-        if: env.AWS_DEPLOY_ROLE != '' && env.JOBS_REUSE_HOURS != '36'
-        uses: ./.github/actions/camoufox
-        timeout-minutes: 10
-        continue-on-error: true
+      - name: Take the crawl's index
+        if: env.AWS_DEPLOY_ROLE != '' && env.CRAWLED == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: job-index
+          path: _site/api/v1
 
-      # Actions signals the step's entry process on cancellation. Replace the
-      # shell with Node so it can stop Browser Use before the runner exits.
-      # Only the crawler needs the key. Keep tee out of the parent pipeline.
-      - name: Read job boards or reuse the current index
-        if: env.AWS_DEPLOY_ROLE != ''
+      - name: Reuse the current index
+        if: env.AWS_DEPLOY_ROLE != '' && env.CRAWLED != 'true'
         shell: bash
         env:
           BROWSER_USE_API_KEY: ${{ secrets.BROWSER_USE_API_KEY }}
@@ -125,7 +203,7 @@ jobs:
         run: python3 scripts/site.py --companies || echo '::warning::The company pages were not built'
 
       - name: Summary
-        if: ${{ hashFiles('_site/api/v1/jobs.json') != '' }}
+        if: ${{ env.CRAWLED != 'true' && hashFiles('_site/api/v1/jobs.json') != '' }}
         run: python3 scripts/run_summary.py postings _site/api/v1/jobs.json "$RUNNER_TEMP/build.log"
 
       # Without the index the job tools fail: production keeps what it has.
