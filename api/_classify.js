@@ -95,6 +95,12 @@ const TOWNS = new Map();
       if (other.includes(" ") && !official.has(other)) add(other, code, name);
   }
 }
+// Places boards name that are no municipality, and one spelled in Spanish.
+const LOCALITIES = { AN: "Montequinto|Torre de Benagalbón", AS: "Silvota", CT: "Platja d'Aro|Playa de Aro",
+  IB: "Platja de Muro|Playa de Muro|Port d'Alcúdia|Puerto de Alcudia", MD: "Moncloa-Aravaca", NC: "Orcoyen",
+  VC: "Puerto de Sagunto|Port de Sagunt" };
+for (const [code, names] of Object.entries(LOCALITIES)) for (const name of names.split("|"))
+  if (!TOWNS.has(plainWords(name))) TOWNS.set(plainWords(name), { name, codes: new Set([code]) });
 /** The municipality a name is, as { code, name }, when only one region has it. */
 export function townOf(name) {
   const town = TOWNS.get(plainWords(name));
@@ -108,6 +114,11 @@ const PROVINCES = { AN: "AL CA CO GR H J MA SE", AR: "HU TE Z", AS: "O", IB: "PM
   GA: "C LU OR PO", MD: "M", MU: "MC", NC: "NA", PV: "BI SS VI", RI: "LO" };
 const CODES = new Map([...Object.keys(REGION_NAMES).map((code) => [code, code]),
   ...Object.entries(PROVINCES).flatMap(([code, list]) => list.split(" ").map((p) => [p, code]))]);
+
+// The region of each province, by the two digits its postal codes start with.
+const POSTAL = ("PV CM VC AN CL EX IB CT CL EX AN VC CM AN GA CM CT AN CM PV AN AR AN CL CT RI GA MD AN MU NC GA AS CL " +
+  "CN GA CL CN CB CL AN CL CT AR CM VC CL PV CL AR CE ML").split(" ");
+const postalRegion = (text) => POSTAL[Number(/(?:^|[\s,])(\d{2})\d{3}(?=[\s,]|$)/.exec(text)?.[1]) - 1];
 
 const PLACE_OF = new Map([...PLACES].reverse().map(([name, code, city]) => [name, { code, city: city !== null || TOWNS.has(name) }]));
 const LONGEST = Math.max(...[...TOWNS.keys(), ...PLACE_OF.keys()].map((name) => name.split(" ").length));
@@ -128,7 +139,7 @@ const NEEDS_SPAIN = new Set(["santiago"]);
 
 /** The region codes one office names. `home`: it is known to be in Spain. */
 function officeRegions(office, home) {
-  let parts = String(office).split(/[,()|[\]/]|\s[-–—&]\s|\s(?:y\/o|y|e|o|or|and)\s/i).map((raw) => raw.trim())
+  let parts = String(office).split(/[,()|[\]/>]|\s[-–—&]\s|\s(?:y\/o|y|e|o|or|and)\s/i).map((raw) => raw.trim())
     .map((raw) => ({ raw, name: plainWords(raw) })).filter(({ name }) => name);
   // "Córdoba, Argentina" is not in Andalucía: a country takes what comes before it.
   const abroad = parts.findLastIndex(({ name }) => COUNTRIES.has(name));
@@ -138,7 +149,7 @@ function officeRegions(office, home) {
   const regions = new Set();
   const read = ({ name }) => {
     const bare = name.replace(/^(?:spain|espana|esp|es) (?=.)/, "");
-    const town = home && (TOWNS.get(bare) ?? TOWNS.get(bare.replace(FACILITY, " ").replace(/ +/g, " ").trim()));
+    const town = home && (TOWNS.get(bare) ?? TOWNS.get(bare.replace(/^s (?=\w{4})/, "san ").replace(/\bsta\b/, "santa")) ?? TOWNS.get(bare.replace(FACILITY, " ").replace(/ +/g, " ").trim()));
     if (town && !PLACE_OF.has(name)) {
       if (town.codes.size === 1) cities.add([...town.codes][0]);
       return;
@@ -160,6 +171,8 @@ function officeRegions(office, home) {
   // A board that adds a wrong region to the town ("Getafe, Illes Balears") is right about the town.
   if (cities.size) return cities;
   if (!regions.size && home) for (const raw of String(office).split(",")) if (CODES.has(raw.trim())) regions.add(CODES.get(raw.trim()));
+  // "Benjamín Outram 1, 28918 LEGANES": the code says it when no name did.
+  if (!regions.size && home && abroad < 0 && postalRegion(office)) regions.add(postalRegion(office));
   return regions;
 }
 
