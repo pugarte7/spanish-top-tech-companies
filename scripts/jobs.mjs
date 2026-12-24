@@ -883,7 +883,9 @@ async function main() {
   process.env.ATS_LOG_LEVEL ??= "error";
 
   if (opts.reuse > 0) {
-    const prior = await previous(opts.previous);
+    // Asked again when it fails: the crawl that comes instead takes some 40
+    // minutes, and a push deploy has no Camoufox for it.
+    const prior = await previousIndex(opts);
     const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (reused) {
       let kept = withoutTests(reused);

@@ -453,7 +453,12 @@ const perRole = Object.values(brief.roles);
 assert.ok(perRole.length && perRole.every((n, i) => n > 0 && n <= brief.postings && (!i || n <= perRole[i - 1])));
 
 let answer = { status: 200, body: JSON.stringify(fixture) };
-const server = createServer((req, res) => { res.writeHead(req.url === "/shut" ? 500 : answer.status); res.end(answer.body); });
+let outages = 0; // of production's index, before it answers
+const server = createServer((req, res) => {
+  const down = req.url === "/shut" || (req.url.endsWith("/jobs.json") && outages > 0 && outages--);
+  res.writeHead(down ? 500 : answer.status);
+  res.end(answer.body);
+});
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const previous = `http://127.0.0.1:${server.address().port}/api/v1/jobs.json`;
 const script = (...args) => new Promise((resolve, reject) => {
@@ -499,6 +504,9 @@ answer = { status: 200, body: JSON.stringify({ ...fixture, generated_at: new Dat
 await script("--reuse", "36", "--boards", join(tmp, "missing.json"), "--out", join(tmp, "reused.json"));
 assert.equal(JSON.parse(readFileSync(join(tmp, "reused.json"), "utf8")).jobs.length, fixture.jobs.length,
              "a fresh production index is republished");
+outages = 2;
+await script("--reuse", "36", "--boards", join(tmp, "missing.json"), "--out", join(tmp, "retried.json"));
+assert.ok(existsSync(join(tmp, "retried.json")), "an index that fails twice is asked for a third time, not crawled again");
 server.close();
 
 // Gem's public job board API, read by lib/ats/sources/gem.js.
