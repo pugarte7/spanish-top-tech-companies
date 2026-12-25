@@ -779,6 +779,17 @@ const SYNONYMS = [
   ["graduate", "new grad", "recien titulado", "recien titulada", "recien graduado", "recien graduada",
    "recien licenciado", "recien licenciada"],
 ];
+// The software company is never written with the accent of the subject, so
+// "becario informática" is not after an Informatica IDMC developer.
+const SUBJECT = /inform\u00e1tic[ao]/i;
+const PRODUCT = /(?:^| )informatica (?:idmc|iics|power ?center|mdm|axon|edc|cloud|developer|consultant|administrator)(?= |$)/;
+// "go", "net" and "asp" are also everyday words: in a title they count when it
+// says one of these or the posting was read as naming the technology, so golang
+// does not find "MONOPOLY GO!".
+const LOOSE = new Map([
+  ["golang", ["golang", "go developer", "go engineer", "go software", "go backend", "go programmer"]],
+  ["dotnet", ["dotnet", "asp net", "net core", "net framework", "net developer", "net engineer", "blazor"]],
+]);
 const SYNONYM_OF = new Map(SYNONYMS.flatMap((group) => group.map((w) => [w, group])));
 const PHRASES = new Set([...SYNONYMS.flat(), ...QUERY_KEYWORD.keys()].filter((w) => w.includes(" ")));
 const PHRASE_WORDS = Math.max(2, KEYWORD_WORDS);
@@ -801,7 +812,7 @@ export function queryTerms(query) {
     if (STOPWORDS.has(term) || terms.some((t) => t.term === term)) continue;
     const keyword = keywordOf(term);
     const alternatives = [...new Set([...(SYNONYM_OF.get(term) ?? [term]), ...(keyword ? KEYWORD_FORMS.get(keyword) : [])])];
-    terms.push({ term, alternatives, keyword });
+    terms.push({ term, alternatives, keyword, ...(term === "informatica" && SUBJECT.test(String(query).normalize("NFC")) && { unless: PRODUCT }) });
   }
   return terms;
 }
@@ -1066,23 +1077,26 @@ const DISTINCT_WEIGHT = Math.log(1 + 5);
 // "ai" is in 43% of postings with their descriptions but in 6% of titles, so
 // an AI in a title says something even where the word is common.
 const TITLE_TELLING = 0.1;
-function termHits(list, { term, keyword, alternatives }) {
+function termHits(list, { term, keyword, alternatives, unless }) {
   if (!TERM_HITS.has(list)) TERM_HITS.set(list, new Map());
   const cache = TERM_HITS.get(list);
-  if (!cache.has(term)) {
+  const key = unless ? `${term} unless` : term;
+  if (!cache.has(key)) {
     const pattern = termPattern(alternatives), at = new Uint8Array(list.length);
+    // Titles say these names outright; the loose ones need the keyword as well.
+    const outright = LOOSE.has(keyword) ? termPattern(LOOSE.get(keyword)) : null;
     let texts = 0, all = 0;
     list.forEach((p, i) => {
-      if (pattern.test(p.text)) at[i] = IN_TEXT;
+      if (pattern.test(p.text) && !unless?.test(p.text) && (!outright || p.keywords.has(keyword) || outright.test(p.text))) at[i] = IN_TEXT;
       else if (keyword && p.keywords.has(keyword)) at[i] = IN_KEYWORDS;
       else return;
       all++;
       if (at[i] === IN_TEXT) texts++;
     });
     if (cache.size >= TERMS_KEPT) cache.delete(cache.keys().next().value);
-    cache.set(term, { at, weight: Math.log(1 + list.length / (1 + all)), titleShare: list.length ? texts / list.length : 0 });
+    cache.set(key, { at, weight: Math.log(1 + list.length / (1 + all)), titleShare: list.length ? texts / list.length : 0 });
   }
-  return cache.get(term);
+  return cache.get(key);
 }
 function prepared(data, index) {
   if (PREPARED.has(index)) return PREPARED.get(index);

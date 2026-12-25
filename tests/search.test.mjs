@@ -35,6 +35,17 @@ const call = async (name, args, options = env) => {
 const search = args => call("find_jobs", args);
 const ids = out => flatJobs(out).map(j => j.id);
 assert.deepEqual(ids(await search({ must_have: ["python", "django"], nice_to_have: ["aws"] })), [a.id, b.id]);
+// Words with two meanings: the language and "MONOPOLY GO!", the subject and the company Informatica.
+{
+  const titled = (n, title, keywords = []) => job(n, keywords, { title, company: "Company " + n });
+  const index = { ...jobs, jobs: [titled(1, "Senior UX Designer, MONOPOLY GO!"), titled(2, "Go Developer"), titled(3, "Backend Engineer (Go)", ["golang"]),
+    titled(4, "Go-to-Market Manager"), titled(5, "Informatica IDMC Developer"), titled(6, "Pr\u00e1cticas Ingenier\u00eda Inform\u00e1tica")] };
+  const found = async (query) => ids(await call("find_jobs", { query }, { jobs: index, companies })).map((id) => id.at(-1)).sort().join("");
+  assert.equal(await found("golang"), "23");
+  assert.equal(await found("go"), "23");
+  assert.equal(await found("inform\u00e1tica"), "6");
+  assert.equal(await found("informatica"), "56", "without the accent it may be either");
+}
 assert.deepEqual(ids(await search({ exclude_keywords: ["php"], exclude_companies: ["Other"] })), [a.id]);
 assert.deepEqual(ids(await search({ posted_within_days: 1 })), [c.id]);
 assert.deepEqual(ids(await search({ languages: ["english"], contract_type: "permanent", schedule: "full_time",
