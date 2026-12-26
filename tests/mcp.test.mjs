@@ -989,6 +989,12 @@ const yearsWrong = Object.entries({
   "12 to 15+ years of experience across": "12,15", "a total of 1.5+ years of experience": "null",
   "it all started 12 years ago": "null", "your data may be retained for 2 years": "null",
   "over 20 years of experience in the market": "null", "3+ years of X. Nice to have: 8+ years of Y": "8,",
+  "Entre 4 y 7 años de experiencia": "4,7", "between 4 and 7 years of experience": "4,7",
+  "Experiencia de entre 4 y 7 años": "4,7", "between 4 and 7+ years of experience": "4,7",
+  "Trabajarás con niños de entre 6 y 12 años en el aula": "null", "children between 3 and 12 years of age": "null",
+  "Contrato de entre 1 y 2 años de duración": "null", "between 4 and 7+ years in pricing": "7,",
+  "2 years of Java and 5 years of experience in SQL": "2,", "2 y 3 años de experiencia": "3,",
+  "2 y 3 años": "null", "founded between 4 and 7 years ago": "null",
 }).filter(([text, want]) => String(yearsAsked(text)?.join() ?? null) !== want);
 report("descriptions read as the years of experience they ask", yearsWrong.length === 0,
   yearsWrong.map(([t]) => `${t}: ${JSON.stringify(yearsAsked(t))}`));
