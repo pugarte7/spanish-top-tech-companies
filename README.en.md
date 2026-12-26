@@ -122,7 +122,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 - `match_jobs` lists which skills each posting mentions and which it omits. Send skills and preferences only. Your agent keeps your CV locally.
 - `get_jobs` retrieves up to 25 postings by ID, `compare_jobs` compares up to 10 and `similar_jobs` finds alternatives.
 - `check_jobs` and `application_requirements` check up to five forms for availability, questions and uploads. A failed read leaves availability unverified. Both `check_jobs` and `job_questions` can fill a missing work mode from the current description. An office address alone leaves the mode unknown.
-- `salary_benchmark` compares an annual gross base offer with the reported median for the role.
+- `salary_benchmark` compares an annual gross base offer with the reported median for the role and says what percentage of the reported salaries is below it, as a range when it is not known exactly.
 - `job_changes` tracks additions, removals, reopenings and changes in pay or workplace since a date, or over the last 7 days without one, with the place and link of those still open. Save `as_of` after the last page. History covers up to 30 days or 20,000 events. Removal alone cannot confirm closure.
 - `company_hiring` and `market_insights` show up to 90 days of daily posting counts for employers and the market.
 - `job_questions` reads a posting's application form live: each question, whether it is required and whether it is yours or the agent's to answer.

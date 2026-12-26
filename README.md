@@ -122,7 +122,7 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 - `match_jobs` muestra qué habilidades menciona cada oferta y cuáles faltan. Envía solo la lista de habilidades y las preferencias. El CV se queda con tu agente.
 - `get_jobs` recupera hasta 25 ofertas por ID, `compare_jobs` compara hasta 10 y `similar_jobs` busca alternativas.
 - `check_jobs` y `application_requirements` consultan hasta cinco formularios para comprobar su disponibilidad y anticipar preguntas y documentos. Si falla la consulta, la oferta queda sin verificar. Tanto `check_jobs` como `job_questions` pueden completar la modalidad con la descripción actual. Una dirección de oficina por sí sola deja la modalidad sin determinar.
-- `salary_benchmark` compara una oferta de sueldo base anual bruto con la mediana para el rol.
+- `salary_benchmark` compara una oferta de sueldo base anual bruto con la mediana para el rol y dice qué porcentaje de los sueldos reportados queda por debajo, como rango si no se sabe con exactitud.
 - `job_changes` muestra altas, retiradas, reaperturas y cambios de sueldo o modalidad desde una fecha, o los últimos 7 días si no das ninguna, con el lugar y el enlace de las que siguen abiertas. Guarda `as_of` tras la última página. El historial conserva hasta 30 días o 20.000 cambios. Una retirada del índice por sí sola no confirma el cierre.
 - `company_hiring` y `market_insights` muestran hasta 90 días de evolución de las ofertas por empresa y del mercado. Los recuentos miden ofertas abiertas.
 - `job_questions` lee en directo el formulario de una oferta: cada pregunta, si es obligatoria y si la respondes tú o el agente.
