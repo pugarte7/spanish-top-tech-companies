@@ -206,14 +206,15 @@ pauses the refresh until its "Refresh paused" issue is closed.
 
 ## Site, README and MCP
 
-- The README (Spanish `README.md`, English `README.en.md`) leads with the MCP
-  and holds no salary data or tables. It follows the site: the mascot, the
-  headline, the site's address, the `/mcp` link and nothing else to connect
-  (no per-agent setup steps), the three steps, the video, the diagram and the
-  questions, written as [docs/STYLE.md](docs/STYLE.md) says. It keeps a
-  section that points to CONTRIBUTING.md, the code of conduct and SECURITY.md.
-  Its mascot comes from `scripts/readme_mascot.mjs`, its diagram from
-  `scripts/readme_flow.mjs`.
+- The README (Spanish `README.md`, English `README.en.md`) fits on one screen
+  and a half, and stays that short: the header, the headline, the site's
+  address, the `/mcp` link, one example, one sentence, the video, a line of
+  links (tools, CONTRIBUTING.md, a new issue, SECURITY.md, legal) and the
+  licence with the Levels.fyi credit. No headings, no questions (the home
+  page answers them), no per-agent setup steps, no salary data. What an agent
+  or a developer needs goes in `docs/mcp.es.md` and `docs/mcp.en.md`, with the
+  diagram from `scripts/readme_flow.mjs`. Written as
+  [docs/STYLE.md](docs/STYLE.md) says.
 - The vertical video comes from `scripts/x_video.mjs` (`scripts/x_video/`),
   one per language (`--lang en`), with figures read from the MCP on the day
   it is made: the mp4s for social feeds stay out of the repository, and
