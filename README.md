@@ -18,6 +18,4 @@ rellena el formulario con tu cv y solo lo envía si dices que sí. gratis y sin 
 
 <p align="center"><img alt="La mascota conecta el MCP con un enlace, pide ofertas de software engineer en remoto por encima de 80k, ve lo que paga cada empresa, rellena el formulario con el CV y envía solo con tu sí" src="docs/img/mcp-video.es.gif" width="320"></p>
 
-<p align="center"><a href="docs/mcp.es.md">herramientas y datos</a> &nbsp;·&nbsp; <a href="CONTRIBUTING.md">contribuir</a> &nbsp;·&nbsp; <a href="../../issues/new/choose">avisar de un fallo</a> &nbsp;·&nbsp; <a href="SECURITY.md">seguridad</a> &nbsp;·&nbsp; <a href="https://spanishtoptechcompanies.com/es/legal/">aviso legal</a></p>
-
-<p align="center"><sub>código <a href="LICENSE">MIT</a>, datos <a href="LICENSE-DATA">CC BY-SA 4.0</a>. Data source: Levels.fyi (https://www.levels.fyi).<br>proyecto independiente, sin relación con Levels.fyi ni con las empresas.</sub></p>
+<p align="center"><sub>Data source: Levels.fyi (https://www.levels.fyi) &nbsp;·&nbsp; <a href="https://spanishtoptechcompanies.com/es/legal/">aviso legal</a></sub></p>
