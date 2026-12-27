@@ -36,8 +36,9 @@ Use the relevant command if you only need tools. This works independently of dir
 
 ```sh
 codex mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp
-claude mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp
-gemini mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp
+claude mcp add --transport http --scope user tech-pay-spain https://spanishtoptechcompanies.com/mcp
+gemini mcp add --scope user --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp
+opencode mcp add tech-pay-spain --global --url https://spanishtoptechcompanies.com/mcp
 ```
 
 ## Publish from the source repository

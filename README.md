@@ -1,34 +1,26 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/mascot-dark.gif"><img alt="La mascota: España con dos ojos y seis brazos que envían CVs" src="docs/img/mascot.gif" width="420"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/header-stc-dark.png"><img alt="spanish top tech companies" width="100%" src="docs/img/header-stc-light.png"></picture></p>
 
-<h1 align="center">Aplica a miles de trabajos en tech con tu agente</h1>
+<p align="center">busca trabajo tech en españa con tu agente.</p>
 
-<p align="center">Haz que tu agente aplique por ti. Gratis.</p>
+<p align="center"><a href="https://spanishtoptechcompanies.com/es/">spanishtoptechcompanies.com</a> &nbsp;·&nbsp; <b>es</b> / <a href="./README.en.md">en</a></p>
 
-<p align="center"><a href="https://spanishtoptechcompanies.com/es/">spanishtoptechcompanies.com</a> · <b>🇪🇸</b> / <a href="./README.en.md">🇬🇧</a></p>
+## conéctalo
 
-<p align="center"><a href="https://github.com/pugarte7/spanish-top-tech-companies/stargazers"><img alt="Estrellas en GitHub" src="https://img.shields.io/github/stars/pugarte7/spanish-top-tech-companies?style=flat&logo=github&label=stars&color=0000f2"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml/badge.svg?branch=main"></a> <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a> <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="Último cambio" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&color=0000f2"></a> <a href="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies"><img alt="Nota del servidor MCP en Glama" src="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies/badges/score.svg"></a></p>
-
-<h3 align="center">⭐ ¿Te sirve? Dale una estrella: botón <b>Star</b>, arriba a la derecha de esta página</h3>
-
-<p align="center">Lo mantiene una sola persona, y cada estrella hace que lo encuentre más gente que busca trabajo en España.</p>
-
-## Conéctalo
-
-Pega este enlace en el chat de tu agente, o añádelo como servidor MCP.
+pega este enlace en el chat de tu agente.
 
 ```text
 https://spanishtoptechcompanies.com/mcp
 ```
 
-Sin registro, sin claves y sin instalar nada. Funciona con cualquier agente que admita MCP: Claude, ChatGPT, Claude Code, Codex, Cursor, Hermes, Grok, Instinct, Muse y los demás.
+> busca ofertas de backend en remoto.
 
-## Cómo funciona
+### cómo funciona
 
-Tu agente hace el trabajo, tú decides.
+1. **elige** las ofertas que te interesan.
+2. tu agente **rellena el formulario** con tu cv y te pregunta lo que falta.
+3. **revisa** cada candidatura. solo se envía si das el visto bueno.
 
-1. **Conéctalo.** Un enlace en tu agente.
-2. **Pídele ofertas.** «Backend en remoto» o «data engineer en Barcelona». Te enseña las que encajan, con el sueldo cuando la oferta lo publica.
-3. **Aplica con tu sí.** Rellena el formulario con tu CV, te pregunta lo que no sabe y envía solo cuando lo apruebas.
+si ya usas mcp, puedes añadir el mismo enlace como servidor. no necesitas una cuenta ni una clave.
 
 <p align="center"><img alt="La mascota conecta el MCP con un enlace, pide ofertas de software engineer en remoto por encima de 80k, ve lo que paga cada empresa, rellena el formulario con el CV y envía solo con tu sí" src="docs/img/mcp-video.es.gif" width="320"></p>
 
@@ -40,7 +32,7 @@ Para que aplique bien, dale una vez tu CV, dónde y cómo quieres trabajar, el s
 
 <img alt="Más de 1.000 portales, leídos cada día, llegan a find_jobs; con tu CV y lo que buscas, find_jobs encuentra las ofertas que te encajan, job_questions lee el formulario, el agente escribe la carta y las respuestas y, si das el sí, la envía desde el navegador y lo anota con report_application" src="docs/img/apply-flow.es.svg" width="100%">
 
-## Preguntas frecuentes
+## preguntas frecuentes
 
 <details>
 <summary>¿Es gratis?</summary>
@@ -102,7 +94,7 @@ En el portal de la empresa y solo con tu sí. Al ir a enviar te pide permiso par
 Tu CV y tus respuestas se quedan con tu agente hasta que decidas enviarlos a una empresa. Medimos el uso de la web y de las herramientas, algunos filtros, las ofertas consultadas y el estado que comunica tu agente. Evita poner datos personales en los filtros. Consulta [qué se registra y durante cuánto tiempo](https://spanishtoptechcompanies.com/es/legal/).
 </details>
 
-## Para desarrolladores
+## para desarrolladores
 
 <details>
 <summary>Herramientas del MCP</summary>
@@ -145,7 +137,9 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 
 </details>
 
-## Contribuir
+## contribuir
+
+si te sirve, dale una [estrella en github](https://github.com/pugarte7/spanish-top-tech-companies/stargazers) para que lo encuentre más gente.
 
 Los pull requests son bienvenidos, y un [issue](../../issues/new/choose) también si prefieres hablarlo antes.
 
@@ -154,10 +148,10 @@ Los pull requests son bienvenidos, y un [issue](../../issues/new/choose) tambié
 - [SECURITY.md](SECURITY.md): cómo avisar de un fallo de seguridad.
 - [METHODOLOGY.md](METHODOLOGY.md) explica las reglas y [docs/CONTEXT.md](docs/CONTEXT.md) por qué el código es como es.
 
-## Licencia y aviso
+## licencia y aviso
 
 El código es [MIT](LICENSE) y los datos de `data/` [CC BY-SA 4.0](LICENSE-DATA). Los salarios se leen de [Levels.fyi](https://www.levels.fyi) y siguen sujetos a sus condiciones.
 
 > Data source: Levels.fyi (https://www.levels.fyi)
 
-Proyecto independiente, sin relación con Levels.fyi ni con ninguna de las empresas. Las cifras resumen salarios que otras personas han reportado. Pueden estar incompletas, desactualizadas o mal, y no son ofertas ni asesoramiento financiero o legal. Si quieres que se quite o corrija algo, sobre una empresa o sobre ti, abre un [issue](../../issues/new/choose) o escribe a ugartep117@gmail.com. Quién está detrás y qué datos se tratan: [aviso legal y privacidad](https://spanishtoptechcompanies.com/es/legal/).
+Proyecto independiente, sin relación con Levels.fyi ni con ninguna de las empresas. Las cifras resumen salarios que otras personas han reportado. Pueden estar incompletas, desactualizadas o mal, y no son ofertas ni asesoramiento financiero o legal. Si quieres que se quite o corrija algo, sobre una empresa o sobre ti, abre un [issue](../../issues/new/choose) o contacta con [pugarte7 en X](https://x.com/pugarte7). Quién está detrás y qué datos se tratan: [aviso legal y privacidad](https://spanishtoptechcompanies.com/es/legal/).

@@ -28,6 +28,9 @@ After any data change: `python3 scripts/validate.py && python3 scripts/site.py
   taxonomy slugs or empty, never free text. No submission ids, exact days or
   teams. Keep the attribution, and remove anything someone asks to have
   removed.
+- Users are counted with a code that dies every four weeks (`api/_callers.js`,
+  docs/CONTEXT.md, Counting users): never an address or an id in PostHog or a
+  log. How many there are is private: not in the repository, an issue or a PR.
 - The Levels.fyi token and refresh token are a live login: never commit them,
   print them or put them in a tool call's visible output.
 - The refresh's public log shows only each step's verdict; the scripts'
@@ -255,8 +258,11 @@ pauses the refresh until its "Refresh paused" issue is closed.
   (`hermes-plugin/assets/catalog-card.png`) are drawn by
   `tests/site/og-image.mjs` (`npm run og`); run it after a change to the
   headline or the mascot.
-- Nobody is asked to add a connector: pasting the `/mcp` link is enough. Opened
-  as a page it tells any agent how to use it (`api/_open.js`), and
+- Nobody has to add a connector: pasting the `/mcp` link is enough. An agent
+  with only the link gets one question under the first postings, whether to
+  add the server, and does it itself after a yes (`api/_add.js`). Connected
+  clients never see it, nor does the directories' address. Opened as a page
+  the link tells any agent how to use it (`api/_open.js`), and
   `/api/jobs?q=…&lugar=…` gives a search as text to one that only opens pages.
   It is the one address that shows postings as a page, `noindex`.
 - `/api/mcp/directory` is the same server with no Olfon offer, in the cards or

@@ -366,7 +366,9 @@ export function levelAndRest(title) {
 const NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
   un: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
 const N = `(\\d{1,2}|${Object.keys(NUMBERS).join("|")})`;
-const RANGE = `\\s*(?:\\+|plus)?\\s*(?:(?:-|to|a)\\s*${N}\\s*)?\\+?\\s*`;
+// "y" and "and" join a range only after "entre" or "between": "2 y 3 años" is not one.
+const TO = "(?:-|to|a|(?<=\\b(?:entre|between)\\s+\\w+\\s*)(?:y|and))";
+const RANGE = `\\s*(?:\\+|plus)?\\s*(?:${TO}\\s*${N}\\s*)?\\+?\\s*`;
 const FILLER = "(?:[a-z0-9+#/.,&()-]+\\s+){0,6}?";
 // "5+ years of professional experience", "3-5 years' experience in", "al menos
 // 3 años de experiencia", "experience of at least 4 years", "experiencia mínima
@@ -380,7 +382,7 @@ const YEARS = [
   new RegExp(`\\b${N}\\s*\\+\\s*(?:years?|yrs?|anos)\\b`, "g"),
   new RegExp(`\\b${N}\\s*(?:-|to|a)\\s*${N}\\s*\\+?\\s*(?:years?|yrs?|anos)\\s+(?:of|in|de|en|as|como|working|leading|managing|building)\\b`, "g"),
   new RegExp(`\\b(?:at least|minimum(?: of)?|a minimum of|al menos|minimo(?: de)?)\\s+${N}\\s*(?:years?|yrs?|anos)\\b`, "g"),
-  new RegExp(`\\bexperien(?:ce|cia)[\\s:,-]+(?:of\\s+|de\\s+)?(?:at least\\s+|minimum (?:of\\s+)?|a minimum of\\s+|minima (?:de\\s+)?|de al menos\\s+|al menos\\s+|mas de\\s+|over\\s+|more than\\s+)?${N}${RANGE}(?:years?|yrs?|anos)\\b`, "g"),
+  new RegExp(`\\bexperien(?:ce|cia)[\\s:,-]+(?:of\\s+|de\\s+)?(?:at least\\s+|minimum (?:of\\s+)?|a minimum of\\s+|minima (?:de\\s+)?|de al menos\\s+|al menos\\s+|mas de\\s+|over\\s+|more than\\s+|entre\\s+|between\\s+)?${N}${RANGE}(?:years?|yrs?|anos)\\b`, "g"),
 ];
 const count = (n) => n === undefined ? null : /^\d+$/.test(n) ? Number(n) : NUMBERS[n] ?? null;
 // Above this a figure is the company's history ("over 20 years of
@@ -400,6 +402,8 @@ export function yearsAsked(text) {
       // "1.5+ years" is not 5, and "12 to 15+ years" is not 15.
       if (/(?:[\d.,]|\d\s*(?:-|to|a)\s*)$/.test(t.slice(Math.max(0, m.index - 8), m.index))) continue;
       const low = count(m[1]), high = count(m[2]);
+      // Nor is "between 4 and 7+ years of experience" 7, once read as 4 to 7.
+      if (best?.[1] === low && /\b(?:entre|between)\s+\w+\s*(?:y|and)\s*$/.test(t.slice(Math.max(0, m.index - 24), m.index))) continue;
       if (low === null || low > MAX_ASKED) continue;
       const max = high !== null && high > low && high <= 20 ? high : null;
       if (!best || low > best[0]) best = [low, max];
@@ -588,7 +592,7 @@ export function workplaceAsked(text) {
 // ("Base Salary: 50K - 75K EUR Total Compensation: 67K - 90K EUR") the base
 // is the one. Revenue ("500 M€ de ingresos"), project sizes ("500K€ y 5M€"),
 // net pay, perks and bonuses ("plus 650 euros al mes") and dollars are left out.
-const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s]\d{3})+|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}|\d{1,4}(?:[.,]\d{1,2})?)`;
+const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{2}(?!\d))?|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}|\d{1,4}(?:[.,]\d{1,2})?)`;
 const EUR_SIGN = String.raw`(?:€|eur\b|euros?\b)`;
 const PAY_WORD = /\b(?:salario|salarial|salary|salaries|sueldo|retribucion|retribuzione|remuneracion|remuneration|compensation|pay|brutos?|bruts?|gross|lorda|ral|ote|banda|range|rango)\b/;
 const NOT_PAY = /\b(?:ingresos|revenue|revenues|facturacion|turnover|proyectos?|projects?|presupuesto|budget|million|millones|billion|inversion|funding|ronda)\b/;
@@ -610,9 +614,9 @@ const PAY_ONE = new RegExp(String.raw`(${EUR_SIGN}\s?)${EUR_AMOUNT}|${EUR_AMOUNT
 function euros(raw) {
   const t = raw.toLowerCase().replace(/\s/g, "");
   if (t.endsWith("k")) return Math.round(Number(t.slice(0, -1).replace(",", ".")) * 1000);
-  // "12,50" is cents; "1.500" and "35,000" are thousands.
+  // "12,50" is cents; "1.500" and "35,000" are thousands, whose cents ("40.000,00") are dropped.
   if (/^\d+[.,]\d{1,2}$/.test(t)) return Number(t.replace(",", "."));
-  return Number(t.replace(/[.,]/g, ""));
+  return Number(t.replace(/[.,]\d{2}$/, "").replace(/[.,]/g, ""));
 }
 export function payAsked(text) {
   const t = String(text ?? "").replace(/\s+/g, " ");

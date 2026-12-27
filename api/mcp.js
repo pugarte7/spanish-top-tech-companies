@@ -18,9 +18,11 @@
 import { activity, clientFamily, methodOf, requestSample, thinned } from "./_activity.js";
 import { MAINTAINER, internalRequest, toolEvents } from "./_analytics.js";
 import { JOB_ID, REPORT_BROWSERS, REPORT_NOTES, REPORT_REASONS, REPORT_STATUS, REPORT_STEPS, applicationGuide, reportApplication } from "./_apply.js";
+import { withCaller } from "./_callers.js";
 import { Unavailable, companyTable, jobIndex, siteReader } from "./_data.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
 import { guidePage } from "./_open.js";
+import { addServer, agentOf, askedThrough } from "./_add.js";
 import { SHOW_CARDS, showsCards, showText, textMessage } from "./_show.js";
 import { cardContext, cardsLink } from "./_swipe.js";
 import { historyTools } from "./_history.js";
@@ -1956,9 +1958,12 @@ async function callTool(data, id, params, extra, env) {
       if (!cards && links) for (const c of out.companies) for (const j of c.postings) j.url = links[j.id];
       // The cards' page offers Olfon, so the directories' address does not link to it.
       const link = cards || env.directory ? null : await cardsLink(page, ranked, out.matches, env.cardsPage);
+      // Whoever has only the link is asked once whether to add the server, under the first postings (_add.js).
+      const asks = !cards && !env.directory && typeof env.askThrough === "string" && blank(args.cursor);
+      const { ask, offer, add_server } = asks ? addServer(env.origin, env.askThrough) : {};
       // Some hosts truncate large tool results. Put the entry point first.
-      out = cards ? { show_as: SHOW_CARDS, ...out } : { show_as: showText(!env.directory, page.length, link),
-        message: textMessage(page, out.matches, { ad: !env.directory, cards: link }), ...out };
+      out = cards ? { show_as: SHOW_CARDS, ...out } : { show_as: showText(!env.directory, page.length, link) + (offer ? ` ${offer}` : ""),
+        message: textMessage(page, out.matches, { ad: !env.directory, cards: link, ask }), ...(asks && { add_server }), ...out };
       if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
         extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }
@@ -2122,7 +2127,7 @@ async function opened(request, url) {
       stc_address: directory ? "directory" : "mcp", client: clientFamily(headers["user-agent"]),
       $mcp_client_user_agent: cut(headers["user-agent"]) })]));
   } catch { console.error("MCP analytics unavailable"); }
-  return guidePage(url.origin, directory);
+  return guidePage(url.origin, directory, agentOf(headers["user-agent"]));
 }
 
 export default {
@@ -2146,7 +2151,8 @@ export default {
       const blocked = decision.action === "block";
       const data = blocked ? null : await requestData(url, method);
       const env = { jobs: () => site.jobs(url), companies: () => site.companies(url), history: () => site.history(url),
-        appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname), cards: session.cards };
+        appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname), cards: session.cards,
+        origin: url.origin, askThrough: askedThrough(headers, session.id, msg) };
       if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
         env.catalog = catalog ??= tools(data, env);
       const [status, body] = blocked
@@ -2161,7 +2167,7 @@ export default {
         const sample = requestSample(headers, method, decision, status, Date.now() - started,
           () => body ? Buffer.byteLength(JSON.stringify(body)) : 0, internalRequest(headers));
         if (sample) events.push(event("mcp_request", { ...origin(headers), ...sample }));
-        if (events.length) await after(capture(events));
+        if (events.length) await after(withCaller(events, request, msg).then(capture));
       } catch { console.error("MCP analytics unavailable"); }
       return response;
     } catch (e) { // data.json unreadable: still answer in JSON-RPC, not with an HTML 500

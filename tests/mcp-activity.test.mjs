@@ -146,7 +146,8 @@ test("HTTP 429 includes the remaining pause and only affects repeated maintenanc
   t.mock.method(Date, "now", () => now);
   Object.assign(process.env, env, { MCP_ENFORCE_AFTER: new Date(now - 1).toISOString() });
   let state = { since: now - 60 * minute, last: now - minute, level: 0, enforced: true };
-  const cache = { get: () => state, set: (k,v) => { state = v; }, delete: () => { state = undefined; } };
+  const cache = { get: () => state, set: (k,v) => { state = v; }, delete: () => { state = undefined; },
+    add: async (k,v) => ({ value: v, added: true }) };
   globalThis[symbol] = { cache };
   t.mock.method(globalThis, "fetch", async () => new Response(readFileSync("_site/api/v1/data.json")));
   const send = (method, params) => mcp.fetch(new Request("https://example.org/mcp", {
