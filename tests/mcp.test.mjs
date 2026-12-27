@@ -479,12 +479,13 @@ const pages = async (path) => {
   await ask({ limit: 2, fields: ["title"] });
   return seen;
 };
+const ASK = /\n\n¿Quieres que añada Spanish Top Tech Companies [^\n]*/;
 const [adTexts, plainTexts] = [await pages("/mcp"), await pages("/api/mcp/directory")];
 report("on /mcp Olfon's line closes every text: one posting, the next page and projected fields",
   adTexts.every(m => AD.test(m)) && /envía la candidatura, y tú solo la apruebas/.test(adTexts[0]) && /^Oferta 2 de /.test(adTexts[1]) &&
   /envía las candidaturas, y tú solo las apruebas/.test(adTexts[2]), adTexts);
 report("the directories' address sends the same texts without it and without the link to the cards",
-  plainTexts.every((m, i) => !/olfon|swipe/i.test(m) && m === adTexts[i].replace(AD, "").replace(/ Puedes ver[^\n]*\n\n(?=Est)/, " ").replace(/\. Puedes ver[^\n]*/, ":")), plainTexts);
+  plainTexts.every((m, i) => !/olfon|swipe/i.test(m) && m === adTexts[i].replace(AD, "").replace(ASK, "").replace(/ Puedes ver[^\n]*\n\n(?=Est)/, " ").replace(/\. Puedes ver[^\n]*/, ":")), plainTexts);
 
 const linkOf = async (toolName, args) => {
   const out = JSON.parse(await (await post("/mcp", {}, { method: "tools/call", params: { name: toolName, arguments: args } })).text()).result.structuredContent;

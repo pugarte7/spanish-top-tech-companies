@@ -6,6 +6,7 @@
 // then, and CloudFront keeps a 5xx ten seconds for every search, since its key
 // leaves the query out.
 import { analytics, load, loadCompanies, loadJobs, respond } from "./mcp.js";
+import { agentOf } from "./_add.js";
 import { cardsUrl, jobsPage, jobsUrl } from "./_open.js";
 import { after, capture } from "./_track.js";
 
@@ -48,7 +49,9 @@ export default {
     const cursor = given(url.searchParams, ["cursor"], 40);
     try {
       const data = await load(url), cardsPage = search.directory ? null : cardsUrl(url.origin, search);
-      const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), directory: search.directory, cardsPage };
+      const agent = agentOf(request.headers.get("user-agent"));
+      const env = { jobs: () => loadJobs(url), companies: () => loadCompanies(url), directory: search.directory, cardsPage,
+        origin: url.origin, askThrough: agent };
       const ask = async (from) => {
         const msg = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "find_jobs", arguments: {
           compact: true, limit: PER_PAGE, ...(search.q && { query: search.q }), ...(search.lugar && { region: search.lugar }),
@@ -67,7 +70,9 @@ export default {
       const reply = jobsPage(url.origin, search, {
         message: found?.message, note: found?.message ? note : nothing(body.result, search), ad: !search.directory,
         asOf: day(found?.generated_at), next: found?.next_cursor && jobsUrl(url.origin, { ...search, cursor: found.next_cursor }),
-        cards: found?.matches > 1 && cardsPage });
+        cards: found?.matches > 1 && cardsPage,
+        // Asked once, under the first postings, and never on the directories' address.
+        agent: search.directory || (cursor && !note) ? null : agent });
       try {
         await after(capture(analytics(data, Object.fromEntries(request.headers), msg, body, started, null, null, search.directory)));
       } catch { console.error("MCP analytics unavailable"); }
