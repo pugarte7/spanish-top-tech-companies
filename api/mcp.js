@@ -18,6 +18,7 @@
 import { activity, clientFamily, methodOf, requestSample, thinned } from "./_activity.js";
 import { MAINTAINER, internalRequest, toolEvents } from "./_analytics.js";
 import { JOB_ID, REPORT_BROWSERS, REPORT_NOTES, REPORT_REASONS, REPORT_STATUS, REPORT_STEPS, applicationGuide, reportApplication } from "./_apply.js";
+import { withCaller } from "./_callers.js";
 import { Unavailable, companyTable, jobIndex, siteReader } from "./_data.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
 import { guidePage } from "./_open.js";
@@ -2161,7 +2162,7 @@ export default {
         const sample = requestSample(headers, method, decision, status, Date.now() - started,
           () => body ? Buffer.byteLength(JSON.stringify(body)) : 0, internalRequest(headers));
         if (sample) events.push(event("mcp_request", { ...origin(headers), ...sample }));
-        if (events.length) await after(capture(events));
+        if (events.length) await after(withCaller(events, request, msg).then(capture));
       } catch { console.error("MCP analytics unavailable"); }
       return response;
     } catch (e) { // data.json unreadable: still answer in JSON-RPC, not with an HTML 500
