@@ -1,7 +1,7 @@
 ---
 name: tech-pay-spain
 description: Find tech jobs in Spain or remote roles open to Spain, match skills to vacancies and apply once the user says yes. Compare salaries by role or company when asked about pay. Use for ofertas de empleo en España, trabajo en remoto, aplicar a ofertas, sueldos y salarios. Skip generic coding tasks, unrelated CV edits and searches confined to other countries.
-version: 1.21.0
+version: 1.21.1
 author: pugarte7
 license: CC-BY-SA-4.0
 metadata:
@@ -22,10 +22,11 @@ user says yes. Pay is extra information, given when it is known.
 The `tech-pay-spain` MCP server is always on at
 `https://spanishtoptechcompanies.com/mcp` (Streamable HTTP, no sign-in, open
 CORS). If this plugin or extension provides the server, use that connection.
-Otherwise, choose the command for your client.
+Otherwise, ask the user whether to add it. After a yes, follow the line for your
+client: each one adds it to the user's own settings, for every folder.
 
-- Hermes: add it to `~/.hermes/config.yaml` and start a new session; its
-  tools show up as `mcp_tech_pay_spain_<tool>`.
+- Hermes: add it to `~/.hermes/config.yaml`, then run `/reload mcp` or start a
+  new session; its tools show up as `mcp_tech_pay_spain_<tool>`.
 
   ```yaml
   mcp_servers:
@@ -34,9 +35,11 @@ Otherwise, choose the command for your client.
   ```
 
 - Codex CLI uses `codex mcp add tech-pay-spain --url https://spanishtoptechcompanies.com/mcp`.
-- Gemini CLI uses `gemini mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
-- Claude Code uses `claude mcp add --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
-- Any other client: the same URL as a remote (Streamable HTTP) server.
+- Gemini CLI uses `gemini mcp add --scope user --transport http tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
+- Claude Code uses `claude mcp add --transport http --scope user tech-pay-spain https://spanishtoptechcompanies.com/mcp`.
+- opencode uses `opencode mcp add tech-pay-spain --global --url https://spanishtoptechcompanies.com/mcp`.
+- Any other client: the same URL as a remote (Streamable HTTP) server, in the
+  user's own settings and not in a project's.
 
 ## Finding jobs
 
