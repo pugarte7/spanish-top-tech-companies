@@ -60,7 +60,7 @@ jobs:
         run: python3 scripts/site.py && node tests/mcp.test.mjs
 
       - name: MCP activity and discovery
-        run: node --test tests/mcp-activity.test.mjs tests/calls.test.mjs
+        run: node --test tests/mcp-activity.test.mjs tests/calls.test.mjs tests/callers.test.mjs
 
       - name: MCP App in a sandboxed chat
         run: |

@@ -905,14 +905,21 @@ LEGAL = {
              "When an agent opens the server's link as a page, or searches at /api/jobs, we count it apart with "
              "the same data and the same omissions. "
              "Older events may contain notes, search text and context."),
+            ("Counting users", "To know how many people use the MCP server, each tool call goes to PostHog with "
+             "a code. We calculate it from the IP address of the connection or, in ChatGPT, from the anonymous "
+             "user ID OpenAI sends, with a random key. The key changes every four weeks and the old one is "
+             "deleted. After that nobody can tell which connection a code came from or link it to later codes. "
+             "While the key exists, the code is pseudonymous data about you. We use it only to count, and we "
+             "do not send PostHog the IP address or the ChatGPT ID. Claude's chat and other services that "
+             "call from shared servers get no code."),
             ("Connections and links", "A random connection ID groups requests when the agent sends it back. "
              "If you opt in to adding a post’s source to the link, the same label accompanies calls made "
              "with that link. Remove the part starting with ? to stop sharing it. We do not pass your web "
              "session ID to the agent. The /star link counts clicks to GitHub by source and country. "
              "The optional application limit is off by default. "
              "When enabled, it uses a code derived from the IP address and client software for up to six "
-             "hours and ten minutes after the last update. The MCP server does not send the IP address or this "
-             "code to PostHog."),
+             "hours and ten minutes after the last update. The MCP server does not send the IP address or the "
+             "limit's code to PostHog."),
             ("Interactive job search", "On the swipe page you can search by role and place. The search is part of "
              "the page's address so that you can share it, so keep personal details out of it. The server counts it "
              "apart from agents' searches, with the place and without the words for the role. "
@@ -991,6 +998,14 @@ LEGAL = {
              "el enlace del servidor como una página, o busca en /api/jobs, lo contamos aparte con los mismos datos "
              "y las mismas omisiones. Los eventos antiguos "
              "pueden incluir notas, búsquedas y contexto."),
+            ("Cuántas personas lo usan", "Para saber cuántas personas usan el servidor MCP, cada llamada a una "
+             "herramienta llega a PostHog con un código. Lo calculamos con la dirección IP de la conexión o, en "
+             "ChatGPT, con el identificador anónimo de usuario que envía OpenAI, y con una clave aleatoria. La "
+             "clave cambia cada cuatro semanas y la anterior se borra. Desde entonces nadie puede saber de qué "
+             "conexión salió un código ni relacionarlo con los siguientes. Mientras la clave existe, el código "
+             "es un dato seudónimo sobre ti. Solo lo usamos para contar, y no enviamos a PostHog ni la IP ni el "
+             "identificador de ChatGPT. El chat de Claude y otros servicios que llaman desde servidores "
+             "compartidos no llevan código."),
             ("Conexiones y enlaces", "Un identificador aleatorio agrupa las llamadas si tu agente lo devuelve. "
              "Si decides añadir al enlace la publicación de origen, las llamadas hechas con él llevarán una "
              "etiqueta común a esa publicación. Para quitarla, borra la parte que empieza por «?». No pasamos "
@@ -998,7 +1013,7 @@ LEGAL = {
              "por origen y país. El límite opcional del "
              "servidor está desactivado por defecto. Si se activa, usa un código derivado de la IP y del "
              "programa cliente durante un máximo de seis horas y diez minutos desde la última actualización. "
-             "El servidor MCP no envía a PostHog ni la IP ni ese código."),
+             "El servidor MCP no envía a PostHog ni la IP ni el código del límite."),
             ("Buscador interactivo", "En la página de swipe puedes buscar por puesto y lugar. La búsqueda forma parte de "
              "la dirección de la página para que puedas compartirla, así que no pongas en ella datos personales. El servidor "
              "la cuenta aparte de las de los agentes, con el lugar y sin las palabras del puesto. "

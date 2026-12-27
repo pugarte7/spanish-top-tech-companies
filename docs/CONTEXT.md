@@ -357,7 +357,8 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   Either mode needs a random `/stc/mcp-activity-secret`. A keyed
   digest of the caller's IP and client user agent scopes temporary counters
   there. Store failures allow the request. The
-  digest never goes to PostHog. Calls to tools clear the polling streak.
+  digest never goes to PostHog (the code that counts users is another one).
+  Calls to tools clear the polling streak.
 - DynamoDB deletes an expired digest up to two days late, and the legal page
   promises six hours and ten minutes. Change one of the two before turning a
   mode on.
@@ -373,6 +374,32 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   use during a pause are recorded in full. A recovery suggests a possible
   false positive. Shared connections and changes of IP limit attribution.
   For tool totals, use `$mcp_tool_call` excluding `internal` events.
+
+### Counting users
+
+- `api/_callers.js` puts two properties on each `$mcp_tool_call` that is not
+  ours. `stc_caller` is a digest of the caller's connection, or of the
+  `openai/subject` ChatGPT sends, under a random key. `stc_caller_by` says
+  which (`account`, `address`) or that nobody can be told apart (`shared`,
+  with no code).
+- The key lives in the store (`mcp-callers-v1:` and the Monday it starts on)
+  for four weeks. The first call of the next four deletes it. Never print it,
+  copy it or derive it from a lasting secret: deleting it is what the legal
+  page promises. Change that page and this together.
+- Count `stc_caller` inside one period only. The same person has another code
+  in the next, so a rolling 30 days counts them twice. Weeks run from Monday
+  and never cross a period.
+- No maker sends an id for Claude's chat, Cowork or Cursor's cloud, which
+  call from their own servers, and rented machines in the United States
+  change address on each run. Those calls are `shared`. `docs/mcp-users.sql`
+  turns them into people at the rate of the ones it counts.
+- An address is a home, not a person: two people in one house are one, and
+  one person at home and at work is two. A day is the firm figure, four weeks
+  the loosest.
+- [Users](mcp-users.sql) is the PostHog insight, by day, week and four weeks,
+  split into people at that moment, scheduled searches and bulk scripts. Its
+  figures are private: none in the repository, an issue or the site.
+
 ### MCP data sources
 
 - `api/mcp.js` holds the tools and the protocol. Beside it, `_search.js`
