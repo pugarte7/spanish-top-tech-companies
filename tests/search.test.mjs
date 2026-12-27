@@ -538,6 +538,41 @@ const noOffer = request("salary_benchmark", { role: "software-engineer" });
 assert.equal(analytics(data, {}, noOffer, await respond(data, noOffer, env), Date.now())[0].properties.validation_field, "base_eur");
 const benchmark = await call("salary_benchmark", { role: "software-engineer", base_eur: market.result.median_base_eur + 1000 });
 assert.equal(benchmark.difference_eur, 1000);
+// Where an offer falls among made-up salaries: bands under 20k, ten of 10k from there, and 120k or more.
+{
+  const cell = (hist, p25, median, p75) => ({ n: 100, median, p25, p75, total: median, share: 0.5, hist });
+  const placed = async (cells, base_eur, extra = {}) => {
+    const fixed = { ...data, min_group: 5, hist: { low: 20000, high: 120000, step: 10000 }, cells: { "software-engineer||": cells } };
+    const reply = await respond(fixed, request("salary_benchmark", { role: "software-engineer", base_eur, ...extra }), env);
+    return reply.result.structuredContent;
+  };
+  const pct = async (...args) => (await placed(...args)).earning_less_pct;
+  const wide = cell([10, 10, 20, 10, 20, 10, 10, 0, 0, 0, 0, 10], 30000, 42000, 60000);
+  assert.deepEqual(await pct(wide, 40000), { min: 40, max: 40 }, "on a band's edge");
+  assert.deepEqual(await pct(wide, 45000), { min: 50, max: 50 }, "inside a band, above the median");
+  assert.deepEqual(await pct(wide, 42500), { min: 40, max: 50 }, "a median within 500 euros tells nothing");
+  assert.deepEqual(await pct(wide, 18000), { min: 0, max: 10 }, "first band");
+  assert.deepEqual(await pct(wide, 120000), { min: 90, max: 90 }, "last band's edge");
+  assert.deepEqual(await pct(wide, 200000), { min: 90, max: 100 }, "last band has no top");
+  // 7 people in two withheld bands: 3 or 4 in each, never 1 or 2.
+  const hidden = cell([10, null, null, 60, 23, 0, 0, 0, 0, 0, 0, 0], 42000, 45000, 49000);
+  assert.deepEqual(await pct(hidden, 30000), { min: 13, max: 14 });
+  // Nobody and everybody are said; 1 to 4 people on one side are only ever "1 to 4".
+  const ends = cell([0, null, 47, 48, null, 0, 0, 0, 0, 0, 0, 0], 33000, 40000, 45000);
+  assert.deepEqual(await pct(ends, 20000), { min: 0, max: 0 });
+  assert.deepEqual(await pct(ends, 30000), { min: 1, max: 4 }, "1 to 4 below");
+  assert.deepEqual(await pct(ends, 50000), { min: 96, max: 99 }, "1 to 4 above");
+  assert.deepEqual(await pct(ends, 60000), { min: 100, max: 100 });
+  // Five people, four of them surely under 30000: 20 to 80 is too wide to say.
+  const five = { ...cell([null, null, null, 0, 0, 0, 0, 0, 0, 0, 0, 0], 18000, 22000, 25000), n: 5 };
+  const unsaid = await placed(five, 30000);
+  assert(unsaid.difference_eur === 8000 && !("earning_less_pct" in unsaid));
+  assert.deepEqual(await pct(five, 40000), { min: 100, max: 100 });
+  const flat = cell([0, 0, 0, 50, 50, 0, 0, 0, 0, 0, 0, 0], 45000, 50000, 55000);
+  assert.equal(await pct(flat, 45000), undefined, "a range over 20 points");
+  const none = await placed(wide, 45000, { years: 6 });
+  assert(none.result === null && !("earning_less_pct" in none) && !("difference_eur" in none));
+}
 console.log("Shortlist, live checks with mock boards, and benchmarks passed");
 
 const consulted = new Set(["fixture:public"]);
