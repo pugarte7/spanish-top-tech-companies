@@ -1,4 +1,4 @@
-// Draws the README's "apply with your agent" flow, docs/img/apply-flow.{es,en}.svg,
+// Draws the "apply with your agent" flow of docs/mcp.<lang>.md, docs/img/apply-flow.{es,en}.svg,
 // in Excalidraw's style: rough.js strokes (Excalidraw's renderer) and
 // Excalifont (OFL), embedded so GitHub's <img> shows it.
 //
