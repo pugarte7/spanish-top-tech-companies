@@ -297,13 +297,25 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 - The page searches through `/mcp` as the client `stc-web`. Those calls are
   `web_job_search` in PostHog, never `$mcp_tool_call`, so the home page's
   count of agents' calls leaves them out.
-- Pasting `/mcp` in a chat has to be enough: nobody is asked to add a
+- Pasting `/mcp` in a chat has to be enough: nobody has to add a
   connector. A GET answers a page (`api/_open.js`) that tells the agent how to
-  add the server itself, how to call it with a POST, and which address to open
-  if it can only open pages. It states facts and gives no orders, since an
+  call it with a POST, which address to open if it can only open pages, and how
+  to add the server itself. It states facts and gives no orders, since an
   agent refused the tool once for a hidden one. A GET with
   `Accept: text/event-stream`, or with an MCP session or version header, still
   gets the 405 the protocol asks for.
+- An agent with only the link gets one question under the first postings, in
+  `message` and on the page of `/api/jobs`: whether to add the server.
+  `add_server` has how each agent does it after a yes, for the person and not
+  for one folder (`api/_add.js`, each way as its maker documents it). It goes
+  in the message because agents that send it as it is drop what is outside.
+  It is worded as an option and a fact, never as an order.
+- `askedThrough` tells who has only the link. A connected client sends its
+  session, the protocol's version or its name in `_meta`, and its answers must
+  not change by a byte. A shell copies all three headers, so its user agent
+  decides, and opencode's own code is told from its client by the version.
+  The second page, the directories' address, and ChatGPT, the Gemini app and
+  the chat of Grok, where it cannot be done from the chat, get no question.
 - That page opens with a part for people, since the link is shared and tapped
   on phones: what to do, the link with a copy button and the cards. Its one
   script picks Spanish or English and copies; the policy names it by its hash.
