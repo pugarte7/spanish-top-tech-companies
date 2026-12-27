@@ -1657,6 +1657,13 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["Starting Annual Salary : 28,000 - 48,000 EUR", eur(28000, 48000)],
     ["€27k fixed salary + uncapped commission (OTE €40k)", eur(27000, 27000)],
     ["Vigilante en comercio con plus 650 euros al mes", null],
+    ["Salary: € 40,000.00 – € 55,000.00", eur(40000, 55000)],
+    ["Salary: EUR 40,000.00 to EUR 55,000.00 gross per year", eur(40000, 55000)],
+    ["Salary: 40.000,00 € - 55.000,00 €", eur(40000, 55000)],
+    ["Retribución inicial de 22.848,91 € brutos anuales (1.904,08 € brutos/mes)", eur(22848, 22848)],
+    ["The offered salary is €34,126.49 gross per year", eur(34126, 34126)],
+    ["Salario: 1.500,00 € brutos al mes", month(1500, 1500)],
+    ["Salario: entre 12,50 € y 14,75 € brutos/hora", hour(12.5, 14.75)],
   ];
   assert.deepEqual(pay.map(([text]) => payAsked(text)), pay.map(([, want]) => want));
   const front = { "VENDEDOR/A - MÁLAGA CAMPAÑA BLACK FRIDAY": true, "STORE MANAGER - ALMERÍA": true,
