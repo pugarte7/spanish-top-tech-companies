@@ -22,10 +22,11 @@ test("whoever opens the link gets a page that says how to use it, and no stored 
     assert.match(out.headers["content-type"], /^text\/html/);
     assert.equal(out.headers["cache-control"], "private, no-store");
     for (const part of [`claude mcp add --transport http --scope user tech-pay-spain https://${HOST}${path}`,
-      `codex mcp add tech-pay-spain --url https://${HOST}${path}`, `curl -s https://${HOST}${path} `, `https://${HOST}/api/jobs?q=backend`,
+      `codex mcp add tech-pay-spain --url https://${HOST}${path}`, `opencode mcp add tech-pay-spain --global --url https://${HOST}${path}`, `curl -s https://${HOST}${path} `, `https://${HOST}/api/jobs?q=backend`,
       "no se envía hasta que dice que sí", "not sent until they say yes"]) assert(text.includes(part), part);
     assert.equal(text.includes(`https://${HOST}/swipe/?q=backend`), ad);
     assert.equal(text.includes("from=directory"), !ad);
+    assert.equal(text.includes("¿Quieres que añada"), ad);
     assert.doesNotMatch(text, /olfon|display:\s*none|<!--/i);
     // The directories' page has no script. /mcp has one, and its policy lets no other run.
     const scripts = [...text.matchAll(/<script>([^]*?)<\/script>/g)].map(m => m[1]);

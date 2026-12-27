@@ -60,7 +60,7 @@ jobs:
         run: python3 scripts/site.py && node tests/mcp.test.mjs
 
       - name: MCP activity and discovery
-        run: node --test tests/mcp-activity.test.mjs tests/calls.test.mjs
+        run: node --test tests/mcp-activity.test.mjs tests/calls.test.mjs tests/callers.test.mjs
 
       - name: MCP App in a sandboxed chat
         run: |
@@ -73,7 +73,7 @@ jobs:
       # No AWS: the edge's redirects against what production answered, and
       # the function's routes through ops/aws/handler.mjs.
       - name: Edge and function
-        run: node --test tests/edge.test.mjs tests/open.test.mjs
+        run: node --test tests/edge.test.mjs tests/open.test.mjs tests/add.test.mjs
 
       - name: Job search and matching
         run: |

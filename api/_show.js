@@ -101,9 +101,11 @@ function warnings(job, median) {
 // One message for a phone: a few postings, their links in full, and the number
 // to answer with. The titles are the employer's words, kept to one line each.
 // `cards` is the link to see them as cards (cardsLink in api/_swipe.js), which goes
-// beside the count, and `ad` closes it with Olfon's line. The directories' address
-// passes neither: they allow no advertising, and the cards' page carries it too.
-export function textMessage(jobs, matches, { ad = false, cards = null } = {}) {
+// beside the count, `ask` the question whether to add the server (askToAdd in
+// api/_add.js), for whoever has only the link, and `ad` closes it with Olfon's line.
+// The directories' address passes none: they allow no advertising, and the cards'
+// page carries it too.
+export function textMessage(jobs, matches, { ad = false, cards = null, ask = null } = {}) {
   const shown = [...jobs].sort((a, b) => a.rank - b.rank).slice(0, PER_MESSAGE);
   const [first, last] = [shown[0].rank, shown.at(-1).rank];
   const total = number(matches);
@@ -123,5 +125,5 @@ export function textMessage(jobs, matches, { ad = false, cards = null } = {}) {
   });
   const closing = matches === 1 ? "¿Te interesa? Responde 1."
     : "Responde con el número de las que te interesen." + (last < matches ? " Si quieres ver más, pídemelas." : "");
-  return [...opening, ...postings, closing, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
+  return [...opening, ...postings, closing, ask, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
 }
