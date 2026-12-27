@@ -49,6 +49,35 @@ function compare(job) {
     published_pay: salary ?? null, keywords, posted_at, conditions, status: "indexed" };
 }
 
+// The share of a cell's people paid less than base, as the least and the most its
+// published figures allow. A withheld band holds 1 to min_group - 1 people, and
+// so few on either side of base are never counted more exactly than that.
+function earningLess({ hist: { low, high, step }, min_group }, { n, p25, median, p75, hist }, base) {
+  const few = min_group - 1, total = list => list.reduce((sum, count) => sum + count, 0);
+  const withheld = list => list.filter(count => count === null).length;
+  const hidden = n - total(hist);
+  const under = bands => {
+    const below = hist.slice(0, bands), here = withheld(below), rest = withheld(hist) - here;
+    return [total(below) + Math.max(here, hidden - few * rest), total(below) + Math.min(few * here, hidden - rest)];
+  };
+  const band = base < low ? 0 : Math.min(hist.length - 1, 1 + Math.floor((base - low) / step));
+  const edge = band > 0 && base === low + (band - 1) * step;
+  let min = under(band)[0], max = under(edge ? band : band + 1)[1];
+  // Quartiles are rounded to 1000, and in a small group a quarter is not 25%.
+  [p25, median, p75].forEach((quartile, i) => {
+    if (quartile === null) return;
+    const place = (n - 1) * (i + 1) / 4;
+    if (base - quartile > 500) min = Math.max(min, Math.floor(place) + 1);
+    if (quartile - base > 500) max = Math.min(max, Math.ceil(place));
+  });
+  const fewBelow = min > 0 && max <= few, fewAbove = max < n && n - min <= few;
+  if (fewBelow) [min, max] = [1, few];
+  if (fewAbove) [min, max] = [Math.min(min, n - few), n - 1];
+  // 0 and 100 mean nobody and everybody.
+  const pct = count => count === 0 || count === n ? 100 * count / n : Math.min(99, Math.max(1, Math.round(100 * count / n)));
+  return { min: pct(min), max: pct(max) };
+}
+
 export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, selection, findJobs, annotations }) {
   const similarProperties = {
     id: { type: "string" }, workplace: { type: "string", enum: ["remote", "hybrid", "onsite"] },
@@ -115,7 +144,8 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
       measure: out => ({ result_count: out.matches }),
     },
     salary_benchmark: {
-      define: () => ({ title: "Benchmark an annual base offer", description: "Compare annual gross EUR base pay with reported salaries in Spain. No employer or personal details needed.",
+      define: () => ({ title: "Benchmark an annual base offer", description: "Compare annual gross EUR base pay with reported salaries in Spain. No employer or personal details needed. " +
+        "earning_less_pct is the share of those reported salaries, not of everyone working in Spain, below the offer: quote the range when min and max differ.",
         inputSchema: { type: "object", required: ["base_eur", "role"], properties: {
           base_eur: { type: "integer", minimum: 1 }, ...selection,
         } } }),
@@ -126,8 +156,11 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
         const answer = stats(data, args);
         const median = answer.result?.median_base_eur;
         if (!median) return answer;
+        const { role, region, years } = answer.selection;
+        const less = earningLess(data, data.cells[`${role ?? ""}|${region ?? ""}|${years ?? ""}`], base);
         return { ...answer, as_of: data.data_as_of, difference_eur: base - median,
-          difference_pct: Math.round(1000 * (base / median - 1)) / 10 };
+          difference_pct: Math.round(1000 * (base / median - 1)) / 10,
+          ...(less.max - less.min <= 20 && { earning_less_pct: less }) };
       },
       measure: out => ({ result_count: out.result ? 1 : 0 }),
     },
