@@ -519,8 +519,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   `withHolders` takes out the boards struck since and gives the postings of a
   company that lost its board to the one that holds it; what came
   from the description stays as stored. A pay typed in thousands or by the
-  wrong period is put right (`payMeant`), and one that could mean two things is
-  dropped.
+  wrong period is put right (`payMeant`, in the crawl and here), and one that
+  could mean two things is dropped. A figure the text calls the minimum salary
+  is stored as a floor, max null (`payAsked`), which needs a crawl to show.
 - `--fixture tests/fixtures/jobs.json` writes the committed sample offline.
 - `offers.py` merges each build's stated pay into `offers.csv` on the
   `offers` branch, a branch of its own so the daily commit neither redeploys

@@ -1288,6 +1288,10 @@ assert.equal(entry(farJobs[0], remoteBoard, null, spoonsAts.location).tier, null
 const asRemote = (job) => entry(job, remoteBoard, null, spoonsAts.location);
 const verdict = judge(farJobs, asRemote);
 assert.deepEqual([verdict.postings, verdict.open, verdict.paid], [4, 3, 1], "a posting open to Spain makes a board a candidate, and its pay is counted");
+// A year's pay called monthly is put right as the crawl reads it, not only when a deploy reads the labels again.
+const paid = (text) => { const { min, period } = asRemote(posting("5", ["Madrid, Spain"], { descriptionPlain: text })).salary; return [min, period]; };
+assert.deepEqual(["Retribución: 23.720 € mensuales", "Salario: 4.905 € brutos al mes", "Salario: 23.720 € brutos anuales"].map(paid),
+                 [[23720, "year"], [4905, "month"], [23720, "year"]]);
 // Roles are read against the site's own list, as the run reads them from data.json.
 const withRoles = (job) => entry(job, remoteBoard, null, spoonsAts.location, new Set(["software-engineer", "project-manager", "product-designer"]));
 assert.equal(judge(farJobs, withRoles).tech, 3, "and so are its technical postings, which let a board in with no pay stated");
@@ -1664,6 +1668,17 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["The offered salary is €34,126.49 gross per year", eur(34126, 34126)],
     ["Salario: 1.500,00 € brutos al mes", month(1500, 1500)],
     ["Salario: entre 12,50 € y 14,75 € brutos/hora", hour(12.5, 14.75)],
+    // The minimum salary is a floor where the text calls it one, in every city it names.
+    ["See below the minimum gross base salary for this position: Madrid, ESP - 47,900.00 EUR Annually", eur(47900, null)],
+    ["See below the minimum gross base salary for this position: Barcelona, ESP - 73,500.00 EUR Annually Madrid, ESP - 73,500.00 EUR Annually", eur(73500, null)],
+    ["A continuación, se indica el salario base bruto mínimo para este puesto: Murcia, ESP - 28.300,00 EUR Annually", eur(28300, null)],
+    ["A continuación, se indica el salario base bruto inicial para este puesto: Zaragoza, ESP - 31.774,00 EUR Annually", eur(31774, 31774)],
+    ["Figueres, minimum gross base salary for this position: 3,400.00 EUR Monthly", month(3400, null)],
+    ["Retribución mínima prevista para la posición: 36.000€ B.A", eur(36000, null)],
+    ["Por encima del salario mínimo interprofesional: 24.000 € brutos anuales", eur(24000, 24000)],
+    ["We pay above the minimum salary. Gross salary: 40.000 €", eur(40000, 40000)],
+    ["Minimum monthly salary 1.500 € gross per month, 21.000 € gross per year", eur(21000, 21000)],
+    ["Minimum salary range: 30.000 € - 35.000 €", eur(30000, 35000)],
   ];
   assert.deepEqual(pay.map(([text]) => payAsked(text)), pay.map(([, want]) => want));
   const front = { "VENDEDOR/A - MÁLAGA CAMPAÑA BLACK FRIDAY": true, "STORE MANAGER - ALMERÍA": true,
