@@ -230,10 +230,8 @@ for (const report of reports) {
   // has led to Bending Spoons' since Bending Spoons bought it. A careers.json
   // entry marked `shared` takes it anyway: a subsidiary that posts on its
   // parent's board (Minsait on Indra's), its postings listed under both.
-  const key = spain.boardKey({ ats: entry.ats, board: entry.board, region: entry.region ?? "global" });
   const shared = careers[slug]?.shared === true;
-  const holder = !shared && Object.keys(boards).find((other) => other !== slug && spain.boardKey({ region: "global", ...boards[other] }) === key);
-  if (holder) {
+  if (!shared && spain.holderOf(slug, entry, boards, careers)) {
     delete boards[slug];
     none[slug] = today;
     continue;

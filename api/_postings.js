@@ -82,5 +82,6 @@ export function byPostingId(index, id) {
     }
     ids.set(index, known);
   }
-  return ids.get(index).get(id) ?? null;
+  // "#santander" on a saved id named one of the board's companies, which may have left it since.
+  return ids.get(index).get(id) ?? ids.get(index).get(id.split("#")[0]) ?? null;
 }
