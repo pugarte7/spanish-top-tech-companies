@@ -678,6 +678,14 @@ export function frontline(title, roles = []) {
   return roles.length === 0 && FRONTLINE.test(t) && !NOT_FRONTLINE.test(t);
 }
 
+/** An open application or a talent pool: the employer keeps the CV and has no
+ * vacancy behind it. find_jobs shows one only to who asks for one. */
+const NO_VACANCY = new RegExp(["candidaturas? (espontaneas?|abiertas?|oberta)", "autocandidaturas?", "(cantera|red|banco) de talento",
+  "bolsa de (empleo|trabajo|candidat\\w*)", "futuras oportunidades", "oportunidades futuras",
+  "(spontaneous|open|general|speculative|unsolicited) applications?", "future (job )?opportunit(y|ies)",
+  "talent (pool|comm?unity|network|pipeline|hub)(?! (manager|specialist|lead|partner))"].map((name) => `\\b${name}\\b`).join("|"));
+export const openApplication = (text) => NO_VACANCY.test(words(text));
+
 // --- Skills and topics ---------------------------------------------------------------
 
 // What a posting asks for or is about, from a fixed vocabulary: languages,

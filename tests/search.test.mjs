@@ -284,6 +284,22 @@ for (const name of ["EY", "Ernst & Young", "EY Spain"]) {
 assert.deepEqual(ids((await queryCatalog("find_jobs", { exclude_companies: ["EY"] })).out), [oldBoard.id]);
 assert.equal((await queryCatalog("find_jobs", { company: "Xata", exclude: [oldBoard.id] })).event.empty_reason, "all_excluded");
 assert.equal((await queryCatalog("find_jobs", { company: "Dormant" })).event.empty_reason, "company_no_openings");
+// An id saved under a company that has left the board is still the posting.
+assert.equal((await queryCatalog("get_jobs", { ids: [oldBoard.id + "#other"] })).out.results[0].company, "ClickHouse");
+assert.equal(ids((await queryCatalog("find_jobs", { exclude: [oldBoard.id + "#other"] })).out).length, 1);
+// An open application or a talent pool has no vacancy behind it: only who asks for one sees it.
+{
+  const titled = (n, title) => job(n, [], { title, company: "Company " + n });
+  const pools = { ...env, jobs: { ...jobs, jobs: [titled(1, "Data Engineer"), titled(2, "Talent Pool: Data Engineer (m/f/d)"),
+    titled(3, "Candidatura espontánea - Madrid"), titled(4, "Talent Pool Manager")] } };
+  const found = async (args) => { const out = await call("find_jobs", args, pools); return { out, n: ids(out).map((id) => id.at(-1)).sort().join("") }; };
+  const all = await found({});
+  assert.equal(all.n, "14");
+  assert.equal(all.out.left_out_open_applications, 2);
+  assert.equal((await found({ query: "data engineer talent pool" })).n, "124");
+  assert.equal((await found({ query: "candidatura espontanea" })).n, "3");
+  assert.match((await found({ company: "Company 2" })).out.no_match.open_applications_note, /no vacancy/);
+}
 const unknownEmployer = await queryCatalog("find_jobs", { company: "ClickHose" });
 assert.equal(unknownEmployer.event.empty_reason, "company_not_listed");
 assert.deepEqual(unknownEmployer.out.no_match.company_suggestions, ["ClickHouse"]);

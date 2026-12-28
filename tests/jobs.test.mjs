@@ -1691,6 +1691,34 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
   assert.equal(entry({ ats: "smartrecruiters", board: "rhaegalsandbox", title: "Dev" }, { name: "Rhaegal" }, null, null), null, "discovery finds nothing in it");
 }
 
+// Welocalize's network is no vacancy, its other postings are.
+{
+  const { withHolders, withoutTests } = await import("../scripts/jobs.mjs");
+  const welo = (title) => ({ id: "lever:weloglobal:1", title, company: "Welocalize" });
+  assert.deepEqual(withoutTests({ jobs: [welo("AI Trainers Network - Basque"), welo("Polish Linguist")] }).jobs.map((job) => job.title), ["Polish Linguist"]);
+
+  // A deploy that reuses the index: a struck board leaves, one a company lost goes to its holder.
+  const row = (id, company, aliases) => ({ id, title: "Engineer", company, slug: company.toLowerCase(), tier: null, ...(aliases && { aliases }) });
+  const alias = (id, company) => ({ id, company, slug: company.toLowerCase(), tier: "B" });
+  const index = { jobs: [row("workday:bank:1", "Subsidiary", [alias("workday:bank:1#bank", "Bank"), alias("workday:bank:1#branch", "Branch")]),
+    row("teamtailor:lessons:1", "Lessons"), row("ashby:left:1", "Left"), row("smartrecruiters:group:1", "Brand")] };
+  const today = [{ name: "Bank", ats: "workday", board: "bank" }, { name: "Branch", ats: "workday", board: "bank" }, { name: "Group", ats: "smartrecruiters", board: "group" }];
+  const now = withHolders(index, today, new Set(["teamtailor:lessons", "workday:bank"]));
+  assert.deepEqual(now.jobs.map((job) => [job.company, job.id, job.tier]), [["Bank", "workday:bank:1", "B"], ["Brand", "smartrecruiters:group:1", null], ["Left", "ashby:left:1", null]]);
+  assert.deepEqual(now.jobs[0].aliases.map((a) => a.company), ["Branch"]);
+}
+
+// One company per board: the holder keeps it, whoever finds it later.
+{
+  const { holderOf } = await import("../lib/ats/presets/spain.js");
+  const board = { ats: "workday", board: "Bank/wd3/Careers" }, careers = { bank: "https://bank.example/jobs" };
+  assert.equal(holderOf("subsidiary", { ...board, board: "bank/wd3/careers" }, { bank: board }, careers), "bank");
+  assert.equal(holderOf("bank", board, { bank: board, branch: { ...board, shared: true } }, careers), undefined, "one that shares it takes it from nobody");
+  assert.equal(holderOf("bank", board, { bank: board, subsidiary: board }, careers), undefined, "the page set by hand keeps it");
+  assert.equal(holderOf("subsidiary", board, { bank: board, subsidiary: board }, careers), "bank");
+  assert.equal(holderOf("bank", board, { subsidiary: board }, careers), "subsidiary", "a page that leads to another's board does not take it");
+}
+
 // The labels read from the title and the place.
 {
   const { regionsOf, titleRoles, seniorityOf, townOf, workplaceEvidence } = await import("../api/_classify.js");

@@ -97,6 +97,8 @@ const DEFAULTS = {
   // Hosts that refuse the build's plain requests, read through a browser
   // from the first one where there is any.
   browser: "data/browser-hosts.json",
+  // Employers not listed; "no" strikes a board off by hand.
+  struck: "data/remote-boards-none.json",
 };
 
 const THROTTLE_STATUS = new Set([402, 403, 405, 429, 503]);
@@ -280,18 +282,44 @@ export function entry(job, board, slug, location, known = new Set()) {
 
 /** An employer's trial of its own system, by the board's name or address or by
  * the title. "Test Lead", "Engineer in Test" and "Banco de Prueba" are jobs,
- * and SandboxAQ and The Sandbox employers. */
+ * and SandboxAQ and The Sandbox employers. Welocalize's network of AI trainers,
+ * one page per language, says itself that it is no active vacancy. */
 const SANDBOX = /^(?!the\W*sandbox).*[a-z].*sandbox\W*\d*$/i;
 const TEST_TITLE = new RegExp(["^\\W*(?:my )?test(?: job| posting|\\W*\\d*$)", "^\\W*template job description\\b", "\\benter (?:display )?job title\\b", "\\btpl_",
-  "^\\W*prueba\\b(?! de\\b)", "(?<!\\bde )\\bprueba\\W*\\d*$", "\\b(?:do not apply|no inscribirse)\\b"].join("|"), "i");
+  "^\\W*prueba\\b(?! de\\b)", "(?<!\\bde )\\bprueba\\W*\\d*$", "\\b(?:do not apply|no inscribirse)\\b", "^AI Trainers Network\\b"].join("|"), "i");
 export const isTest = ({ title, company, id }) =>
   SANDBOX.test(company) || SANDBOX.test(id.split(":")[1]) || TEST_TITLE.test(title);
 
 /** For a deploy that reuses production's index, which may still hold some. */
 export function withoutTests(index) {
   const tests = index.jobs.filter(isTest);
-  for (const job of tests) log(`  a test, left out: ${job.company}: ${job.title} (${job.id})`);
+  for (const job of tests) log(`  not a job, left out: ${job.company}: ${job.title} (${job.id})`);
   return tests.length ? { ...index, jobs: index.jobs.filter((job) => !tests.includes(job)) } : index;
+}
+
+/**
+ * For a deploy that reuses production's index: who holds each board today. The
+ * postings of a board in `struck` leave, and those read for a company that has
+ * lost the board go under the one of their other names that holds it.
+ */
+export function withHolders(index, companies, struck) {
+  const holders = new Map();
+  for (const company of companies) {
+    const key = boardKey(company);
+    holders.set(key, (holders.get(key) ?? new Set()).add(norm(company.name)));
+  }
+  const jobs = [];
+  let moved = 0;
+  for (const job of index.jobs) {
+    const names = holders.get(boardOf(job));
+    if (!names && struck.has(boardOf(job))) continue;
+    const holds = ({ company }) => names?.has(norm(company));
+    const next = holds(job) ? null : job.aliases?.find(holds);
+    if (next) moved += 1;
+    jobs.push(next ? { ...job, company: next.company, slug: next.slug, tier: next.tier, aliases: job.aliases.filter((a) => a !== next) } : job);
+  }
+  if (moved || jobs.length < index.jobs.length) log(`  boards of today: ${moved} postings under another company, ${index.jobs.length - jobs.length} left out`);
+  return { ...index, jobs: sortJobs(jobs) };
 }
 
 /**
@@ -889,6 +917,13 @@ async function main() {
     const reused = typeof prior === "object" ? fresh(prior, opts.reuse) : null;
     if (reused) {
       let kept = withoutTests(reused);
+      try {
+        const none = JSON.parse(readFileSync(opts.struck, "utf8"));
+        kept = withHolders(kept, JSON.parse(readFileSync(opts.boards, "utf8")).companies,
+          new Set(Object.keys(none).filter((key) => none[key] === "no")));
+      } catch (error) {
+        log(`companies kept as stored: ${error.message}`);
+      }
       const listed = () => [JSON.parse(readFileSync(opts.boards, "utf8")).companies, JSON.parse(readFileSync(opts.data, "utf8"))];
       try {
         kept = await backAgain(kept, ...listed(), opts);

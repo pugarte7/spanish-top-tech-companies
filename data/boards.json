@@ -451,7 +451,6 @@
   "osapiens": {"ats":"pinpoint","board":"careers.osapiens.com"},
   "oyster-hr": {"ats":"ashby","board":"oyster"},
   "paddle": {"ats":"ashby","board":"paddle"},
-  "pagonxt": {"ats":"workday","board":"santander/wd3/SantanderCareers","query":"Spain"},
   "palo-alto-networks": {"ats":"workday","board":"paloaltonetworks/wd5/panwexternalcareers","query":"Spain"},
   "palo-it": {"ats":"ashby","board":"palo-it"},
   "pandadoc": {"ats":"greenhouse","board":"pandadoc"},
