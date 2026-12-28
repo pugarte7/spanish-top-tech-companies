@@ -543,6 +543,7 @@ report("the text keeps the doubts the cards show",
   /Remoto, EMEA\n[^]*Confirma que admiten trabajar desde España\./.test(textMessage([phone({ location: "EMEA", workplace: "remote", location_match: "remote_europe" })], 3)) &&
   /Remoto, Bulgaria, Polonia, España\n/.test(textMessage([phone({ location: "Bulgaria, Poland, Spain; Remote", workplace: "remote" })], 3)) &&
   /Híbrido, Madrid, España\n/.test(textMessage([phone({ location: "Madrid, Madrid, Spain" })], 3)) &&
+  /\nDesde 47\.900 € al año\n/.test(textMessage([phone({ salary: { min: 47900, max: null, currency: "EUR", period: "year" } })], 3)) &&
   /Modalidad por confirmar, España y 1 más/.test(textMessage([phone({ location: "Remote Spain; Remote Poland", workplace_conflict: true })], 3)) &&
   /Hasta 70\.000 € al año, variable incluido\n[^]*Solo el máximo/.test(textMessage([phone({ salary: { max: 70000, currency: "EUR", period: "year", variable_included: true }, salary_match: "maximum" })], 3)));
 

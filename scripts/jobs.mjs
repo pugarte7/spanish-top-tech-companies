@@ -269,7 +269,7 @@ export function entry(job, board, slug, location, known = new Set()) {
     // The board's pay fields, else a yearly euro figure the description gives,
     // on a posting with an office in Spain or remote from it.
     salary: salary(job.compensation)
-      ?? (classes.some((c) => c === "spain" || c === "remote-spain") ? payAsked(job.descriptionText) : null),
+      ?? (classes.some((c) => c === "spain" || c === "remote-spain") ? payMeant(payAsked(job.descriptionText)) : null),
   };
   // Read here because the description is: it is not stored.
   const conditions = jobConditions(job);

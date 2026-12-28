@@ -590,7 +590,9 @@ export function workplaceAsked(text) {
 // ("In Germany, the base compensation range ... is EUR 78,336 - EUR 94,003")
 // is left out, and where one names Spain only those count. Beside a total
 // ("Base Salary: 50K - 75K EUR Total Compensation: 67K - 90K EUR") the base
-// is the one. Revenue ("500 M€ de ingresos"), project sizes ("500K€ y 5M€"),
+// is the one. A figure the text calls the minimum salary ("the minimum gross
+// base salary for this position: Madrid, ESP - 47,900.00 EUR Annually") is a
+// floor, max null. Revenue ("500 M€ de ingresos"), project sizes ("500K€ y 5M€"),
 // net pay, perks and bonuses ("plus 650 euros al mes") and dollars are left out.
 const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{2}(?!\d))?|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}|\d{1,4}(?:[.,]\d{1,2})?)`;
 const EUR_SIGN = String.raw`(?:€|eur\b|euros?\b)`;
@@ -609,6 +611,8 @@ const BAND = { year: [12_000, 400_000], month: [600, 30_000], hour: [6, 300] };
 const COUNTRY = /\b(?:spain|espana|germany|alemania|deutschland|ireland|irlanda|france|francia|italy|italia|portugal|netherlands|paises bajos|holanda|united kingdom|reino unido|uk|england|poland|polonia|sweden|suecia|belgium|belgica|switzerland|suiza|austria|denmark|norway|finland|greece|grecia|romania|czech republic|united states|usa|canada|mexico|brazil|brasil|argentina|colombia|chile|india)\b/g;
 // Base plus variable: on-target earnings, or a total with bonus and stock.
 const VARIABLE = /\b(?:ote|on target|total comp\w*|total remuneration|total package|retribucion total|paquete total)\b/;
+// The minimum salary, named in the figure's own sentence with no other figure between.
+const FLOOR = /\b(?:minimum (?:(?:gross|base|annual|yearly|monthly|hourly|starting) )*(?:salary|pay|compensation)|(?:salario|sueldo|retribucion|remuneracion)(?: (?:base|brut[oa]|anual|mensual|fij[oa]))* minim[oa](?! interprofesional))\b[^\d.]*$/;
 const PAY_RANGE = new RegExp(String.raw`(?:${EUR_SIGN}\s?)?${EUR_AMOUNT}\s?(${EUR_SIGN})?\s*(?:-|–|—|to|a|y|hasta|and)\s*(?:${EUR_SIGN}\s?)?${EUR_AMOUNT}\s?(${EUR_SIGN})?`, "gi");
 const PAY_ONE = new RegExp(String.raw`(${EUR_SIGN}\s?)${EUR_AMOUNT}|${EUR_AMOUNT}\s?(${EUR_SIGN})`, "gi");
 function euros(raw) {
@@ -641,8 +645,9 @@ export function payAsked(text) {
     const bound = min === max ? (/\b(?:up to|hasta|maximo|max|max of)$/.test(before) ? "max"
       : /\b(?:from|desde|a partir de|starting at|min|minimo)$/.test(before) ? "min" : null) : null;
     const low = bound === "max" ? null : min, high = bound === "min" ? null : max;
-    const key = `${low}-${high}-${period}`;
-    found.set(key, { min: low, max: high, period, variable, spain: Boolean(country) || Boolean(found.get(key)?.spain) });
+    const key = `${low}-${high}-${period}`, seen = found.get(key);
+    found.set(key, { min: low, max: high, period, variable, spain: Boolean(country) || Boolean(seen?.spain),
+      floor: (min === max && FLOOR.test(before)) || Boolean(seen?.floor) });
   };
   const ranges = [];
   for (const m of t.matchAll(PAY_RANGE)) {
@@ -662,8 +667,8 @@ export function payAsked(text) {
   const base = yearly.filter((f) => !f.variable);
   const picked = all.length === 1 ? all : yearly.length === 1 ? yearly : base.length === 1 ? base : [];
   if (picked.length !== 1) return null;
-  const [{ min, max, period, variable }] = picked;
-  return { min, max, currency: "EUR", period, source: "description", ...(variable ? { variable_included: true } : {}) };
+  const [{ min, max, period, variable, floor }] = picked;
+  return { min, max: floor && min !== null ? null : max, currency: "EUR", period, source: "description", ...(variable ? { variable_included: true } : {}) };
 }
 
 // --- Postings that are not office work -------------------------------------------------
