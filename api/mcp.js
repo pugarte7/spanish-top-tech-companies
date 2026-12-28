@@ -1343,13 +1343,14 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   const asked = queryTerms(args.query);
   const terms = [...asked, ...roleTerms.filter((t) => !asked.some((a) => a.term === t.term))].map((t) => {
     const { at, weight, titleShare } = termHits(prepared(data, index), t);
-    // A posting has to match a telling term when the query has one: a distinct term, or
-    // one in under a tenth of titles found in the title. "senior" is in one posting in six,
-    // just under the line, and the seniority filter is for it, so it is never telling;
-    // junior words are ("graduate program").
-    const distinct = weight >= DISTINCT_WEIGHT, level = seniorityOf(t.term) === "senior";
-    const inTitle = !level && titleShare < TITLE_TELLING;
-    return { ...t, at, weight, distinct, telling: distinct && !level, tellingInTitle: inTitle,
+    // A posting has to match a telling term when the query has one: a word in under a tenth
+    // of titles, found in the title, or anywhere when it is distinct too. "engineer" and
+    // "manager" are in more, so alone they bring nothing to "ui engineer". "senior" sits near
+    // the line, and the seniority filter is for it, so it is never telling; junior words
+    // are ("graduate program").
+    const distinct = weight >= DISTINCT_WEIGHT;
+    const rareInTitles = seniorityOf(t.term) !== "senior" && titleShare < TITLE_TELLING;
+    return { ...t, at, weight, distinct, telling: distinct && rareInTitles, tellingInTitle: rareInTitles,
              must: roleTerms.some((r) => r.term === t.term) };
   });
 
@@ -1386,7 +1387,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
           if (t.telling || (inText && t.tellingInTitle)) telling++;
         }
         // With a telling word in the query, a posting has to match one: "platform engineer"
-        // matched 1,256 postings through engineer alone (2026-11-12).
+        // is not after every engineer.
         if (!matched.length || (g.tellingTerms && !telling)) continue;
         if (g.terms.some((t) => t.must && !matched.includes(t.term))) continue;
       }

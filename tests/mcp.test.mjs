@@ -1054,6 +1054,15 @@ report("a rare word outranks a common one", rare.jobs[0].matched_terms.includes(
 const platform = await byKeywords({ query: "platform engineer" });
 report("a posting matching only the query's common words is left out", platform.matches === 1 &&
   platform.jobs[0].title === "Platform Engineer", platform.jobs.map((j) => [j.title, j.matched_terms]));
+// "engineer" in one title of eight: rare enough to weigh, too common to bring a posting in.
+const mixed = { ...index, jobs: Array.from({ length: 40 }, (_, i) => kw(100 + i,
+  i === 0 ? "UI Engineer" : i < 5 ? `DevOps Engineer ${i}` : `Account Executive ${i}`, [])) };
+const inMixed = async (query) => (await run("find_jobs", { query }, { jobs: mixed })).structuredContent;
+const ui = await inMixed("ui engineer");
+report("a word in more than a tenth of titles does not bring a posting in alone", ui.matches === 1 &&
+  ui.jobs[0].title === "UI Engineer", ui.jobs.map((j) => [j.title, j.matched_terms]));
+const engineers = await inMixed("engineer");
+report("asked alone, that word still finds its postings", engineers.matches === 5, engineers.matches);
 const archNone = await byKeywords({ query: "angular architect" });
 report("find_jobs names the query words no result matches", archNone.unmatched_terms?.join() === "architect" &&
   archNone.unmatched_note.includes("'architect'") && !angular.unmatched_terms, archNone.unmatched_terms);
