@@ -488,6 +488,13 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   that refuses does not. If it still does not name it and its address is no
   longer the posting's, two more postings are tried before the board's leave
   the index. If the address is right, the log notes it and nothing is hidden.
+- An open application or a talent pool (`openApplication` in
+  `api/_classify.js`) has no vacancy behind it, though its page opens and
+  takes a CV. It stays in the index, and a search leaves it out and counts it
+  unless the query or the role names one. An advert for paid tasks or private
+  lessons is not a job at all: a whole board of them is struck in
+  `data/remote-boards-none.json`, a single title goes in `TEST_TITLE`
+  (`jobs.mjs`).
 - `lib/ats/applyPage.js` tells a site that is down from one that refuses this
   reader. It opens up to three postings of each board carried over, the newest
   first, 30 seconds apart; one attempt that is not a failure for everyone
@@ -508,7 +515,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   the next crawl. The deploy also makes the check on boards no longer in the
   list: when a company's old postings do not open, its current board is read
   alone and takes their place. Last, it reads the labels of title and place
-  again (`relabel`), so a change to the rules shows without a crawl; what came
+  again (`relabel`), so a change to the rules shows without a crawl, and
+  `withHolders` takes out the boards struck since and gives the postings of a
+  company that lost its board to the one that holds it; what came
   from the description stays as stored. A pay typed in thousands or by the
   wrong period is put right (`payMeant`), and one that could mean two things is
   dropped.

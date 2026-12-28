@@ -71,9 +71,9 @@ for (const base of bases) {
     assert.deepEqual(ids(calls[canonical]), ids(calls[alias]));
   }
   if (!Object.keys(base).length) {
-    const total = out => out.postings_matched + out.left_out_older_than_90_days;
+    const total = out => out.postings_matched + (out.left_out_older_than_90_days ?? 0) + (out.left_out_open_applications ?? 0);
     const allRemote = await findJobs(data, { workplace: "remote", include_older: true }, env);
-    assert.equal(allRemote.postings_matched, total(calls[0]));
+    assert.equal(total(allRemote), total(calls[0]));
     assert.equal(total(calls[0]), jobs.jobs.filter(j => j.workplace === "remote").length);
     assert.equal(total(calls[5]), jobs.jobs.filter(j => j.salary?.min >= 60000 &&
       j.salary.currency?.toUpperCase() === "EUR" && j.salary.period === "year" && !j.salary.variable_included &&

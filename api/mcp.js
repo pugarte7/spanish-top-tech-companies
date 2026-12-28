@@ -35,7 +35,7 @@ import { after, appToken, capture, cut, event, origin, uuidv7 } from "./_track.j
 import { blank, isObject, whole } from "./_values.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
-  officeDays, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
+  officeDays, openApplication, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
 export { flatJobs, openingTitle };
@@ -92,7 +92,8 @@ const TOOLS = {
                    "the role, level, years and keywords read from it, and salary_context, the company's median base " +
                    `for that role in Spain with how many people it comes from (few: true under ${data.min_group}); ` +
                    "for_this_role: false is the median of its other roles: what the company pays, not what the job " +
-                   "pays. Postings older than 90 days are left out unless include_older or a date window is given. " +
+                   "pays. Postings older than 90 days are left out unless include_older or a date window is given, and " +
+                   "open applications and talent pools unless query or role names them. " +
                    "Pass the ids already applied to or turned down in exclude. Flag manual_step and often_asks before " +
                    "they choose. When nothing matches, no_match says what each filter costs and suggests the closest " +
                    "postings: check no_match.missing_data before concluding that there are no openings. " +
@@ -950,7 +951,7 @@ function resolveExclude(exclude) {
   if (!Array.isArray(list) || list.some((x) => typeof x !== "string"))
     throw invalid("exclude", "exclude is a list of job ids from find_jobs");
   if (list.length > MAX_EXCLUDE) throw invalid("exclude", `exclude holds at most ${MAX_EXCLUDE} ids`);
-  return new Set(list.map((x) => x.trim()).filter(Boolean));
+  return new Set(list.map((x) => x.trim()).filter(Boolean).flatMap((x) => [x, x.split("#")[0]]));
 }
 
 // What the companies table shows per company and role, by the slugs the index
@@ -1111,7 +1112,7 @@ function prepared(data, index) {
         : seniorityOf(job.title),
       years: Array.isArray(job.years) && Number.isFinite(job.years[0]) ? job.years : null,
       regions: Array.isArray(job.regions) ? job.regions : regionsOf(job.location, job.location_classes),
-      workplace: job.workplace ?? null, eur: annualBase(job.salary),
+      workplace: job.workplace ?? null, eur: annualBase(job.salary), noVacancy: openApplication(job.title),
       ...freshness(job, index, asOf),
     });
   }
@@ -1354,6 +1355,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
              must: roleTerms.some((r) => r.term === t.term) };
   });
 
+  const poolsAsked = [args.query, args.role].some((text) => !blank(text) && openApplication(text));
   // One pass over the index with a set of filters; the no-match advice runs
   // it again with one filter dropped at a time.
   const filtersSet = { employer: employer?.match ?? null,
@@ -1361,7 +1363,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
                        special, classified, roleSlug };
   const pass = (g) => {
     const policy = g.constraints ?? advanced;
-    let excluded = 0, unknownPay = 0, older = 0, olderFallback = 0;
+    let excluded = 0, unknownPay = 0, older = 0, olderFallback = 0, noVacancy = 0;
     let olderCity = false;
     const found = [];
     const preferred = g.years && !g.seniority ? levelOfYears([g.years.years, null]) : null;
@@ -1426,6 +1428,10 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
           salaryMatch = "estimate";
         } else { unknownPay++; continue; }
       }
+      if (p.noVacancy && !poolsAsked) {
+        noVacancy++;
+        continue;
+      }
       // Count only otherwise eligible postings, before grouping. An older
       // city posting must not prevent a recent regional fallback.
       if (policy.defaultAgeLimit && p.older) {
@@ -1448,9 +1454,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
     if (named.length) found.splice(0, found.length, ...named);
     if (!named.length && !(g.inCity && olderCity)) older += olderFallback;
     const yearsUnstated = g.years ? found.filter(f => !f.p.years).length : 0;
-    return { found, results: rankPostings(found, advanced), excluded, unknownPay, yearsUnstated, older };
+    return { found, results: rankPostings(found, advanced), excluded, unknownPay, yearsUnstated, older, noVacancy };
   };
-  const { found, results, excluded, unknownPay, yearsUnstated, older } = pass(filtersSet);
+  const { found, results, excluded, unknownPay, yearsUnstated, older, noVacancy } = pass(filtersSet);
   // A search repeated every day with all it has shown in exclude: when the only matches are
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
@@ -1516,6 +1522,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
       "with the same title, places aside, are one result, the others in also_posted_as (each id works " +
       "in job_questions and exclude)",
     ...(advanced.defaultAgeLimit && { left_out_older_than_90_days: older }),
+    ...(noVacancy && { left_out_open_applications: noVacancy }),
     ...(older && { age_note: "By default, searches omit postings older than 90 days by publication date or, if undated, first observation. Use include_older to include them. Check availability before applying." }),
     ...(minSalary !== null ? { left_out_without_salary_figure: unknownPay } : {}),
     ...(years ? { kept_without_years_figure: yearsUnstated } : {}),
@@ -1548,6 +1555,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false) {
   // posting that violates a required skill, visa condition or exclusion.
   if (response.no_match && !seen && !older) {
     const advice = response.no_match;
+    if (noVacancy) advice.open_applications_note = "Only open applications or talent pools match, with no vacancy behind them: " +
+      "say so, and search with 'talent pool' in query if the person wants to leave their CV.";
     const missing = Object.keys(quality.known).filter(k => args[k] != null && !quality.known[k] &&
       !(k === "min_salary_eur" && salaryMode === "compatible"));
     if (args.posted_within_days && !quality.known.posted_at && !(args.include_first_seen && quality.known.first_seen))
