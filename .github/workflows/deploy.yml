@@ -19,8 +19,8 @@ name: deploy
 # never a day without the index); the only thing committed is the pay those
 # postings state, to the `offers` branch.
 #
-# The day's crawl is started from Vercel: its scheduler calls api/crawl.js at
-# 05:17 in Madrid (vercel.json, `schedules`), which dispatches this workflow
+# The day's crawl is started from AWS: a schedule (ops/aws/crawl.tf) calls
+# ops/aws/crawl.mjs at 05:17 in Madrid, which dispatches this workflow
 # with no inputs, and a dispatched run starts at once. A run crawls unless
 # production's jobs.json is under JOBS_REUSE_HOURS old: 36 for a push, so a
 # code change deploys in minutes, 12 for the schedule below, and 1 for a
@@ -32,8 +32,8 @@ on:
   schedule:
     # GitHub starts this repo's schedules hours late, or skips a day (5 to 20
     # hours late through 2026-12, whatever the hour asked for), so this is only
-    # the fallback: set for after Vercel's start, it republishes the fresh index
-    # without a crawl, and crawls when Vercel's start did not happen.
+    # the fallback: set for after AWS's start, it republishes the fresh index
+    # without a crawl, and crawls when AWS's start did not happen.
     - cron: "17 6 * * *"
   workflow_dispatch:
     inputs:

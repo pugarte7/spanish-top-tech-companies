@@ -17,7 +17,7 @@
 // time per host, hosts side by side.
 //
 // deploy.yml runs it after site.py in the build. A scheduled deploy (or the
-// day's one started by api/crawl.js) crawls; a deploy for a push to main
+// day's one started by ops/aws/crawl.mjs) crawls; a deploy for a push to main
 // passes JOBS_REUSE_HOURS
 // and republishes production's index unchanged while it is that fresh, so a
 // code change ships in minutes instead of waiting on every board (since

@@ -462,9 +462,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   Spain, remote from Spain or Europe, or remote naming no place. It runs in
   the deploy's build after `site.py`, never fails the build, and the index is
   never committed.
-- The day's crawl is a `deploy.yml` run started from Vercel (`api/crawl.js`,
-  on `vercel.json`'s schedule), since GitHub starts its own schedules hours
-  late. A run crawls unless production's `jobs.json` is under
+- The day's crawl is a `deploy.yml` run started from AWS (`ops/aws/crawl.tf`:
+  a schedule and a function of its own, so GitHub's token stays out of the one
+  that answers the public), since GitHub starts its own schedules hours late. A run crawls unless production's `jobs.json` is under
   `JOBS_REUSE_HOURS` old: 36 for a push, 12 for GitHub's schedule, which is
   the fallback, and 1 for a dispatch.
 - A host answering 402/403/405/429/503 or 5xx is throttling: its boards are
