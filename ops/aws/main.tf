@@ -6,6 +6,7 @@
 #   variables.tf       what the owner sets (terraform.tfvars, kept out of git)
 #   site.tf            the bucket _site/ is uploaded to, read only by the distribution
 #   function.tf        the function that answers /mcp and the rest of api/ (handler.mjs), its store and its secret settings
+#   crawl.tf           the day's crawl, started on time (crawl.mjs), and GitHub's token for it
 #   edge.tf            CloudFront before both, the certificate, the optional firewall
 #   viewer-request.js  the redirects and rewrites, run at the edge
 #   ingest-request.js  /ingest, the page's way to PostHog
@@ -23,7 +24,7 @@
 #      cloudfront.net name (output edge_domain). The certificate is asked for.
 #   2. The DNS gets a CAA record that lets Amazon issue (0 issue "amazon.com")
 #      and the CNAMEs of output cert_records. ACM then issues the certificate.
-#   3. The owner puts the secret settings in (function.tf) and a deploy
+#   3. The owner puts the secret settings in (function.tf, crawl.tf) and a deploy
 #      uploads the site and the function. Check it at the cloudfront.net name.
 #   4. live = true and apply: the distribution takes the site's names.
 #   5. The DNS: the bare name as an ALIAS and www as a CNAME to edge_domain.

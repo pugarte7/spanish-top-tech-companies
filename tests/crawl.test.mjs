@@ -1,34 +1,24 @@
-// api/crawl.js, offline: what it sends GitHub to start the day's crawl, when
-// it tries again, and that vercel.json keeps the function private.
+// ops/aws/crawl.mjs, offline: what it sends GitHub to start the day's crawl,
+// and that anything but a start is an error, which Lambda tries again.
 //     node tests/crawl.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { POST, dispatch } from "../api/crawl.js";
+import { dispatch } from "../ops/aws/crawl.mjs";
 
-const answer = (status) => ({ ok: status >= 200 && status < 300, status });
-const noWait = async () => {};
-
-/** A stand-in for fetch that answers with each of `replies` in turn. */
-function github(...replies) {
+/** A stand-in for fetch that answers `status` and keeps what it was sent. */
+function github(status) {
   const calls = [];
-  const send = async (url, init) => {
-    calls.push({ url, init });
-    const reply = replies[calls.length - 1];
-    if (reply instanceof Error) throw reply;
-    return answer(reply);
-  };
-  return { calls, send };
+  return { calls, send: async (url, init) => { calls.push({ url, init }); return { ok: status >= 200 && status < 300, status }; } };
 }
 
-{
+for (const token of [undefined, "", "unset"]) {
   const { calls, send } = github(204);
-  await assert.rejects(dispatch({}, send, noWait), /GITHUB_DISPATCH_TOKEN/, "no token, no start");
+  await assert.rejects(dispatch(token, send), /token is not set/, "no token, no start");
   assert.equal(calls.length, 0, "without a token GitHub is not asked");
 }
 
 {
   const { calls, send } = github(204);
-  assert.equal(await dispatch({ GITHUB_DISPATCH_TOKEN: "t0ken" }, send, noWait), 1);
+  await dispatch("t0ken", send);
   const [{ url, init }] = calls;
   assert.match(url, /\/repos\/pugarte7\/spanish-top-tech-companies\/actions\/workflows\/deploy\.yml\/dispatches$/);
   assert.equal(init.method, "POST");
@@ -37,46 +27,7 @@ function github(...replies) {
   assert.deepEqual(JSON.parse(init.body), { ref: "main" });
 }
 
-{
-  const { calls, send } = github(502, new Error("fetch failed"), 204);
-  assert.equal(await dispatch({ GITHUB_DISPATCH_TOKEN: "t" }, send, noWait), 3, "a GitHub that fails is asked again");
-  assert.equal(calls.length, 3);
-}
-
-{
-  const { calls, send } = github(401, 204);
-  await assert.rejects(dispatch({ GITHUB_DISPATCH_TOKEN: "t" }, send, noWait), /GitHub answered 401/);
-  assert.equal(calls.length, 1, "a refused token is not tried again");
-}
-
-{
-  const { calls, send } = github(503, 503, 503, 204);
-  await assert.rejects(dispatch({ GITHUB_DISPATCH_TOKEN: "t" }, send, noWait), /GitHub answered 503/);
-  assert.equal(calls.length, 3, "three tries, then the run fails");
-}
-
-{
-  const call = (headers) => POST(new Request("https://spanishtoptechcompanies.com/api/crawl", { method: "POST", headers }));
-  const real = globalThis.fetch, token = process.env.GITHUB_DISPATCH_TOKEN, error = console.error;
-  const asked = [];
-  globalThis.fetch = async (url) => { asked.push(url); return answer(204); };
-  console.error = () => {};
-  try {
-    process.env.GITHUB_DISPATCH_TOKEN = "t";
-    assert.equal((await call({})).status, 400, "anything but the scheduler's call starts nothing");
-    assert.equal(asked.length, 0);
-    assert.equal((await call({ "ce-type": "com.vercel.schedule.v1beta" })).status, 200);
-    assert.equal(asked.length, 1, "the scheduler's call starts the workflow");
-    delete process.env.GITHUB_DISPATCH_TOKEN;
-    assert.equal((await call({ "ce-type": "com.vercel.schedule.v1beta" })).status, 500, "a start that failed is a failed run");
-  } finally {
-    globalThis.fetch = real;
-    console.error = error;
-    if (token === undefined) delete process.env.GITHUB_DISPATCH_TOKEN; else process.env.GITHUB_DISPATCH_TOKEN = token;
-  }
-}
-
-// vercel.json is gone (the deploy left Vercel): its schedule and its
-// trigger checks went with it; api/crawl.js stays, host-agnostic.
+for (const status of [401, 502])
+  await assert.rejects(dispatch("t", github(status).send), new RegExp(`GitHub answered ${status}`));
 
 console.log("crawl: ok");
