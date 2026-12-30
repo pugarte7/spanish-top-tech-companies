@@ -1,7 +1,7 @@
 // Records the vertical video from scripts/x_video/video.html at 30 fps, with
 // the track scripts/x_video/music.py writes: frames are shot at four times the
-// page, kept whole as the 2160x3840 master and scaled down for the 1080x1920 cut
-// and for the GIF in docs/img/. Needs ffmpeg, python3 and Playwright's Chromium.
+// page, kept whole as the 2160x3840 master and scaled down for the 1080x1920
+// cut. Needs ffmpeg, python3 and Playwright's Chromium.
 //
 //   node scripts/x_video.mjs [--lang en] [--stills 3,8,16]   (stills: PNGs of those seconds only)
 import { chromium } from "@playwright/test";
@@ -42,11 +42,7 @@ if (stills > 0) {
     "-vf", filter, "-c:v", "libx264", "-preset", "slow", "-crf", crf, "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", file], { stdio: "inherit" });
   encode(master, "format=yuv420p", "15");
   encode(cut, "scale=1080:1920:flags=lanczos,format=yuv420p", "12");
-  // The cut the READMEs show: GitHub plays no video kept in a repository, so a GIF, small and silent.
-  const gif = join(here, "..", "docs", "img", `mcp-video.${lang}.gif`);
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-framerate", String(FPS), "-i", join(frames, "f%04d.png"),
-    "-vf", "fps=15,scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=48:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle", "-loop", "0", gif], { stdio: "inherit" });
   rmSync(frames, { recursive: true, force: true });
-  console.log(master, cut, gif);
+  console.log(master, cut);
 }
 await browser.close();

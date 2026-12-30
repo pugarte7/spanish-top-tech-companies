@@ -207,19 +207,21 @@ pauses the refresh until its "Refresh paused" issue is closed.
 
 ## Site, README and MCP
 
-- The README (Spanish `README.md`, English `README.en.md`) is as bare as it
-  gets, by the maintainer's choice, and nothing is added to it: the header, the
-  headline, the site's address, the `/mcp` link, one example, one sentence, the
-  video and a last line with the Levels.fyi credit and the legal page. No
-  headings, tools, questions, setup steps or links for developers, and no
-  salary data. GitHub itself shows the licence, CONTRIBUTING.md and
-  SECURITY.md. What an agent or a developer needs goes in `docs/mcp.es.md` and
-  `docs/mcp.en.md`, with the diagram from `scripts/readme_flow.mjs`.
-- The vertical video comes from `scripts/x_video.mjs` (`scripts/x_video/`),
-  one per language (`--lang en`), with figures read from the MCP on the day
-  it is made: the mp4s for social feeds stay out of the repository, and
-  `docs/img/mcp-video.<lang>.gif` is the cut the READMEs show. It alone uses
-  the card colours and the mascot in halftone: neither goes on the site.
+- The README (Spanish `README.md`, English `README.en.md`, saying the same) is
+  short, by the maintainer's choice: the header, the `/mcp` link with one
+  example, three steps, the video, six folded questions, how to contribute and
+  the licence with the Levels.fyi credit. Nothing else goes in: no tools, no
+  setup per client, nothing on running the code or reading other sources, and
+  no salary data. A question is one an employee looking for work would ask,
+  answered in two or three lines. What an agent or a developer needs goes in
+  `docs/mcp.es.md` and `docs/mcp.en.md`, with the diagram from
+  `scripts/readme_flow.mjs`.
+- `docs/img/mcp-video.<lang>.gif`, the video of the READMEs, is a silent cut of
+  the ad posted on X, whose sources and mp4s stay out of the repository.
+  `scripts/x_video.mjs` (`scripts/x_video/`) records an earlier vertical video,
+  one per language (`--lang en`), with figures read from the MCP on the day it
+  is made. Only these videos use the card colours and the mascot in halftone:
+  neither goes on the site.
 - In the demo and in the agent's instructions the agent invents nothing: it
   fills in facts from the CV, asks for the rest, and never writes an opinion
   answer for the person.
