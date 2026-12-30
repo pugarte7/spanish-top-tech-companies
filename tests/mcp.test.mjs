@@ -1340,7 +1340,8 @@ const more = { ...index, jobs: [...index.jobs,
   { id: "workday:bbva/wd3/BBVA:R-99999", company: "BBVA", slug: "bbva", title: "Analista",
     url: "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/Analista_R-99999", ats: "workday", location: "Madrid" },
   { id: "workday:bbva/wd3/BBVA:R-42900", company: "BBVA", slug: "bbva", title: "Busy",
-    url: "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/Busy_R-42900", ats: "workday", location: "Madrid" },
+    url: "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/Busy_R-42900", ats: "workday", location: "Madrid",
+    years: [3, null], keywords: ["python"], conditions: { schedule: "full_time" } },
   { id: "workday:bbva/wd3/BBVA:R-50000", company: "BBVA", slug: "bbva", title: "Down",
     url: "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/Down_R-50000", ats: "workday", location: "Madrid" },
   { id: "bendingspoons:jobs.bendingspoons.com:63c548b3521886004f3daec0", company: "Bending Spoons",
@@ -1719,6 +1720,9 @@ report("workday: a board that turns the server away still answers with the stand
   byLabel(busy, /account with BBVA/).who === "person" && byLabel(busy, /own application questions/).type === "unread" &&
   busy.apply_url === "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/Busy_R-42900/apply" &&
   formAccess(busy).form_access === "refused" && formAccess(busy).form_read === false, busy);
+report("workday: a refused read still gives what the crawl read in the posting", /Read from the posting's own text/.test(busy.from_index?.note) &&
+  busy.from_index.years_asked[0] === 3 && busy.from_index.keywords.join() === "python" && !("salary" in busy.from_index) &&
+  !("from_index" in sharedWorkday), busy.from_index);
 const wdDown = await run("job_questions", { id: "workday:bbva/wd3/BBVA:R-50000" }, { jobs: more });
 report("workday: any other board failure is still a tool error", wdDown.isError === true &&
   /answered 500/.test(wdDown.content[0].text));
@@ -2296,6 +2300,26 @@ report("a role no title holds as written is searched by its words, each of them 
 report("a role some title holds as written still filters by title text",
   ids8(await found({ role: "Salesforce Developer" })) === "9" &&
   (await found({ role: "Salesforce Developer" })).filters.role_matched_by === "title text");
+const near = { jobs: { ...titles2, jobs: [titled(1, "Data Engineer"), titled(2, "Senior Data Engineer"), titled(3, "Accountant"),
+  titled(4, "AI Architect"), titled(5, "Power BI Specialist"), ...titles2.jobs.slice(-12)] } };
+const nearCall = async (args, tool = "find_jobs") => (await run(tool, args, near)).structuredContent;
+const etl = await nearCall({ role: "ETL Developer", limit: 1 });
+report("a name no title carries is searched as the nearest role, and the person is told", etl.matches === 2 && etl.filters.role === "Data engineer" &&
+  etl.filters.role_instead_of === "etl developer" && /no posting under these filters has 'etl developer'/.test(etl.filters.role_matched_by) &&
+  /se llama «etl developer»\. Te enseño las de Data engineer/.test(etl.message), [etl.filters, etl.message]);
+const etlNext = await nearCall({ role: "ETL Developer", limit: 1, cursor: etl.next_cursor });
+report("its next page follows", etlNext.returned === 1 && ids8(etlNext) !== ids8(etl) && !etlNext.next_cursor, etlNext);
+report("the nearest role gives way to a title that has the name, to exclude and to finding nothing either",
+  (await nearCall({ role: "AI Architect" })).filters.role_matched_by === "title text" && ids8(await nearCall({ role: "BI Developer" })) === "5" &&
+  (await nearCall({ role: "ETL Developer", exclude: near.jobs.jobs.slice(0, 2).map((j) => j.id) })).matches === 0 &&
+  /no title holds it/.test((await nearCall({ role: "UI Engineer" })).filters.role_matched_by));
+const mixedRoles = await nearCall({ skills: ["engineer"], roles: ["software-engineer", "ai architect"] }, "match_jobs");
+report("match_jobs: a role the list does not have is looked for in titles and leaves the others alone",
+  mixedRoles.filters?.roles_read_in_titles?.join() === "ai architect", mixedRoles);
+const long = (n) => found({ role: "presales", exclude: Array.from({ length: n }, (_, i) => `greenhouse:seen:${i}`) });
+report("exclude takes as many ids as the index has postings", (await long(20_000)).matches === 2);
+const tooLong = await run("find_jobs", { exclude: Array.from({ length: 20_001 }, (_, i) => `greenhouse:seen:${i}`) }, { jobs: titles2 });
+report("past that it says what to drop", tooLong.isError === true && /got 20001\. Drop the oldest/.test(tooLong.content[0].text), tooLong);
 const techLead = await found({ role: "Tech Lead" });
 report("a title some posting holds stays as written, level and all", ids8(techLead) === "b" &&
   techLead.filters.seniority === null && techLead.filters.role_matched_by === "title text", techLead.filters);
