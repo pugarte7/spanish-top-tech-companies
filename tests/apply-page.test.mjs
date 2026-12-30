@@ -152,7 +152,7 @@ test("a board that already refused the crawl is not asked again", async () => {
     { ats: "jsonld", board: "b.example", code: "http_error", message: "HTTP 403 from b.example (challenge)" },
     { ats: "icims", board: "c.example", code: "provider_outage", message: "iCIMS reports a major outage" },
     { ats: "lever", board: "d", code: "retryable_http", message: "HTTP 503 from api.lever.co" },
-    { ats: "workday", board: "e/wd1/x", code: "browser_error", message: "Browser Use answered HTTP 402 creating a session" },
+    { ats: "workday", board: "e/wd1/x", code: "browser_error", message: "Camoufox read timed out" },
   ];
   assert.deepEqual([...refusedUs(failures.slice(0, 4))], ["workday:a/wd1/x", "jsonld:b.example"]);
   assert.deepEqual([...refusedUs(failures.slice(4))], [], "the browser's own failure says nothing about the board");

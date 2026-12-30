@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url";
 
 const cwd = join(dirname(fileURLToPath(import.meta.url)), "..");
 const python = process.env.PYTHON || "python3";
-// Opens a real Chromium, which `npx playwright install chromium --only-shell` brings.
-const BROWSER = ["browser-use.test.mjs"];
+// Opens a real Chromium, which `npx playwright-core install chromium --only-shell` brings.
+const BROWSER = ["browser.test.mjs"];
 // Writes into _site/, so it goes after the ones that read it.
 const LAST = ["test_company_pages.py"];
 

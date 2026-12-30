@@ -474,15 +474,15 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const cloud = await import("../lib/ats/sources/browser.js");
-  cloud.stopOnSignals();
+  const browsers = await import("../lib/ats/sources/browser.js");
+  browsers.stopOnSignals();
   try {
     await main();
   } catch (error) {
     process.stderr.write(`remote_boards: ${error?.stack ?? error}\n`);
     process.exitCode = 1;
   } finally {
-    await cloud.shutdownBrowser();
+    await browsers.shutdownBrowser();
   }
   process.exit();
 }

@@ -628,39 +628,15 @@ of `data/browser-hosts.json`, and a run that finds one refusing reads it
 through the browser from then on. That list is for sites that refuse every
 runner, such as Viterbit's.
 
-`node --test tests/camoufox.test.mjs` uses a stand-in for the browser.
-
-### Browser Use Cloud
-
-It comes behind Camoufox, for the hosts that refuse the runner's address.
-`deploy.yml` and `boards.yml` pass the optional Actions secret
-`BROWSER_USE_API_KEY` to the crawl and board discovery. A full-access key
-provides the CDP URL. Without one, ordinary HTTP and local `--render` still
+When a read in it fails, the host gets the plain request with the usual URL
+and response checks. Without it, ordinary HTTP and local `--render` still
 work, and the crawl keeps postings from failed boards for up to seven days.
-Keep the key, CDP and live URLs, and session IDs out of logs.
+Sites that require a browser can still fail.
 
-`lib/ats/sources/browser-use.js` opens [managed Chrome](https://docs.browser-use.com/cloud/browser/quickstart)
-on demand. The REST v4 request uses `proxyCountryCode: "es"` and
-`timeout: 15` (minutes). The ATS readers and the renderer share a Playwright
-CDP connection. One tab per host keeps its cookies, with 16 tabs at most.
-The crawler waits for reads to finish before rotating a session. It calls
-[stop](https://docs.browser-use.com/cloud/api-v4/browsers/update-browser-session)
-after 20 idle seconds, at shutdown and on a lost connection. Closing CDP
-alone leaves Chrome running. A process killed without cleanup or a lost
-create response can leave the browser running until its timeout. Check the
-dashboard if a stop cannot be confirmed. The run opens no further sessions
-in that case.
-
-Listing tabs skip images, media and fonts to limit proxy traffic. If CDP
-fails on a host configured for the browser, the crawler tries that host
-directly with the usual URL and response checks. A Browser Use HTTP 402
-warns once in Actions and disables paid sessions for the rest of the run.
-Check the project's [credit and key spend limit](https://docs.browser-use.com/cloud/guides/billing)
-before the next crawl. Sites that require a browser can still fail.
-
-`node --test tests/browser-use.test.mjs` uses local Chromium and a stub
-provider after `npm ci` and `npx playwright install chromium --only-shell`.
-The daily deploy needs only `npm ci --omit=dev`.
+`node --test tests/camoufox.test.mjs` uses a stand-in for the browser.
+`tests/browser.test.mjs` reads made-up pages in a local Chromium, after
+`npm ci` and `npx playwright-core install chromium --only-shell`. The daily
+deploy needs only `npm ci --omit=dev`.
 
 ## Known gaps
 

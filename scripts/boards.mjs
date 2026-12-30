@@ -83,16 +83,13 @@ async function fetchPage(url) {
 
 // One browser for the run, one context per page. Images, fonts and media are
 // never loaded: the board shows in the DOM and in the page's API calls.
-// With ATS_CAMOUFOX=1 pages open in Camoufox. Without it they open in a local
-// Chromium. One that does not load (a bot challenge, a 403) is tried once more
-// in Browser Use Cloud when BROWSER_USE_API_KEY is set, and a page on a host in
-// data/browser-hosts.json skips Chromium (lib/ats/sources/browser.js).
+// With ATS_CAMOUFOX=1 pages open in Camoufox. Without it, or when it does not
+// open, they open in a local Chromium.
 const CHALLENGE_TITLE = /just a moment|un momento|attention required|checking your browser/i;
 async function openBrowser() {
   const { chromium } = await import("@playwright/test");
-  const { BROWSER_USE_API_KEY: _key, ...env } = process.env;
-  // Playwright’s default SIGINT handler exits before the cloud stop can finish.
-  const local = await chromium.launch({ env, handleSIGINT: false });
+  // Playwright’s default SIGINT handler exits before Camoufox has closed.
+  const local = await chromium.launch({ handleSIGINT: false });
   const SKIP = new Set(["image", "media", "font"]);
   const render = async (page, url) => {
     await page.route("**/*", (route) => (SKIP.has(route.request().resourceType()) ? route.abort() : route.continue()));
@@ -111,28 +108,21 @@ async function openBrowser() {
     await page.waitForLoadState("networkidle", { timeout: 8_000 }).catch(() => {});
     return { url: page.url(), html: await page.content(), requests: [...requests, ...page.frames().map((frame) => frame.url())] };
   };
-  const elsewhere = (url) => browsers.renderThroughBrowser(url, process.env.ATS_USER_AGENT, render).catch(() => null);
   return {
     async renderPage(url) {
-      const skipLocal = browsers.camoufoxEnabled() || (browsers.browserEnabled() && browsers.readsDirectly(new URL(url).hostname));
-      if (skipLocal) {
-        const remote = await elsewhere(url);
-        if (remote || browsers.browserEnabled()) return remote;
+      if (browsers.browserEnabled()) {
+        const rendered = await browsers.renderThroughBrowser(url, render).catch(() => null);
+        if (rendered || browsers.browserEnabled()) return rendered;
       }
       let context;
-      let rendered = null;
       try {
         context = await local.newContext({ userAgent: process.env.ATS_USER_AGENT, locale: "es-ES" });
-        rendered = await render(await context.newPage(), url);
+        return await render(await context.newPage(), url);
       } catch {
-        rendered = null;
+        return null;
       } finally {
         await context?.close().catch(() => {});
       }
-      if (rendered || skipLocal || !browsers.browserEnabled()) return rendered;
-      const remote = await elsewhere(url);
-      if (remote) browsers.noteReadThroughBrowser(new URL(url).hostname);
-      return remote;
     },
     close: () => local.close(),
   };

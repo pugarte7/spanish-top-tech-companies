@@ -1,7 +1,7 @@
 // Viterbit careers sites (Capitole, Prosegur, Tracasa): the application page,
 // /<posting>/apply/, is a server-rendered form, the employer's own questions
 // included. Cloudflare turns the MCP's address away there, so scripts/jobs.mjs
-// reads each form in the daily crawl, through the cloud browser, and stores
+// reads each form in the daily crawl, through the browser, and stores
 // what this returns in jobs.json; api/mcp.js serves it from there.
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
