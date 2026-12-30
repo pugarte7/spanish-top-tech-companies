@@ -105,7 +105,7 @@ function warnings(job, median) {
 // api/_add.js), for whoever has only the link, and `ad` closes it with Olfon's line.
 // The directories' address passes none: they allow no advertising, and the cards'
 // page carries it too.
-export function textMessage(jobs, matches, { ad = false, cards = null, ask = null } = {}) {
+export function textMessage(jobs, matches, { ad = false, cards = null, ask = null, filters = null } = {}) {
   const shown = [...jobs].sort((a, b) => a.rank - b.rank).slice(0, PER_MESSAGE);
   const [first, last] = [shown[0].rank, shown.at(-1).rank];
   const total = number(matches);
@@ -118,6 +118,8 @@ export function textMessage(jobs, matches, { ad = false, cards = null, ask = nul
     : cards.last < matches ? `ver las ${cards.last} primeras` : "verlas");
   const opening = cards ? [`${count}. Puedes ${which} en tarjetas y elegir las que te gusten: ${cards.url}`, these]
     : [these ? `${count}. ${these}` : `${count}:`];
+  const instead = filters?.role_instead_of &&
+    `Ninguna oferta con esos filtros se llama «${line(filters.role_instead_of, 60)}». Te enseño las de ${filters.role}, que es lo más parecido.`;
   const postings = shown.map((job) => {
     const own = pay(job.salary), median = own ? "" : companyPay(job);
     return [`${job.rank}. ${line(job.company, 60)}: ${line(job.title, 110)}`,
@@ -125,5 +127,5 @@ export function textMessage(jobs, matches, { ad = false, cards = null, ask = nul
   });
   const closing = matches === 1 ? "¿Te interesa? Responde 1."
     : "Responde con el número de las que te interesen." + (last < matches ? " Si quieres ver más, pídemelas." : "");
-  return [...opening, ...postings, closing, ask, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
+  return [instead, ...opening, ...postings, closing, ask, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
 }
