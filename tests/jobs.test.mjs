@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { carryOver, crawl, stampSeen, suddenDrops, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
 import { KEYWORDS } from "../api/_classify.js";
 
-delete process.env.BROWSER_USE_API_KEY;
 delete process.env.ATS_CAMOUFOX;
 process.env.ATS_MIN_INTERVAL_MS = "0";
 process.env.ATS_LOG_LEVEL = "error";
@@ -255,7 +254,7 @@ assert.ok(throttled({ code: "http_error", message: "[http_error] HTTP 403 from b
 assert.ok(throttled({ code: "retryable_http", message: "HTTP 503 from x" }));
 assert.ok(!throttled({ code: "not_found", message: "board not found (404): x" }));
 assert.ok(!throttled({ code: "http_error", message: "HTTP 400 from x" }));
-assert.ok(!throttled({ code: "browser_error", message: "Browser Use answered HTTP 402 creating a session" }));
+assert.ok(!throttled({ code: "browser_error", message: "Camoufox read timed out" }));
 
 // Refused twice, then served: retried, nothing lost, the other host untouched.
 requested = [];
@@ -1494,7 +1493,7 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
   assert.match(JSON.stringify(ms), /Spain.*Bilbao/);
 }
 
-// --- Cloudflare's challenge and the cloud browser ---------------------------------
+// --- Cloudflare's challenge and the browser ---------------------------------------
 {
   const { isChallenge, browserEnabled } = await import("../lib/ats/sources/browser.js");
   const res = (status, headers) => new Response("", { status, headers });
@@ -1502,7 +1501,7 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
   assert.ok(isChallenge(res(403, { server: "cloudflare", "server-timing": 'chlray;desc="a5dfefc7393b013e"' })));
   assert.ok(!isChallenge(res(403, { server: "cloudflare" })), "a plain Cloudflare 403 is a refusal, not a challenge");
   assert.ok(!isChallenge(res(429, { "cf-mitigated": "challenge" })));
-  // Without the key a challenge stays the HTTP 403 it always was.
+  // Without a browser a challenge stays the HTTP 403 it always was.
   assert.ok(!browserEnabled());
   const saved = globalThis.fetch;
   globalThis.fetch = async () => new Response("<title>Just a moment...</title>", { status: 403, headers: { "cf-mitigated": "challenge" } });

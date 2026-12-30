@@ -1716,7 +1716,7 @@ function locationCheck(job, live) {
 
 // A form the daily crawl read and stored in the index (scripts/jobs.mjs,
 // storeForms): careers sites that turn this server away, read through the
-// cloud browser. Null for a posting without one.
+// browser. Null for a posting without one.
 export function storedForm(index, job) {
   const fields = Number.isInteger(job.form) && Array.isArray(index.forms) ? index.forms[job.form] : null;
   if (!Array.isArray(fields) || !fields.length) return null;

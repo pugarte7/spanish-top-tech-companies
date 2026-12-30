@@ -6,9 +6,9 @@ name: boards
 # by hand. Camoufox reads the careers pages whose HTML links no board, or
 # headless Chromium when it does not open.
 # It touches nothing private: it reads data/data.json. Boards that refuse a
-# plain request are read through Camoufox and, with the secret
-# BROWSER_USE_API_KEY, a cloud browser, and the hosts that needed it are added
-# to data/browser-hosts.json, which the daily crawl then reads there directly.
+# plain request are read through Camoufox, and the hosts that needed it are
+# added to data/browser-hosts.json, which the daily crawl then reads there
+# directly.
 # The daily deploy crawls the new boards; a push with GITHUB_TOKEN starts no
 # workflow, and nothing here needs a deploy sooner.
 
@@ -62,12 +62,11 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           ALL: ${{ inputs.all }}
-          BROWSER_USE_API_KEY: ${{ secrets.BROWSER_USE_API_KEY }}
         run: |
           args=(--render)
           [ -n "$ONLY" ] && args+=(--only "$ONLY")
           [ "$ALL" = true ] && args+=(--all)
-          # Send cancellation directly to the process holding the paid browser.
+          # Send cancellation directly to the process holding the browser.
           exec node scripts/boards.mjs "${args[@]}"
 
       - name: Summarize board discovery

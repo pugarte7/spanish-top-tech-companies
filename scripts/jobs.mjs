@@ -26,9 +26,8 @@
 // fails the build. A host that refuses is retried with growing waits and slowed down;
 // one still refusing (a bot wall, a rate limit, Cloudflare's challenge) gets
 // one more try in a browser, and the hosts in data/browser-hosts.json are read
-// there from the start (lib/ats/sources/browser.js: Camoufox with
-// ATS_CAMOUFOX=1, then Browser Use with BROWSER_USE_API_KEY). The log names
-// the hosts that needed it.
+// there from the start (lib/ats/sources/browser.js: Camoufox, with
+// ATS_CAMOUFOX=1). The log names the hosts that needed it.
 // A board that still fails is counted under boards.issues, and its postings
 // in production's previous jobs.json are carried over unchanged for up to a
 // week (boards.stale, boards.stale_since); a board that answers 404 or with
@@ -52,7 +51,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import * as cloud from "../lib/ats/sources/browser.js";
+import * as browsers from "../lib/ats/sources/browser.js";
 import { updateHistory } from "../api/_history.js";
 import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
@@ -127,8 +126,8 @@ const MAX_DOWN = 0.05;
  * page was not opened by REREAD_TEXTS_MS keep what the board's list says. */
 const REREAD_MINUTES = 2;
 const REREAD_TEXTS_MS = 150_000;
-/** Most application forms read in one run: each is a page in the cloud browser,
- * whose minutes are billed. A posting left over is read the next day. */
+/** Most application forms read in one run: each is a page in the
+ * browser. A posting left over is read the next day. */
 const MAX_FORM_READS = 250;
 /** Reading those forms stops after this; the forms already stored are kept.
  * A browser read that never answered once left nothing to wait on, and
@@ -501,7 +500,6 @@ export async function crawl(boardsList, data, ats, opts = {}) {
  * already retries 429 and 5xx a couple of times and reports them as
  * retryable_http. */
 export function throttled(issue) {
-  if (issue.code === "browser_error") return false; // A provider 402 is not a board rate limit.
   if (["retryable_http", "network_error"].includes(issue.code)) return true;
   return THROTTLE_STATUS.has(Number(/\bHTTP (\d{3})\b/.exec(issue.message)?.[1]));
 }
@@ -571,10 +569,9 @@ export function suddenDrops(index, failures, previous) {
     .sort((a, b) => b.before - a.before);
 }
 
-/** The boards that failed by turning this reader away: they work for a person.
- * The cloud browser's own refusal (a 402 without credit) says nothing of them. */
+/** The boards that failed by turning this reader away: they work for a person. */
 export const refusedUs = (failures) => new Set(failures
-  .filter(({ code, message }) => code !== "browser_error" && /\bHTTP (?:401|402|403|405|406|429)\b/.test(message))
+  .filter(({ message }) => /\bHTTP (?:401|402|403|405|406|429)\b/.test(message))
   .map(boardKey));
 
 /**
@@ -666,8 +663,6 @@ export async function onlyCurrent(index, companies, data, opts) {
   if (!down.size) return index;
   const gone = index.jobs.filter((job) => down.has(boardOf(job)));
   const names = new Set(gone.map((job) => job.company));
-  // A deploy pays for no browser.
-  delete process.env.BROWSER_USE_API_KEY;
   const read = await crawl({ companies: companies.filter((c) => names.has(c.name)) }, data, await loadAts(), { ...opts, minutes: 3 });
   const jobs = index.jobs.filter((job) => !down.has(boardOf(job)));
   const ids = new Set(jobs.map((job) => job.id));
@@ -686,8 +681,6 @@ export async function backAgain(index, companies, data, opts) {
   const shut = index.boards.down ?? {};
   const boards = companies.filter((company) => shut[boardKey(company)]);
   if (!boards.length) return index;
-  // A deploy pays for no browser.
-  delete process.env.BROWSER_USE_API_KEY;
   const { index: read, failures } = await crawl({ companies: boards }, data, await loadAts(),
     { ...opts, minutes: REREAD_MINUTES, concurrency: boards.length, textsUntil: Date.now() + REREAD_TEXTS_MS });
   const failed = new Set(failures.map(boardKey));
@@ -959,12 +952,12 @@ async function main() {
     const boardsList = JSON.parse(readFileSync(opts.boards, "utf8"));
     const data = JSON.parse(readFileSync(opts.data, "utf8"));
     const direct = existsSync(opts.browser) ? JSON.parse(readFileSync(opts.browser, "utf8")) : [];
-    cloud.readDirectly(direct);
-    log(cloud.browserEnabled()
-      ? `browser on (${cloud.browserNames()}): ${direct.length} hosts read through it, any other that refuses tried there`
-      : "no browser (no ATS_CAMOUFOX, no BROWSER_USE_API_KEY): hosts that refuse fail");
+    browsers.readDirectly(direct);
+    log(browsers.browserEnabled()
+      ? `browser on (Camoufox): ${direct.length} hosts read through it, any other that refuses tried there`
+      : "no browser (no ATS_CAMOUFOX): hosts that refuse fail");
     const result = await crawl(boardsList, data, await loadAts(), opts);
-    const learned = cloud.learnedBrowserHosts();
+    const learned = browsers.learnedBrowserHosts();
     if (learned.length) log(`  refused plain requests, answered the browser (for ${opts.browser}): ${learned.join(", ")}`);
     const { boards } = result.index;
     const seconds = Math.round((Date.now() - started) / 1000);
@@ -1004,7 +997,7 @@ async function main() {
     const readPage = (url) => fetchText(url, { allowedHosts: [hostOf(url)], retries: 1 });
     let timer;
     const stored = await Promise.race([
-      storeForms(index, prior, direct, readPage, cloud.browserEnabled() ? MAX_FORM_READS : 0),
+      storeForms(index, prior, direct, readPage, browsers.browserEnabled() ? MAX_FORM_READS : 0),
       new Promise((resolve) => { timer = setTimeout(resolve, FORMS_MS, null); }),
     ]).finally(() => clearTimeout(timer))
       ?? (log(`application forms: reading stopped after ${FORMS_MS / 1000}s; stored forms kept`),
@@ -1033,7 +1026,7 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Never fail the build over postings, and do not wait on requests abandoned
   // at the deadline.
-  cloud.stopOnSignals();
+  browsers.stopOnSignals();
   // Node leaves when nothing is left to wait on, even with main() unfinished.
   process.once("beforeExit", () => log("left before finishing: a request never settled"));
   try {
@@ -1041,7 +1034,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } catch (error) {
     log(`error: ${error?.stack ?? error}`);
   } finally {
-    await cloud.shutdownBrowser();
+    await browsers.shutdownBrowser();
   }
   process.exit(0);
 }
