@@ -1134,8 +1134,17 @@ function prepared(data, index) {
   return list;
 }
 
+// The query's words a posting does not meet. A search brings postings with any of them,
+// so "chief of staff" finds a Chief Marketing Officer, which lacks "staff". A level or a
+// way of working counts when the posting has it by other means than its words, and one who
+// asks for a developer means the engineers too.
+const MAKERS = termPattern(["engineer", "developer"].flatMap((w) => SYNONYM_OF.get(w)));
+const lacked = (terms, { p, matched }) => terms.map((t) => t.term).filter((term) => !matched.includes(term) &&
+  !(seniorityOf(term) && seniorityOf(term) === p.seniority) && WORKPLACES[term] !== (p.workplace ?? "") &&
+  !(MAKERS.test(term) && MAKERS.test(p.title)));
+
 // One result as find_jobs returns it.
-function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount }, also, withTerms) {
+function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount, lacks = [] }, also, withTerms) {
   const job = p.job;
   // Broad searches also include international postings. Label them after
   // ranking so lack of a location filter never changes eligibility or order.
@@ -1158,6 +1167,7 @@ function posting({ p, role, context, match, locationMatch, salaryMatch, matched,
                         salary_match: salaryMatch } : {}),
     ...(withTerms ? { matched_terms: matched } : {}),
     ...(withTerms && viaKeywords.length ? { matched_in_keywords: viaKeywords } : {}),
+    ...(lacks.length && { missing_terms: lacks }),
     also_posted_as: also.map((j) => ({ id: j.id, location: j.location ?? null, url: j.url })),
   };
 }
@@ -1494,6 +1504,11 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
     if (args[key]) cursorFilters[key] = [...new Set(args[key].map(v => v.trim()))].sort();
   const { page, start, remaining, next_cursor } = pageOf(cursorFilters,
     [SERVER.version, profile, index.generated_at, data.data_as_of, Boolean(table), ...(near ? [near.label] : [])], results, limit);
+  // How many results are what was asked, and not only close to it: every word met, and the
+  // city named when one was asked. Not for a role searched in place of another (`near`).
+  for (const { f } of results) f.lacks = lacked(terms, f);
+  const full = results.filter(({ f }) => !f.lacks.length && f.locationMatch !== "region_fallback").length;
+  const partly = !near && full < results.length;
   const ranked = (from, to) => results.slice(from, to)
     .map(({ f, also }, i) => ({ rank: from + i + 1, ...posting(f, also, terms.length > 0) }));
   const jobs = ranked(start, start + page.length);
@@ -1541,7 +1556,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
                company: company || null, min_salary_eur: minSalary, ...(minSalary !== null ? { salary_mode: salaryMode } : {}), excluded },
     postings_in_index: index.jobs.length, postings_matched: found.length,
     ...(employer?.moved && { company_note: `The ${employer.known ?? args.company} board now lists ${employer.moved} vacancies. Keep their salaries separate.` }),
-    matches: results.length, returned: jobs.length,
+    matches: results.length, ...(partly && { matches_in_full: full, matches_note: `${full ? `Only ${full} of the ${results.length}` : "None"} ` +
+      "met everything asked. The rest are close: never present them as what the person asked for, and say what each lacks " +
+      "(missing_terms, or a city it does not name)." }), returned: jobs.length,
     ranking: { sort_by: advanced.sort, diversify: advanced.diversify, companies_on_page: new Set(jobs.map(j => j.company)).size },
     ...(unmatched.length ? { unmatched_terms: unmatched, unmatched_note: "No posting under these filters " +
       `matches ${unmatched.map((t) => `'${t}'`).join(", ")}; the results match the query's other words. When ` +
@@ -2011,7 +2028,7 @@ async function callTool(data, id, params, extra, env) {
       const { ask, offer, add_server } = asks ? addServer(env.origin, env.askThrough) : {};
       // Some hosts truncate large tool results. Put the entry point first.
       out = cards ? { show_as: SHOW_CARDS, ...out } : { show_as: showText(!env.directory, page.length, link) + (offer ? ` ${offer}` : ""),
-        message: textMessage(page, out.matches, { ad: !env.directory, cards: link, ask, filters: out.filters }), ...(asks && { add_server }), ...out };
+        message: textMessage(page, out.matches, { full: out.matches_in_full, ad: !env.directory, cards: link, ask, filters: out.filters }), ...(asks && { add_server }), ...out };
       if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
         extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }
