@@ -1820,6 +1820,18 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["Consultor/a Comercial RRHH", ["sales"]], ["Performance Marketer", ["marketing"]], ["Reponedor 20h/sem tardes", []],
     ["Software Engineers - Data Platform Team", ["software-engineer"]], ["Community Growth Lead (Developers)", ["marketing"]],
     ["Jefe/a Proyecto BI", ["project-manager"]], ["Cocinero/a", []], ["English Teacher", []],
+    // Engineers of other fields, which the catch-all took for software ones.
+    ["4930 - Ingeniero/a especialista en Pintura", []], ["Ingeniera/o Junior de I+D+i Bizkaia", []], ["RAM Engineer", []],
+    ["Ingeniera/o Oficina técnica de explotación Zaragoza", []], ["Transportation/Traffic Engineer", []], ["Applications Engineer", []],
+    ["Procurement engineer intern", []], ["Passive Safety Data Acquisition Engineer", []], ["Reliability Engineer", []],
+    ["Ingeniero/a de Refrigeración Comercial", []], ["Ingeniero/a Junior Soporte Operaciones (Temporal)", []],
+    ["Ingeniero/a Comercial", ["sales"]], ["Ingeniero/a Senior de infraestructuras civiles para Data Centers", ["civil-engineer"]],
+    // The same words in a software title change nothing, nor does a title that names no field.
+    ["Logistics Software Engineer", ["software-engineer"]], ["Air Traffic Control Software Engineer", ["software-engineer"]],
+    ["Ingeniero/a I+D, Redes y Programación", ["software-engineer"]], ["Application Engineer (Informatica IDMC)", ["software-engineer"]],
+    ["Application Security Engineer", ["software-engineer"]], ["Database Reliability Engineer", ["software-engineer"]],
+    ["Forward Deployed Engineer", ["software-engineer"]], ["Staff Engineer", ["software-engineer"]], ["Product Engineer", ["software-engineer"]],
+    ["Senior Design Engineer", ["software-engineer"]], ["Ingeniero/a Innovación Digital", ["software-engineer"]],
   ]) assert.deepEqual(titleRoles(title, roleSlugs), roles, title);
   for (const [title, level] of [["Social Art Director JUNIOR", "junior"], ["Art Director", null], ["Director/a de Arte", null],
     ["Executive Assistant to the CEO", null], ["Director of Engineering", "head"], ["Creative Director", "head"]])
