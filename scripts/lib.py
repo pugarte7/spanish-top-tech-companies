@@ -73,6 +73,7 @@ SLUG_ALIASES = {
     "wtw": "willis-towers-watson",
     "esw-eshopworld": "esw",
     "alten-consulting-services": "alten",  # ALTEN's German subsidiary
+    "plexus": "plexus-tech",     # both plexus.es
 }
 # Slugs struck off by hand, with why. Never fetched, never discovered.
 EXCLUDED_SLUGS = {
