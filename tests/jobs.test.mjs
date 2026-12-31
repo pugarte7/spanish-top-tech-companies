@@ -929,6 +929,15 @@ const newer = await sf.successfactorsAdapter.listJobs(sfCompany("Newer", "jobs.n
 assert.deepEqual(newer.map((j) => [j.title, j.url, j.locationsRaw[0], j.postedAt]),
                  [["SAP Lead", "https://jobs.newer.example/job/SAP-Lead/1425-en_US/", "Sant Cugat del Valles, B, Spain", "2026-10-15T00:00:00.000Z"]]);
 assert.deepEqual(sfSeen.at(-1).slice(1), ["POST", "42b238cd-9b2d-4a8a"], "the API is asked with the page's own token");
+// A list that counts postings and shows none in a form we know is a failed board; one that counts none is empty.
+SF["https://changed.example/search/?q=&locationsearch=Spain"] = `Results <b>1 – 2</b> of <b>47</b><div class="job-card">Backend Engineer</div>`;
+await assert.rejects(sf.successfactorsAdapter.listJobs(sfCompany("Changed", "changed.example"), "2026-11-09T00:00:00Z"),
+                     (e) => e.code === "unread_list" && /47 postings/.test(e.message));
+{
+  const { refuseUnread } = await import("../lib/ats/sources/sourceValidation.js");
+  refuseUnread("Acme", 0, 0);
+  refuseUnread("Acme", 47, 3);
+}
 assert.deepEqual(sf.successfactorsAdapter.boardFromPage("https://careers.acme.example/", SF["https://careers.acme.example/search/?q=&locationsearch=Spain"]),
                  { ats: "successfactors", board: "careers.acme.example", region: "global" });
 assert.equal(sf.successfactorsAdapter.boardFromPage("https://acme.example/", "<html>no board</html>"), null);

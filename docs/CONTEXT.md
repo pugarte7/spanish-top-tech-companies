@@ -477,8 +477,10 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   refused is a failed board, not one that closed them (`readOrCarry`). A
   company moved to another board keeps the old one's postings, on the same
   terms, until the new one is read. A company that loses nearly all its
-  postings with no failure is named in the crawl's log (`sudden drop`) and
-  counted in the run's summary.
+  postings with no failure is named in the crawl's log (`sudden drop`),
+  counted in the run's summary and listed in the issue "Boards that emptied".
+  A list that says how many postings it has and gives none we can read is a
+  failed board (`refuseUnread`, on Radancy and SuccessFactors).
 - HP and Deutsche Bank have more postings on Workday, which refuses the
   runner: they are read on Eightfold and Beesite, which do not.
 - `onlyReal` in `jobs.mjs` opens the newest posting of every board after a
