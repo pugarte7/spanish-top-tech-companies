@@ -1,14 +1,17 @@
 -- PostHog SQL insight: how many people use the MCP, by day, week and four weeks
 -- (docs/CONTEXT.md, Counting users). For the daily line, keep only span = 'Día'.
--- `Contados` are codes of api/_callers.js, one per person. `Aprox.` stands for the
--- calls with no code (Claude's chat, Cursor's cloud, machines in the United
--- States): those calls over what one counted person makes in the same span.
+-- `Contados` are digests of api/_callers.js, one per person. `Con enlace propio` are
+-- installs whose address has a code, counted from mcp_install_day. `Aprox.` stands for
+-- the calls with neither (Claude's chat, Cursor's cloud, machines in the United
+-- States): those calls over what one counted person makes in the same span. In four
+-- weeks an install cannot be told from itself, so its calls go to `Aprox.` there.
 -- A visit ends after 30 minutes without calls and counts on the day it starts. It
 -- is scheduled when the same person starts one within five minutes of the same
 -- time on three other days, so a new schedule is told from the fourth day on, and
 -- bulk with 60 calls in ten minutes. A person is the most human of their visits.
 WITH calls AS (
-    SELECT coalesce(toString(properties.stc_caller), '') AS who, timestamp AS t, toUnixTimestamp(timestamp) AS s
+    SELECT coalesce(toString(properties.stc_caller), '') AS who, timestamp AS t, toUnixTimestamp(timestamp) AS s,
+        toString(properties.stc_caller_by) = 'install' AS coded
     FROM events
     WHERE event = '$mcp_tool_call' AND timestamp >= toDateTime('2026-12-28 00:00:00')
       AND properties.$mcp_server_name = 'tech-pay-spain'
@@ -40,7 +43,9 @@ WITH calls AS (
 ), days AS (
     SELECT code, day, kind, sum(calls) AS calls FROM kinds GROUP BY code, day, kind
     UNION ALL
-    SELECT '' AS code, toDate(t) AS day, 0 AS kind, count() AS calls FROM calls WHERE who = '' GROUP BY day
+    SELECT '' AS code, toDate(t) AS day, 0 AS kind, count() AS calls FROM calls WHERE who = '' AND NOT coded GROUP BY day
+    UNION ALL
+    SELECT 'install' AS code, toDate(t) AS day, 4 AS kind, count() AS calls FROM calls WHERE coded GROUP BY day
 ), spans AS (
     SELECT code, kind, calls, arrayJoin([tuple('Día', day), tuple('Semana', toMonday(day)),
         tuple('4 semanas', toDate('2026-12-28') + 28 * intDiv(dateDiff('day', toDate('2026-12-28'), day), 28))]) AS at
@@ -48,13 +53,20 @@ WITH calls AS (
 ), people AS (
     SELECT at.1 AS span, at.2 AS since, code, min(kind) AS most, sum(calls) AS n, sumIf(calls, kind = 3) AS bulk FROM spans GROUP BY span, since, code
 ), totals AS (
-    SELECT span, since, countIf(code != '') AS counted, countIf(most = 1) AS by_hand, countIf(most = 2) AS scheduled, countIf(most = 3) AS scripts,
-        sumIf(n - bulk, most IN (1, 2)) / nullIf(countIf(most IN (1, 2)), 0) AS each, sumIf(n, code = '') AS uncoded, sum(n) AS all_calls, sum(bulk) AS bulk_calls
+    SELECT span, since, countIf(code NOT IN ('', 'install')) AS counted, countIf(most = 1) AS by_hand, countIf(most = 2) AS scheduled, countIf(most = 3) AS scripts,
+        sumIf(n - bulk, most IN (1, 2)) / nullIf(countIf(most IN (1, 2)), 0) AS each, sumIf(n, code = '' OR (code = 'install' AND span = '4 semanas')) AS uncoded, sum(n) AS all_calls, sum(bulk) AS bulk_calls
     FROM people GROUP BY span, since
+), installs AS (
+    SELECT at.1 AS span, at.2 AS since, count() AS used
+    FROM (SELECT arrayJoin(if(toString(properties.first_this_week) = 'true', [tuple('Día', toDate(timestamp)), tuple('Semana', toMonday(toDate(timestamp)))],
+            [tuple('Día', toDate(timestamp))])) AS at
+        FROM events WHERE event = 'mcp_install_day' AND properties.$mcp_server_name = 'tech-pay-spain' AND timestamp >= toDateTime('2026-12-28 00:00:00'))
+    GROUP BY span, since
 )
-SELECT span AS `Periodo`, since AS `Desde`,
-    counted + toInt(round(ifNull(uncoded / each, 0))) AS `Usuarios`,
-    counted AS `Contados`, toInt(round(ifNull(uncoded / each, 0))) AS `Aprox. sin código`,
+SELECT t.span AS `Periodo`, t.since AS `Desde`,
+    counted + ifNull(i.used, 0) + toInt(round(ifNull(uncoded / each, 0))) AS `Usuarios`,
+    counted AS `Contados`, ifNull(i.used, 0) AS `Con enlace propio`, toInt(round(ifNull(uncoded / each, 0))) AS `Aprox. sin código`,
     by_hand AS `En el momento`, scheduled AS `Búsqueda programada`, scripts AS `Script masivo`,
     all_calls AS `Llamadas`, bulk_calls AS `Llamadas de scripts masivos`
-FROM totals ORDER BY span = 'Día', span = 'Semana', since DESC LIMIT 400
+FROM totals AS t LEFT JOIN installs AS i ON t.span = i.span AND t.since = i.since
+ORDER BY t.span = 'Día', t.span = 'Semana', t.since DESC LIMIT 400

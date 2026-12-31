@@ -817,12 +817,15 @@ function put(path, body) {
 /** jobs.json's summary is jobs-summary.json, beside it. */
 export const summaryPath = (path) => path.replace(/(\.json)?$/, "-summary.json");
 
+/** LICENSE-DATA's, as lib.DATA_LICENSE. */
+export const DATA_LICENSE = "https://creativecommons.org/licenses/by-nc-sa/4.0/";
+
 /** Writes the index and, beside it, its summary. */
 function write(path, index) {
   index = uniqueIndex(index);
-  const body = JSON.stringify(index);
+  const body = JSON.stringify({ ...index, license: DATA_LICENSE });
   put(path, body);
-  put(summaryPath(path), JSON.stringify(summary(index)));
+  put(summaryPath(path), JSON.stringify({ ...summary(index), license: DATA_LICENSE }));
   return Buffer.byteLength(body);
 }
 
@@ -885,7 +888,7 @@ async function saveHistory(opts, index, before, boards = [], failures = []) {
   }
   const consulted = new Set(boards.map(b => b.ats + ":" + b.board));
   const result = updateHistory(index, before, prior, consulted, failures);
-  put(path, JSON.stringify(result));
+  put(path, JSON.stringify({ ...result, license: DATA_LICENSE }));
 }
 
 async function main() {

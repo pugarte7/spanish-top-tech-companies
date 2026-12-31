@@ -11,6 +11,7 @@ import { cardsLink } from "../api/_swipe.js";
 import { redact } from "../api/_track.js";
 import { viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 import { keywordsOf, seniorityOf, titleRoles, yearsAsked } from "../api/_classify.js";
+import { DATA_LICENSE } from "../scripts/jobs.mjs";
 
 const DATA = "_site/api/v1/data.json";
 const JOBS = "tests/fixtures/jobs.sample.json";
@@ -626,6 +627,16 @@ report("no hidden text tells agents what to do",
        !/apply for them|offer to install/i.test(readFileSync("_site/en/index.html", "utf8").match(/<noscript>[\s\S]*?<\/noscript>/)?.[0] ?? ""));
 report("no text tells agents to always say yes",
        !/never answer that you cannot|do not say no/i.test(data.instructions + readFileSync("_site/llms.txt", "utf8")));
+// The licence lets nobody but the maintainer make money with this, so nothing may call it open source.
+const boardsFile = JSON.parse(readFileSync("_site/api/v1/boards-list.json", "utf8"));
+report("every data file says the licence of LICENSE-DATA", readFileSync("LICENSE-DATA", "utf8").includes(DATA_LICENSE) &&
+       [data, table, boardsFile].every(({ license }) => license === DATA_LICENSE), [data.license, table.license, boardsFile.license]);
+const saysLicence = ["_site/llms.txt", "_site/en/legal/index.html", "_site/es/legal/index.html", "README.md", "README.en.md",
+  "hermes-plugin/README.md", "docs/mcp.es.md", "docs/mcp.en.md"].map((path) => [path, readFileSync(path, "utf8")]);
+report("the pages say the noncommercial licences and none claims open source", saysLicence.every(([, text]) =>
+         /PolyForm Noncommercial 1\.0\.0/.test(text) && /CC BY-NC-SA 4\.0/.test(text) &&
+         !/open[- ]source|código abierto|CC BY-SA|\bMIT licen[sc]ed/i.test(text)),
+       saysLicence.filter(([, text]) => !/PolyForm/.test(text) || /open[- ]source|código abierto|CC BY-SA/i.test(text)).map(([path]) => path));
 // --- Companies: every company the site's table lists, down to one salary -------------
 // Maintainer, 2026-11-04: "si hay datos en la web el mcp lo pilla, nada de lo de
 // mínimo de 5". The company tools read company-cells.json, the table's own rows.
@@ -1116,6 +1127,19 @@ report("no_account leaves out the sites that ask for an account and says how man
 report("without no_account nothing is left out or counted", all5.matches === 5 && asBefore.matches === 5 &&
   [all5, asBefore].every((out) => !("left_out_needing_account" in out) && !/He dejado fuera/.test(out.message)) &&
   flatJobs(all5).map((j) => j.id).join() === flatJobs(asBefore).map((j) => j.id).join(), all5.matches);
+const behindSites = { ...index, jobs: [["greenhouse:kw:50"], ["avature:jobs.siemens.com/en_US/externaljobs:51"], ["jsonapi:akkodis-es:52"],
+  ["jsonapi:capgemini-es:53"], ["beesite:api-deutschebank.beesite.de:54"], ["beesite:api-apply.lufthansagroup.careers:55"],
+  ["eightfold:bcg.eightfold.ai/bcg.com:56"], ["eightfold:other.eightfold.ai/other.com:57"]]
+  .map(([id], i) => kw(50 + i, `Java Developer ${50 + i}`, ["java"], { id, ats: id.split(":")[0] })) };
+const warned = await accounts({ compact: true }, behindSites);
+const saysFor = (n) => textMessage(flatJobs(warned).filter((j) => j.title.endsWith(String(n))), 1).split("\n").find((l) => /portal/.test(l)) ?? "";
+report("the search says in its own words which sites need an account, and hides or moves none",
+  [51, 52, 55, 56].every((n) => saysFor(n) === "Hay que iniciar sesión en su portal.") &&
+  saysFor(53) === "Su portal suele pedir una cuenta." && [50, 54, 57].every((n) => !saysFor(n)) &&
+  flatJobs(warned).sort((x, y) => x.rank - y.rank).map((j) => j.id).join() === behindSites.jobs.map((j) => j.id).sort().join(),
+  JSON.stringify(warned.companies));
+report("no_account keeps the sites of a system where only some need an account",
+  (await accounts({ no_account: true }, behindSites)).left_out_needing_account === 5);
 const etlAccounts = (await run("find_jobs", { role: "etl developer", no_account: true }, { jobs: { ...withAccounts,
   jobs: [kw(45, "ETL Developer", [], { id: "workday:kw:45", ats: "workday" }), kw(46, "Data Engineer", [])] } })).structuredContent;
 report("a role found only behind an account is not swapped for another role", etlAccounts.matches === 0 &&
@@ -1736,11 +1760,9 @@ report("rippling: standard fields, the employer's questions with their text, AI 
   byLabel(rippling, /used AI/).category === "bot-check" && byLabel(rippling, /self-identification/).who === "person" &&
   /Keep the servers up/.test(rippling.description.text) &&
   rippling.apply_url === `https://ats.rippling.com/chess/jobs/${RP_UUID}/apply`, rippling.questions);
-BOARDS["https://api.smartrecruiters.com/v1/companies/Mirantis/postings/744000159424229"] = json({
-  id: "744000159424229", name: "Platform Engineer", active: true,
-  applyUrl: "https://jobs.smartrecruiters.com/Mirantis/744000159424229-platform-engineer?oga=true",
-  location: { city: "Madrid", country: "es", fullLocation: "Madrid, Spain" },
-  jobAd: { sections: { jobDescription: { title: "Job Description", text: "<p>Run Kubernetes for customers.</p>" } } } });
+BOARDS["https://jobs.smartrecruiters.com/Mirantis/744000159424229"] = () => new Response('<h1 itemprop="title">Platform Engineer</h1>' +
+  '<spl-job-location formattedAddress="Madrid, Spain" workplaceType="remote"></spl-job-location>' +
+  '<div class="job-sections"><div><h2>Job Description</h2><p>Run Kubernetes for customers.</p></div></div><a id="st-apply">');
 const smart = await formOf("smartrecruiters:Mirantis:744000159424229");
 report("smartrecruiters: the posting, its apply URL, the board's standard steps and what agents found there",
   /not public/.test(smart.form_source) && smart.standard_steps === true && !smart.account_required &&
@@ -1748,7 +1770,7 @@ report("smartrecruiters: the posting, its apply URL, the board's standard steps 
   byLabel(smart, /Privacy/).who === "person" && smart.board_notes.notes.some((n) => /shadow/.test(n)) &&
   formAccess(smart).form_access === "standard" && formAccess(smart).form_read === false &&
   /Run Kubernetes/.test(smart.description.text) &&
-  smart.apply_url === "https://jobs.smartrecruiters.com/Mirantis/744000159424229-platform-engineer?oga=true", smart);
+  smart.apply_url === "https://jobs.smartrecruiters.com/Mirantis/744000159424229?oga=true", smart);
 const viaPhenom =await formIn("phenom:careers.roche.com/ROCHGLOBAL/global/en:202602-104409");
 report("phenom: a posting applied to on Workday reads as Workday, through the Phenom page",
   viaPhenom.account_required === true && /Phenom/.test(viaPhenom.form_source) &&
@@ -2027,7 +2049,7 @@ report("cornerstone: the requisition found through the site's own search, with t
   /Fly satellites at GMV/.test(gmv.description.text) && gmv.form_source.startsWith("Cornerstone"), gmv);
 const boardCalls = requests.filter((r) => !r.url.includes("/api/v1/"));
 report("boards are read on allow-listed HTTPS hosts only, without following redirects", boardCalls.length > 0 &&
-  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|opportunities\.bendingspoons\.com|api\.rippling\.com|api\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
+  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|opportunities\.bendingspoons\.com|api\.rippling\.com|jobs\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
     // The exceptions: asking a Pinpoint, Eightfold or SuccessFactors board where it sends a page, without following it.
     (r.init.redirect === "error" || (r.init.redirect === "manual" && /\.pinpointhq\.com\/|\.eightfold\.ai\/|careers\.ey\.com\/|www\.porsche\.digital\/|careers\.axa\.com\//.test(r.url))) &&
     r.init.signal instanceof AbortSignal));

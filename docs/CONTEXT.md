@@ -390,15 +390,45 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 
 ### Counting users
 
+- Each press of the copy buttons, on the site and on `/mcp`, gives the address
+  a code of its own, `/mcp?c=<code>`: three characters for the day in Spain and
+  eight at random (`api/_installs.js`). The command that adds the server has
+  the code the link came with, or a new one (`api/_add.js`). It is made at that
+  moment and the browser stores nothing. One with Global Privacy Control or Do
+  Not Track copies the plain address.
+- The code never changes an answer. A missing or malformed one, and one of over
+  thirteen months, is as none. `/api/mcp/directory` never has one, nor does any
+  address written down: listings, plugin, READMEs, posts and docs
+  (`tests/add.test.mjs`).
+- The first call of an install each day, never `report_application`, sends
+  `mcp_install_day`: `made` (`today`, `this_week` since Monday, `this_month` for
+  thirty days, or `older`) and `first_this_week`. It has no code, digest,
+  session, country, filter or time of day, so nothing joins it to a search. The
+  store keeps two marks per install, "seen today" and "seen this week", as
+  digests under the key below, for a day and a week.
+- An install comes back when `first_this_week` is false or `made` is
+  `this_month` or `older`. Who copies the link one day and first pastes it the
+  next does not count as back, unless a Monday falls in between. A week counts
+  only the ones made in an earlier week. In four weeks an install cannot be told
+  from itself. [Installs](mcp-installs.sql) is the PostHog insight.
+- Why it is built so: a link with an identifier falls under article 5(3) of the
+  ePrivacy directive though the browser stores nothing (EDPB Guidelines 2/2023,
+  49 to 51). The AEPD's guide on audience measurement (January 2024) frees it
+  from consent only for the site's own anonymous figures, joined to nothing
+  else, reused by nobody, for thirteen months that no visit extends, and with
+  the privacy page saying so. Never put the code or its digest on another event,
+  in a log or in PostHog, whose terms let it reuse events unless the
+  organisation opts out. Review the thirteen months once a year.
 - `api/_callers.js` puts two properties on each `$mcp_tool_call` that is not
-  ours. `stc_caller` is a digest of the caller's connection, or of the
+  ours and brings no code. With one, `stc_caller_by` is `install` and there is no
+  digest. `stc_caller` is a digest of the caller's connection, or of the
   `openai/subject` ChatGPT sends, under a random key. `stc_caller_by` says
   which (`account`, `address`) or that nobody can be told apart (`shared`,
   with no code).
 - The key lives in the store (`mcp-callers-v1:` and the Monday it starts on)
   for four weeks. The first call of the next four deletes it. Never print it,
   copy it or derive it from a lasting secret: deleting it is what the legal
-  page promises. Change that page and this together.
+  page promises. Change that page, both parts of it, and this together.
 - Count `stc_caller` inside one period only. The same person has another code
   in the next, so a rolling 30 days counts them twice. Weeks run from Monday
   and never cross a period.
@@ -410,8 +440,9 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   one person at home and at work is two. A day is the firm figure, four weeks
   the loosest.
 - [Users](mcp-users.sql) is the PostHog insight, by day, week and four weeks,
-  split into people at that moment, scheduled searches and bulk scripts. Its
-  figures are private: none in the repository, an issue or the site.
+  split into people at that moment, scheduled searches and bulk scripts, with
+  the installs of the day and the week beside them. Its figures are private:
+  none in the repository, an issue or the site.
 
 ### MCP data sources
 
@@ -605,6 +636,15 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   kept even with no posting in Spain that day ("dormant").
 - A posting on another company's account goes to the listed company its
   brand names (`ownerOf`): Glovo posts on Delivery Hero's SmartRecruiters.
+- SmartRecruiters is read from its public pages, one request at a time and
+  never through the browser: the list at `careers.smartrecruiters.com`, the
+  posting at `jobs.smartrecruiters.com`, which is also the link a person gets.
+  Its API's robots.txt turns every reader away but LinkedIn's. The robots.txt
+  of `www.smartrecruiters.com` names the companies that keep robots out of
+  their list: the crawl reads it first and asks nothing for those
+  (`optedOut`). Their own site is the way in, set in `careers.json`; the ones
+  in `STILL_ON_API` have none and wait for the maintainer. If those pages
+  start refusing us, stop and ask: no way around it.
 - No adapter yet: Beamery, JOIN, ePreselec, Sesame. Most companies still without a board run one of those or a site of
   their own.
 

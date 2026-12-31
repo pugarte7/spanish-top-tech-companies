@@ -46,4 +46,6 @@ application form, so `job_questions` returns their apply URL.
 Only public job boards, read as any visitor could. A captcha or a sign-in is
 where a reader stops.
 
-MIT licensed; see LICENSE in this folder.
+The files moved here on 4 November 2026 are MIT, with their notice in LICENSE in
+this folder. What has been written since is under the repository's licence: see
+[LICENSE](../../LICENSE) and [NOTICE](../../NOTICE).
