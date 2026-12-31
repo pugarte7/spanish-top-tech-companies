@@ -299,6 +299,9 @@ try {
     await app.locator("#job").waitFor();
     assert.match(await app.locator(".summary").textContent(),said);
   }
+  await show({ matches:1, companies:[{ company:"Example", postings:[{ id:"ashby:example:2", rank:1, title:"Developer",
+    location:"A Coruña, Bilbao, Madrid, Sevilla & Valencia, Spain", asked_city:"Sevilla", other_places:4 }] }] });
+  await app.getByText("Sevilla +4").waitFor();
   await show({ matches:1, companies:[{ company:"Example", postings:[{ id:"bad id", title:"Invalid" }] }] });
   await app.getByText(/Unable to show jobs/).waitFor();
   assert.equal(await app.locator("#job, .row, #prepare, #layout").count(),0);

@@ -303,7 +303,7 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-for (const version of [7, 8, 9, 10, 11, 12, 16, 17]) {
+for (const version of [7, 8, 9, 10, 11, 12, 16, 17, 18]) {
   const uri = `ui://jobs/explorer-v${version}.html`;
   const previous = (await appReply("resources/read", { uri })).result.contents[0];
   report(`cached tool lists still load the current app at v${version}`,
@@ -1090,6 +1090,21 @@ report("a level, a way of working and an engineer for a developer count as met",
 const exact = await countOf({ query: "java" });
 report("when every posting meets it the count stays as it was", exact.matches === 2 && exact.full === undefined &&
   !exact.note && /^He encontrado 2 ofertas/.test(exact.message), JSON.stringify(exact));
+const offices8 = "A Coruña, Bilbao, Gijón, Granada, Madrid, Reus, Sevilla & Valencia, Spain";
+const inCities = { ...index, jobs: [kw(30, "Java Developer", ["java"], { location: offices8, regions: ["GA", "PV", "AS", "AN", "MD", "CT", "VC"] }),
+  kw(31, "Java Engineer", ["java"], { location: "Madrid, Castellana 85; Malaga, South Building; Sevilla, Bluenet", regions: ["MD", "AN"] }),
+  kw(32, "Java Architect", ["java"], { location: "Alcalá de Guadaíra, Sevilla, Spain", regions: ["AN"] }),
+  kw(33, "Java Tester", ["java"], { location: "Barcelona, Spain; Madrid, Spain", regions: ["CT", "MD"] })] };
+const placesFor = async (args) => { const { structuredContent: out } = await run("find_jobs", { query: "java", ...args }, { jobs: inCities });
+  return Object.fromEntries(flatJobs(out).map((j) => [j.title, [j.asked_city && `${j.asked_city} +${j.other_places}`,
+    textMessage([j], 1).split("\n")[3].replace(/^\S+, /, "")]])); };
+const [sevilla, madrid, anywhere] = [await placesFor({ location: "Sevilla", compact: true }), await placesFor({ location: "Madrid" }), await placesFor({})];
+report("the city asked for goes first in a posting with several, in the compact answer too",
+  sevilla["Java Developer"]?.join() === "Sevilla +7,Sevilla y 7 más" && sevilla["Java Engineer"]?.join() === "Sevilla +2,Sevilla y 2 más" &&
+  madrid["Java Developer"]?.[1] === "Madrid y 7 más" && madrid["Java Tester"]?.[1] === "Madrid y 1 más", JSON.stringify({ sevilla, madrid }));
+report("a town and its province are one place, and with no city asked nothing changes",
+  sevilla["Java Architect"]?.join() === ",Alcalá de Guadaíra, Sevilla, España" && Object.values(anywhere).every(([city]) => !city) &&
+  anywhere["Java Tester"][1] === "Barcelona, España y 1 más", JSON.stringify({ sevilla, anywhere }));
 const recien = (await run("find_jobs", { query: "recién titulado" }, { jobs: { ...withKeywords,
   jobs: [kw(7, "Graduate Program 2027", []), ...withKeywords.jobs] } })).structuredContent;
 report("recién titulado finds graduate postings", recien.jobs.some((j) => j.title === "Graduate Program 2027"),
