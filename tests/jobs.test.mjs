@@ -927,7 +927,10 @@ assert.match(sfJobs[0].descriptionText, /Go and Kafka/);
 const newer = await sf.successfactorsAdapter.listJobs(sfCompany("Newer", "jobs.newer.example"), "2026-11-09T00:00:00Z");
 assert.deepEqual(newer.map((j) => [j.title, j.url, j.locationsRaw[0], j.postedAt]),
                  [["SAP Lead", "https://jobs.newer.example/job/SAP-Lead/1425-en_US/", "Sant Cugat del Valles, B, Spain", "2026-10-15T00:00:00.000Z"]]);
-assert.deepEqual(sfSeen.at(-1).slice(1), ["POST", "42b238cd-9b2d-4a8a"], "the API is asked with the page's own token");
+assert.deepEqual(sfSeen.find(([url]) => url.endsWith("/v1/jobs")).slice(1), ["POST", "42b238cd-9b2d-4a8a"], "the API is asked with the page's own token");
+SF["https://jobs.newer.example/job/SAP-Lead/1425-en_US/"] = `<span itemprop="description"></span><span itemprop="description"><p>Salario: 40.000 € brutos</p></span>`;
+const [withText] = await sf.successfactorsAdapter.listJobs(sfCompany("Newer", "jobs.newer.example"), "2026-11-09T00:00:00Z");
+assert.deepEqual([withText.descriptionText, withText.locationsRaw[0]], ["Salario: 40.000 € brutos", "Sant Cugat del Valles, B, Spain"], "the newer sites' pages carry the text");
 // A list that counts postings and shows none in a form we know is a failed board; one that counts none is empty.
 SF["https://changed.example/search/?q=&locationsearch=Spain"] = `Results <b>1 – 2</b> of <b>47</b><div class="job-card">Backend Engineer</div>`;
 await assert.rejects(sf.successfactorsAdapter.listJobs(sfCompany("Changed", "changed.example"), "2026-11-09T00:00:00Z"),
@@ -1701,6 +1704,46 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     // The least, the middle and the most.
     ["The expected salary range for this position, based on the primary location of Madrid Osiris is 59.278,33 - 84.688,33 - 110.098,33 EUR.", eur(59278, 110098)],
     ["Salario: 25.000 - 30.000 € - 14 pagas", eur(25000, 30000)],
+    // No euro sign: only where the sentence names the pay in Spanish.
+    ["Lo que ofrecemos:\n- Banda salarial: 20-21k + sistema de comisionado.", eur(20000, 21000)],
+    ["El rango salarial para este puesto es de 50k-70k, según experiencia.", eur(50000, 70000)],
+    ["Salario : 28K-32K + 15%", eur(28000, 32000)],
+    ["La retribución inicial del puesto será al menos de 32.000,00 + 25% Incentivos", eur(32000, null)],
+    ["Salario bruto anual inicial: 18K.", eur(18000, 18000)],
+    ["Retribución flexible y competitiva 🎯 Salario bruto anual inicial: 50K.", eur(50000, 50000)],
+    ["Salary range: 120k-150k", null],
+    ["Rango salarial: 120k-150k USD", null],
+    ["Retribución competitiva. Damos servicio a 40.000 clientes", null],
+    ["Retribución variable de 15k", null],
+    ["Remuneración competitiva y una comunidad de 20k empleados", null],
+    // The ways a range is written.
+    ["Banda salarial: 30-35k €", eur(30000, 35000)],
+    ["Retribución: entre [25.000] y [28.000] € brutos anuales", eur(25000, 28000)],
+    ["The base pay range for this role is 37350 EUR gross to 58900 EUR gross annually", eur(37350, 58900)],
+    ["El rango de salario fijo se sitúa entre 25000.-€ y 39.100.-€", eur(25000, 39100)],
+    ["Annual Gross Salary Range : Min. 28,000€ - Max. 37,000€", eur(28000, 37000)],
+    ["Between 27.000€ & 40.000€ fixed salary", eur(27000, 40000)],
+    ["Salario: 17652,68€ b/a", eur(17652, 17652)],
+    ["Salario: 17652,68€ b/a por 40H (15.446,10 € b/a por 35 horas)", null],
+    ["The salary range for this role starts at 30,000€ base salary", eur(30000, null)],
+    ["Salario SBA: 32.000€ B.A. - 35.000€ B.A. (consultar)", eur(32000, 35000)],
+    ["The base salary range for this position is between 47'000 EUR and 78'000 EUR", eur(47000, 78000)],
+    ["Rango salarial: de 40.000 €/BA a 50.000€/BA", eur(40000, 50000)],
+    ["El rango salarial para este puesto es de 30.728,32-€ – 42.000-€ brutos al año", eur(30728, 42000)],
+    ["Condiciones salariales: 32-37k ¡Y mucho más!", eur(32000, 37000)],
+    ["Banda salarial de 35.000 a 40.000 acorde a experiencia.", eur(35000, 40000)],
+    ["The gross salary for this position varies based on your location, and it is reviewed every year with your team:\n- Germany: €58,000 - €70,000\n" +
+     "- London: £55,000 - £68,000\n- Spain: €47,000 - €56,000", eur(47000, 56000)],
+    ["The expected base salary ranges for this position, which depend on where you work and on your level, are:\n- Germany: 90,000 EUR - 150,000 EUR for Level 4\n" +
+     "- Spain: 87,000 EUR – 150,800 EUR for Level 4; and 114,750 EUR – 198,900 EUR for Level 5", null],
+    // Part time: a yearly figure under a full one, only when the text says it is the yearly pay and gives no other.
+    ["Salario claro desde el primer día\n\n6.913,65€ brutos anuales según el Convenio", eur(6913, 6913)],
+    ["Ayuda de guardería: 6.000 € brutos anuales", null],
+    ["Salario: 30.000 € y otros 6.000 € brutos anuales", eur(30000, 30000)],
+    // A project or a budget in another sentence says nothing of the figure.
+    ["Acceso a proyectos punteros en investigación.\n- Rango salarial: 60.000€ - 80.000€", eur(60000, 80000)],
+    ["Contribute to strategic projects across markets.\n- €55,000 gross annual salary + €5,000 variable", eur(55000, 55000)],
+    ["Salario competitivo en proyectos de 60.000€ - 80.000€", null],
   ];
   assert.deepEqual(pay.map(([text]) => payAsked(text)), pay.map(([, want]) => want));
   const front = { "VENDEDOR/A - MÁLAGA CAMPAÑA BLACK FRIDAY": true, "STORE MANAGER - ALMERÍA": true,
