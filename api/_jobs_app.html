@@ -1279,7 +1279,11 @@ function render() {
   const missing = !comparing && output.unavailable > 0 && (output.unavailable === 1
     ? t("1 oferta ya no está disponible","1 job is no longer available")
     : number(output.unavailable) + t(" ofertas ya no están disponibles"," jobs are no longer available"));
-  const summary = [!comparing && count, missing, salaries.length && hint].filter(Boolean).join(" · ");
+  // Some searches bring postings that only come close to what was asked.
+  const full = comparing ? undefined : output.matches_in_full;
+  const meets = full === 0 ? t("Ninguna cumple todo lo que pides","None meets everything you asked for")
+    : full > 0 && number(full) + (full === 1 ? t(" cumple"," meets") : t(" cumplen"," meet")) + t(" todo lo que pides"," everything you asked for");
+  const summary = [!comparing && count, meets, missing, salaries.length && hint].filter(Boolean).join(" · ");
   const heading = controls => `<div class="heading"><div><h1>${title}</h1><p class="summary">${summary}</p></div>${controls}</div>`;
   if (comparing) {
     view.innerHTML = heading(`<button id="compare">${icon("back")}${t("Volver","Back")}</button>`) +

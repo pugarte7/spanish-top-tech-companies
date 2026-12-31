@@ -105,11 +105,15 @@ function warnings(job, median) {
 // api/_add.js), for whoever has only the link, and `ad` closes it with Olfon's line.
 // The directories' address passes none: they allow no advertising, and the cards'
 // page carries it too.
-export function textMessage(jobs, matches, { ad = false, cards = null, ask = null, filters = null } = {}) {
+// `full` is how many of the matches meet everything asked, when some only come close.
+export function textMessage(jobs, matches, { full = matches, ad = false, cards = null, ask = null, filters = null } = {}) {
   const shown = [...jobs].sort((a, b) => a.rank - b.rank).slice(0, PER_MESSAGE);
   const [first, last] = [shown[0].rank, shown.at(-1).rank];
   const total = number(matches);
-  const count = matches === 1 ? "He encontrado 1 oferta" : first === 1 ? `He encontrado ${total} ofertas`
+  const close = matches - full;
+  const count = !full && first === 1 ? `Ninguna cumple todo lo que pides. ${matches === 1 ? "Esta se parece" : `Estas ${total} se parecen`}`
+    : close && first === 1 ? `${number(full)} ${full === 1 ? "cumple" : "cumplen"} todo lo que pides y ${number(close)} se ${close === 1 ? "parece" : "parecen"}`
+    : matches === 1 ? "He encontrado 1 oferta" : first === 1 ? `He encontrado ${total} ofertas`
     : first === last ? `Oferta ${first} de ${total}` : `Ofertas ${first} a ${last} de ${total}`;
   const these = first > 1 || shown.length === matches ? ""
     : shown.length === 1 ? "Esta es la primera:" : `Estas son las ${shown.length} primeras:`;
