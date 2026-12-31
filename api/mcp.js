@@ -23,6 +23,7 @@ import { Unavailable, companyTable, jobIndex, siteReader } from "./_data.js";
 import { directoryResource, directoryUI, jobsResource, jobsUI, readJobsApp } from "./_jobs_app.js";
 import { guidePage } from "./_open.js";
 import { addServer, agentOf, askedThrough } from "./_add.js";
+import { codeOf } from "./_installs.js";
 import { SHOW_CARDS, showsCards, showText, textMessage } from "./_show.js";
 import { cardContext, cardsLink } from "./_swipe.js";
 import { historyTools } from "./_history.js";
@@ -2039,7 +2040,7 @@ async function callTool(data, id, params, extra, env) {
       const link = cards || env.directory ? null : await cardsLink(page, ranked, out.matches, env.cardsPage);
       // Whoever has only the link is asked once whether to add the server, under the first postings (_add.js).
       const asks = !cards && !env.directory && typeof env.askThrough === "string" && blank(args.cursor);
-      const { ask, offer, add_server } = asks ? addServer(env.origin, env.askThrough) : {};
+      const { ask, offer, add_server } = asks ? addServer(env.origin, env.askThrough, env.install) : {};
       // Some hosts truncate large tool results. Put the entry point first.
       out = cards ? { show_as: SHOW_CARDS, ...out } : { show_as: showText(!env.directory, page.length, link) + (offer ? ` ${offer}` : ""),
         message: textMessage(page, out.matches, { full: out.matches_in_full, needAccount: out.left_out_needing_account, ad: !env.directory, cards: link, ask, filters: out.filters }), ...(asks && { add_server }), ...out };
@@ -2206,7 +2207,7 @@ async function opened(request, url) {
       stc_address: directory ? "directory" : "mcp", client: clientFamily(headers["user-agent"]),
       $mcp_client_user_agent: cut(headers["user-agent"]) })]));
   } catch { console.error("MCP analytics unavailable"); }
-  return guidePage(url.origin, directory, agentOf(headers["user-agent"]));
+  return guidePage(url.origin, directory, agentOf(headers["user-agent"]), codeOf(url));
 }
 
 export default {
@@ -2231,7 +2232,7 @@ export default {
       const data = blocked ? null : await requestData(url, method);
       const env = { jobs: () => site.jobs(url), companies: () => site.companies(url), history: () => site.history(url),
         appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname), cards: session.cards,
-        origin: url.origin, askThrough: askedThrough(headers, session.id, msg) };
+        origin: url.origin, install: codeOf(url), askThrough: askedThrough(headers, session.id, msg) };
       if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
         env.catalog = catalog ??= tools(data, env);
       const [status, body] = blocked

@@ -138,6 +138,17 @@ function figures() {
 }
 
 // --- copy, theme, clicks ----------------------------------------------------------
+// Every press gives the address a code of its own, the day and eight characters at random, by which the server counts the
+// installs in use. The same as newCode in api/_installs.js. It is made at that moment and kept nowhere here. The button
+// shows the plain address, which works the same, and a browser that asks not to be tracked copies that one.
+function personal(url) {
+  if (navigator.globalPrivacyControl || navigator.doNotTrack === "1") return url;
+  const letters = "abcdefghijkmnpqrstuvwxyz23456789"; // 32, so a byte picks one evenly; no l, o, 0 or 1
+  const day = Date.parse(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(Date.now())) / 86400000;
+  const code = [day >> 10, day >> 5, day, ...crypto.getRandomValues(new Uint8Array(8))].map((n) => letters[n % 32]).join("");
+  return url + (url.includes("?") ? "&" : "?") + "c=" + code;
+}
+
 // Only the buttons: on 2026-11-20 <body> matched too, and any click wrote "Copiado" over the page's name.
 for (const button of document.querySelectorAll("button[data-copy]")) {
   const box = button.closest(".one");
@@ -145,7 +156,7 @@ for (const button of document.querySelectorAll("button[data-copy]")) {
   const label = button.querySelector("span");
   const plain = button.dataset.copy;
   const source = box.querySelector(".origin"), optIn = source.querySelector("input");
-  // Only these two shared labels can reach the MCP, never a click or session ID.
+  // Only these two shared labels can reach the MCP beside the code, never a click or session ID.
   const params = new URLSearchParams(location.search);
   const post = params.get("utm_campaign");
   const campaign = params.get("utm_source") === "linkedin" &&
@@ -169,12 +180,13 @@ for (const button of document.querySelectorAll("button[data-copy]")) {
   reset();
   button.onclick = async () => {
     reset();
-    const url = button.dataset.copy;
+    const shown = button.dataset.copy, url = personal(shown);
+    field.value = url;
     const props = { what: "mcp", ...(tagged && { stc_campaign: campaign, source_included: optIn.checked }) };
     try {
       await navigator.clipboard.writeText(url);
     } catch {
-      if (url !== button.dataset.copy) return;
+      if (shown !== button.dataset.copy) return;
       manual.hidden = false;
       field.style.height = "auto";
       field.style.height = field.scrollHeight + 2 + "px";
@@ -185,7 +197,7 @@ for (const button of document.querySelectorAll("button[data-copy]")) {
       return;
     }
     send("copy", props);
-    if (url === button.dataset.copy) {
+    if (shown === button.dataset.copy) {
       label.textContent = document.body.dataset.sayCopied;
       timer = setTimeout(reset, 1600);
     }
