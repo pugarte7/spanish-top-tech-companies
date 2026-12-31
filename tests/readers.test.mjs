@@ -100,15 +100,15 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
   const board = company("smartrecruiters", "acme");
   const list = "https://careers.smartrecruiters.com/acme", page = "https://jobs.smartrecruiters.com/acme";
   const item = (id, extra = "") => `<li class="opening-job job column"><a href="${page}/${id}-consultant" class="link--block details js-job-ad-link">` +
-    `<h4 class="details-title">Consultant &amp; ${id}</h4><p class="details-desc job-desc"><span class="spl-me-1">Part-time</span>${extra}</p></a></li>`;
+    `<h4 class="details-title">Consultant &amp; ${id}</h4><p class="details-desc job-desc"><span class="spl-me-1">Mid-Senior Level</span>${extra}</p></a></li>`;
   const group = (place, total, items, more = "") => `<section data-qty="${total}" class="openings-section"><h3 class="opening-title">${place}</h3><ul>${items}${more}</ul></section>`;
   const more = '<li><a data-page="0" data-value="Madrid%2C%20ES" data-type="location" data-more="/acme/api/more" href="?page=0" class="link js-more">Show more jobs</a></li>';
   const posting = (id, { apply = '<a class="button js-oneclick" id="st-apply">', brand = "Acme", text = "<p>Consulting.</p>" } = {}) =>
     `<script>gtmDataLayer.push({ 'brandId': 'x', 'brandName': '${brand}', 'postingId': '${id}' });</script><main><h1 itemprop="title"><bdi>Consultant ${id}</bdi></h1>` +
     '<spl-job-location formattedAddress="Calle Mayor 1, 28013 Madrid, España" workplaceDescription="" workplaceType="hybrid"></spl-job-location>' +
-    '<meta itemprop="addressCountry" content="Spain"><meta itemprop="addressLocality" content="Bilbao"><meta itemprop="datePosted" content="2026-11-20T10:00:00.000Z">' +
+    '<meta itemprop="addressCountry" content="Spain"><meta itemprop="addressLocality" content="Bilbao"><meta itemprop="addressRegion" content="Bizkaia"><meta itemprop="datePosted" content="2026-11-20T10:00:00.000Z">' +
     '<meta itemprop="currency" content="EUR"><meta itemprop="minValue" content="26000"><meta itemprop="maxValue" content="27000"><meta itemprop="unitText" content="YEAR">' +
-    `<li class="job-detail" itemprop="employmentType">Contract</li><div class="job-sections"><div itemprop="description">${text}</div></div>${apply}</main>`;
+    `<li class="job-detail" itemprop="employmentType">A tiempo parcial</li><div class="job-sections"><div itemprop="description">${text}</div></div>${apply}</main>`;
   const robots = "User-agent: Slow\nDisallow: /Acme/*\n\nUser-agent: *\nSitemap: https://x/s.xml\nDisallow: /Initech/*\nDisallow: /search/\nDisallow: /?s=\n";
   assert.deepEqual([...optedOut(robots)], ["initech", "search"]);
   assert.deepEqual([...optedOut("User-agent: A\nUser-agent: *\nDisallow: /Initech/*\nUser-agent: B\nDisallow: /Acme/*")], ["initech"], "one group may name several robots");
@@ -129,16 +129,24 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
   const [, one] = result;
   assert.deepEqual([one.brand, one.workplaceType, one.postedAt, one.url, one.applyUrl, one.compensation.min, one.compensation.max, one.compensation.period],
                    ["Globex", "hybrid", "2026-11-20T10:00:00.000Z", `${page}/1`, `${page}/1?oga=true`, 26000, 27000, "year"]);
-  assert.match(one.employmentType, /part/i);
+  assert.match(one.employmentType, /part.time/i, "the page's hours, in English: beside the title may be a level");
   answers[groups] = group("Sales, Iberia", 1, item(1));
   const grouped = await stubbed(serve, () => smartrecruitersAdapter.listJobs(board, AT, { wanted: () => false }));
-  assert.deepEqual(grouped.result.map((j) => j.locationsRaw), [["Bilbao, Spain"]], "where the list gives no place, the posting's page does");
-  answers[groups] = group("Sales, Iberia", 1, item(1).replace("Part-time", "Lugo, Spain"));
+  assert.deepEqual(grouped.result.map((j) => j.locationsRaw), [["Bilbao, Bizkaia, Spain"]], "where the list gives no place, the posting's page does");
+  answers[groups] = group("Bilbao, 西班牙", 1, item(1));
+  const chinese = await stubbed(serve, () => smartrecruitersAdapter.listJobs(board, AT));
+  assert.deepEqual(chinese.result.map((j) => j.locationsRaw), [["Bilbao, Bizkaia, Spain"]], "Spain in the list's language, with the page's region");
+  Object.assign(answers, { [`${list}/one/api/groups?search=Spain&page=0`]: group("Madrid, Spain", 1, item(1)),
+    [`${list}/two/api/groups?search=Spain&page=0`]: group("Madrid, Spain", 2, item(1) + item(4)) });
+  const lists = await stubbed(serve, () => smartrecruitersAdapter.listJobs({ ...board, query: "site=one&site=two" }, AT));
+  assert.deepEqual(lists.result.map((j) => j.externalId), ["1", "4"], "a company's several lists, each posting once");
+  answers[groups] = group("Sales, Iberia", 1, item(1).replace("Mid-Senior Level", "Lugo, Spain"));
   const beside = await stubbed(serve, () => smartrecruitersAdapter.listJobs(board, AT));
-  assert.deepEqual(beside.result.map((j) => [j.locationsRaw, j.employmentType]), [[["Lugo, Spain"], "contract"]], "a list by department gives the place beside the posting");
+  assert.deepEqual(beside.result.map((j) => [j.locationsRaw, j.employmentType]), [[["Lugo, Spain"], "part-time"]], "a list by department gives the place beside the posting");
   const pay = (words) => parsePosting(`<h1 itemprop="title">A</h1><li>${words} EUR <span class="job-detail salary-value">900</span></li><meta itemprop="currency" content="EUR">` +
     '<meta itemprop="value" content="900"><meta itemprop="unitText" content="MONTH">').pay;
-  assert.deepEqual([pay("Remuneración: hasta"), pay("Compensation: from")].map(({ min, max, period }) => [min, max, period]), [[null, 900, "month"], [900, null, "month"]]);
+  assert.deepEqual([pay("Remuneración: hasta"), pay("Compensation: from"), pay("보상: 최대")].map(({ min, max, period }) => [min, max, period]), [[null, 900, "month"], [900, null, "month"], [null, 900, "month"]]);
+  assert.equal(pay("Плата: до"), null, "words for neither end give no pay");
   const closed = await stubbed(serve, () => assert.rejects(smartrecruitersAdapter.listJobs(company("smartrecruiters", "Initech"), AT), /keep robots out/));
   assert.deepEqual(closed.asked, [], "a company on the site's robots.txt is asked nothing");
 }

@@ -603,6 +603,15 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   kept even with no posting in Spain that day ("dormant").
 - A posting on another company's account goes to the listed company its
   brand names (`ownerOf`): Glovo posts on Delivery Hero's SmartRecruiters.
+- SmartRecruiters is read from its public pages, one request at a time and
+  never through the browser: the list at `careers.smartrecruiters.com`, the
+  posting at `jobs.smartrecruiters.com`, which is also the link a person gets.
+  Its API's robots.txt turns every reader away but LinkedIn's. The robots.txt
+  of `www.smartrecruiters.com` names the companies that keep robots out of
+  their list: the crawl reads it first and asks nothing for those
+  (`optedOut`). Their own site is the way in, set in `careers.json`; the ones
+  in `STILL_ON_API` have none and wait for the maintainer. If those pages
+  start refusing us, stop and ask: no way around it.
 - No adapter yet: Beamery, JOIN, ePreselec, Sesame. Most companies still without a board run one of those or a site of
   their own.
 
