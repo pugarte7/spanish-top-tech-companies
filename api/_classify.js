@@ -610,12 +610,24 @@ export function workplaceAsked(text) {
 // base salary for this position: Madrid, ESP - 47,900.00 EUR Annually") is a
 // floor, max null. Revenue ("500 M€ de ingresos"), project sizes ("500K€ y 5M€"),
 // net pay, perks and bonuses ("plus 650 euros al mes") and dollars are left out.
-const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s]\d{3})+(?:[.,]\d{2}(?!\d))?|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}|\d{1,4}(?:[.,]\d{1,2})?)`;
+// A figure with no euro sign ("Banda salarial: 20-21k", "retribución inicial de
+// 32.000,00") counts only where its own sentence names the pay in Spanish: an
+// English "salary range: 120k-150k" may be in dollars.
+const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s'’]\d{3})+(?:[.,]\d{2}(?!\d))?|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}|\d{1,4}(?:[.,]\d{1,2})?)`;
 const EUR_SIGN = String.raw`(?:€|eur\b|euros?\b)`;
 const PAY_WORD = /\b(?:salario|salarial|salary|salaries|sueldo|retribucion|retribuzione|remuneracion|remuneration|compensation|pay|brutos?|bruts?|gross|lorda|ral|ote|banda|range|rango)\b/;
 const NOT_PAY = /\b(?:ingresos|revenue|revenues|facturacion|turnover|proyectos?|projects?|presupuesto|budget|million|millones|billion|inversion|funding|ronda)\b/;
 // Words just before a figure that make it something besides the pay.
 const EXTRA = /\b(?:plus|bonus|bono|prima|ayuda|cheque|ticket|tickets|dietas?|incentivos?|comision(?:es)?|commission|allowance|stipend)\s*(?:de\s*)?$/;
+// The pay named outright, and the same in Spanish or Catalan.
+const PAY_NAMED = /\b(?:salari\w*|salary|salaries|sueldo|retribuci\w+|remunerac\w+|remuneration|compensation|(?:base )?pay range|banda|rango)\b/;
+const PAY_NAMED_ES = /\b(?:salari(?:o|os|al|ales)?|sueldo|retribuci\w+|remunerac\w+)\b/;
+// What a sentence is about when its figure is not the salary.
+const OTHER_PAY = /\b(?:variable|bonus|bono|incentivos?|comision(?:es)?|commission|plus|ayuda|formacion|training|beca|dietas?|kilometraje|teletrabajo|seguro|referral|referidos?|recomendacion|tarjeta|flexible)\b/;
+const OTHER_MONEY = /[$£]|\b(?:usd|gbp|cad|chf|pln|dollars?|dolares|pounds?|libras)\b/i;
+// What may follow a figure with no euro sign; "20k empleados" is no pay.
+const BARE_END = /^\]?[^\S\n]*(?:$|[\n.,;:()+/|•·–—-]|(?:brut|gross|anual|al año|por año|según|en función|en \d|más|para|b\.?a|y|o)\b|brut|anual)/i;
+const SENTENCE = /\n|•|[.!?;]\s+(?=[\p{Lu}¿¡])/gu;
 const SPAN = String.raw`^\s*(?:(?:brutos?|bruts?|gross)\s*)?(?:\/\s*|(?:al|a la|a|per|por|each|cada|an|un|una)\s+)?`;
 const PERIOD_OF = [
   ["month", new RegExp(`${SPAN}(?:mes|month|mensual(?:es)?|monthly|mensuales)\\b`)],
@@ -629,30 +641,37 @@ const COUNTRY = /\b(?:spain|espana|germany|alemania|deutschland|ireland|irlanda|
 const VARIABLE = /\b(?:ote|on target|total comp\w*|total remuneration|total package|retribucion total|paquete total)\b/;
 // The minimum salary, named in the figure's own sentence with no other figure between.
 const FLOOR = /\b(?:minimum (?:(?:gross|base|annual|yearly|monthly|hourly|starting) )*(?:salary|pay|compensation)|(?:salario|sueldo|retribucion|remuneracion)(?: (?:base|brut[oa]|anual|mensual|fij[oa]))* minim[oa](?! interprofesional))\b[^\d.]*$/;
-const PAY_RANGE = new RegExp(String.raw`(?:${EUR_SIGN}\s?)?${EUR_AMOUNT}\s?(${EUR_SIGN})?\s*(?:-|–|—|to|a|y|hasta|and)\s*(?:${EUR_SIGN}\s?)?${EUR_AMOUNT}\s?(${EUR_SIGN})?`, "gi");
+// "[25.000] y [28.000] €", "25000.-€", "37350 EUR gross to 58900 EUR gross", "Min. 28,000€ - Max. 37,000€", "32.000€ B.A. - 35.000€", "20-21k".
+const EUR_AFTER = String.raw`\]?(?:\s?\.-)?\s?(${EUR_SIGN})?`;
+const PAY_RANGE = new RegExp(String.raw`(?:${EUR_SIGN}\s?)?\[?${EUR_AMOUNT}${EUR_AFTER}(?:\s*(?:(?:gross|brutos?|bruts?)\b|b\.?a\b\.?))?\s*(?:-|–|—|&|to|a|y|hasta|and)\s*(?:max(?:\.|imo)?\s*)?(?:${EUR_SIGN}\s?)?\[?${EUR_AMOUNT}${EUR_AFTER}`, "gi");
 // Roche's "59.278,33 - 84.688,33 - 110.098,33 EUR": the least, the middle and the most.
 const PAY_THREE = new RegExp([EUR_AMOUNT, EUR_AMOUNT, EUR_AMOUNT].map((amount) => String.raw`(?:${EUR_SIGN}\s?)?${amount}\s?${EUR_SIGN}?`).join(String.raw`\s*[-–—]\s*`), "gi");
-const PAY_ONE = new RegExp(String.raw`(${EUR_SIGN}\s?)${EUR_AMOUNT}|${EUR_AMOUNT}\s?(${EUR_SIGN})`, "gi");
+const PAY_ONE = new RegExp(String.raw`(${EUR_SIGN}\s?)${EUR_AMOUNT}|${EUR_AMOUNT}(?:\s?\.-)?\s?(${EUR_SIGN})`, "gi");
+const PAY_BARE = /(?<![\d.,])(\d{2,3}[.,'’]\d{3}(?:[.,]\d{2})?|\d{2,3}(?:[.,]\d)?\s?k)(?![\w%]|[.,]\d|\s?[%€])/gi;
 function euros(raw) {
   const t = raw.toLowerCase().replace(/\s/g, "");
   if (t.endsWith("k")) return Math.round(Number(t.slice(0, -1).replace(",", ".")) * 1000);
   // "12,50" is cents; "1.500" and "35,000" are thousands, whose cents ("40.000,00") are dropped.
   if (/^\d+[.,]\d{1,2}$/.test(t)) return Number(t.replace(",", "."));
-  return Number(t.replace(/[.,]\d{2}$/, "").replace(/[.,]/g, ""));
+  return Number(t.replace(/[.,]\d{2}$/, "").replace(/[.,'’]/g, ""));
 }
 export function payAsked(text) {
-  const t = String(text ?? "").replace(/\s+/g, " ");
+  const t = String(text ?? "").replace(/\s*\n\s*/g, "\n").replace(/[^\S\n]+/g, " ");
   if (!t) return null;
   const found = new Map();
   const take = (match, min, max, signed) => {
-    if (!signed) return;
-    const before = norm(t.slice(Math.max(0, match.index - 120), match.index));
+    const raw = t.slice(Math.max(0, match.index - 120), match.index);
+    const before = norm(raw);
     const after = t.slice(match.index + match[0].length, match.index + match[0].length + 60);
     const next = norm(after);
-    const near = `${before} ${norm(after.slice(0, 40))}`;
+    // Its own sentence, where that names the pay: a project in the line above says nothing of the figure.
+    const sentence = norm(raw.slice([...raw.matchAll(SENTENCE)].reduce((_, m) => m.index + m[0].length, 0)));
+    const named = PAY_NAMED.test(sentence);
+    const near = `${named ? sentence : before} ${norm(after.slice(0, 40))}`;
     if (!PAY_WORD.test(near) || NOT_PAY.test(near) || EXTRA.test(before) || /^\s*(?:m|mm|mil|millones|bn)\b/i.test(after)) return;
     const period = PERIOD_OF.find(([, pattern]) => pattern.test(next))?.[0] ?? "year";
     if (period === "skip") return;
+    if (!signed && (period !== "year" || !BARE_END.test(after) || !PAY_NAMED_ES.test(sentence) || OTHER_PAY.test(sentence) || OTHER_MONEY.test(raw.slice(-40) + match[0] + after.slice(0, 20)))) return;
     const [floor, ceiling] = BAND[period];
     if (!(min >= floor && max <= ceiling && min <= max)) return;
     const country = [...before.slice(-90).matchAll(COUNTRY)].pop()?.[0];
@@ -661,7 +680,7 @@ export function payAsked(text) {
     const variable = /\b(?:ote|on target)\b/.test(norm(after.slice(0, 30))) || VARIABLE.test(before.slice(-60));
     // "up to 75K€" is a ceiling, "desde 30.000€" a floor.
     const bound = min === max ? (/\b(?:up to|hasta|maximo|max|max of)$/.test(before) ? "max"
-      : /\b(?:from|desde|a partir de|starting at|min|minimo)$/.test(before) ? "min" : null) : null;
+      : /\b(?:from|desde|a partir de|starting at|min|minimo|al menos(?: de)?|at least)$/.test(before) ? "min" : null) : null;
     const low = bound === "max" ? null : min, high = bound === "min" ? null : max;
     const key = `${low}-${high}-${period}`, seen = found.get(key);
     found.set(key, { min: low, max: high, period, variable, spain: Boolean(country) || Boolean(seen?.spain),
@@ -678,12 +697,19 @@ export function payAsked(text) {
     if (ranges.some(([a, b]) => m.index >= a && m.index < b)) continue;
     const signed = /€|eur/i.test(m[0]);
     ranges.push([m.index, m.index + m[0].length]);
-    take(m, euros(m[1]), euros(m[3]), signed);
+    // "30-35k" is in thousands at both ends.
+    const least = euros(m[1]), most = euros(m[3]);
+    take(m, least < 1000 && /k$/i.test(m[3]) && !/k$/i.test(m[1]) ? least * 1000 : least, most, signed);
   }
   for (const m of t.matchAll(PAY_ONE)) {
     if (ranges.some(([a, b]) => m.index >= a && m.index < b)) continue;
     const value = euros(m[2] ?? m[3]);
+    ranges.push([m.index, m.index + m[0].length]);
     take(m, value, value, true);
+  }
+  for (const m of t.matchAll(PAY_BARE)) {
+    if (ranges.some(([a, b]) => m.index >= a && m.index < b)) continue;
+    take(m, euros(m[1]), euros(m[1]), false);
   }
   let all = [...found.values()];
   if (all.some((f) => f.spain)) all = all.filter((f) => f.spain);
