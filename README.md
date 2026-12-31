@@ -11,7 +11,7 @@
   <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="número de commits" src="https://img.shields.io/github/commit-activity/t/pugarte7/spanish-top-tech-companies?style=flat&amp;label=commits&amp;color=0000f2"></a>
   <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="último commit" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&amp;color=0000f2"></a>
   <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml?query=branch%3Amain"><img alt="estado de los tests" src="https://img.shields.io/github/actions/workflow/status/pugarte7/spanish-top-tech-companies/ci.yml?style=flat&amp;branch=main&amp;label=tests"></a>
-  <a href="LICENSE"><img alt="licencia mit" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a>
+  <a href="LICENSE"><img alt="licencia para uso no comercial" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-0000f2?style=flat"></a>
   <a href="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies"><img alt="nota en glama" src="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies/badges/score.svg"></a>
 </p>
 
@@ -77,6 +77,8 @@ si falta una empresa o hay un dato mal, [abre un issue](https://github.com/pugar
 
 ## licencia
 
-código [MIT](LICENSE), datos [CC BY-SA 4.0](LICENSE-DATA). los sueldos siguen sujetos a las condiciones de Levels.fyi. proyecto independiente, sin relación con Levels.fyi ni con las empresas.
+gratis para uso no comercial. para uso comercial, escribe a Pablo en X ([@pugarte7](https://x.com/pugarte7)) o [abre un issue](https://github.com/pugarte7/spanish-top-tech-companies/issues/new/choose).
+
+código [PolyForm Noncommercial 1.0.0](LICENSE), datos [CC BY-NC-SA 4.0](LICENSE-DATA). los sueldos siguen sujetos a las condiciones de Levels.fyi. proyecto independiente, sin relación con Levels.fyi ni con las empresas.
 
 <p align="center"><sub>Data source: Levels.fyi (https://www.levels.fyi) &nbsp;·&nbsp; <a href="https://spanishtoptechcompanies.com/es/legal/">aviso legal</a></sub></p>

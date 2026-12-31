@@ -869,7 +869,7 @@ LEGAL = {
         "back": "Back to the home page",
         "sections": [
             ("Who runs this", "Spanish Top Tech Companies (spanishtoptechcompanies.com) is a "
-             "personal, open-source project by {owner}, free to use. "
+             "personal project by {owner}, free for noncommercial use. "
              "Contact: {contact}, or an issue on GitHub ({repo})."),
             ("Advertising", "The only ads are for Olfon, our other service. They appear when you review two "
              "or more jobs on the cards, and as the last line of each text message with jobs that the MCP "
@@ -952,8 +952,10 @@ LEGAL = {
              "it beyond what a person's search needs. Use like that can be limited or blocked. "
              "The service can change or stop at any time, and so can these terms. This page "
              "always holds the current ones."),
-            ("Licences", "The code is MIT licensed and the aggregates in data/ are CC BY-SA "
-             "4.0, both on GitHub ({repo})."),
+            ("Licences", "Free for noncommercial use, your own job search included. The code is "
+             "under PolyForm Noncommercial 1.0.0 and the data in /api/v1/ under CC BY-NC-SA 4.0, "
+             "both on GitHub ({repo}). For commercial use, write to Pablo on X ({x}) or open an "
+             "issue on GitHub."),
         ],
     },
     "es": {
@@ -961,7 +963,7 @@ LEGAL = {
         "back": "Volver al inicio",
         "sections": [
             ("Quién está detrás", "Spanish Top Tech Companies (spanishtoptechcompanies.com) es "
-             "un proyecto personal, gratuito y de código abierto de {owner}. Contacto: {contact}, o un issue en GitHub ({repo})."),
+             "un proyecto personal de {owner}, gratis para uso no comercial. Contacto:{contact}, o un issue en GitHub ({repo})."),
             ("Publicidad", "Solo anunciamos Olfon, nuestro otro servicio. Aparece al revisar dos o más ofertas "
              "en las tarjetas y en la última línea de cada mensaje de texto con ofertas que el servidor MCP da "
              "a tu agente. Si no quieres esa línea, pide a tu agente que la quite. La versión para directorios "
@@ -1048,8 +1050,10 @@ LEGAL = {
              "persona. Un uso así se puede limitar o bloquear. El servicio puede cambiar o dejar "
              "de funcionar en cualquier momento, y estas condiciones también. En esta página "
              "están siempre las vigentes."),
-            ("Licencias", "El código es MIT y los agregados de data/ son CC BY-SA 4.0, los dos "
-             "en GitHub ({repo})."),
+            ("Licencias", "Gratis para uso no comercial, también para buscar trabajo. El código "
+             "está bajo PolyForm Noncommercial 1.0.0 y los datos de /api/v1/ bajo CC BY-NC-SA 4.0, "
+             "los dos en GitHub ({repo}). Para uso comercial, escribe a Pablo en X ({x}) o abre "
+             "un issue en GitHub."),
         ],
     },
 }
@@ -1060,6 +1064,7 @@ def legal_page(lang: str) -> str:
     links = {"{owner}": html.escape(OWNER),
              "{contact}": f'<a href="mailto:{CONTACT}">{CONTACT}</a>',
              "{repo}": f'<a href="{REPO}" rel="noopener">{REPO.removeprefix("https://")}</a>',
+             "{x}": '<a href="https://x.com/pugarte7" rel="noopener">@pugarte7</a>',
 }
 
     def fill(text: str) -> str:
@@ -1160,8 +1165,8 @@ def main(argv: list[str]) -> int:
     metadata = {k: data[k] for k in ("instructions", "min_group", "min_ranked") if k in data}
     (lib.ROOT / "api" / "_mcp_meta.json").write_text(dump(metadata) + "\n", encoding="utf-8")
     # boards.json is api/boards.js, which serves this file and counts the download.
-    files = {"data.json": dump(data), "boards-list.json": dump(job_boards(data, cells)),
-             "company-cells.json": dump(cells)}
+    files = {name: dump({"license": lib.DATA_LICENSE, **content}) for name, content in (
+        ("data.json", data), ("boards-list.json", job_boards(data, cells)), ("company-cells.json", cells))}
     # The site is one page per language that leads to the MCP (landing.py), the
     # legal page and, after the crawl, the company pages (write_company_pages);
     # ops/aws/viewer-request.js sends the old salary and search URLs to the home page. The
@@ -1241,7 +1246,7 @@ def json_ld(lang: str, data: dict) -> str:
         "@context": "https://schema.org", "@type": "Dataset",
         "name": "Spanish Top Tech Companies", "description": description, "inLanguage": lang,
         "url": SITE + "/" if SITE else REPO, "isAccessibleForFree": True,
-        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "license": lib.DATA_LICENSE,
         "dateModified": data["data_as_of"],
         "spatialCoverage": {"@type": "Country", "name": "Spain"},
         "variableMeasured": ["median base salary (EUR)", "median total compensation (EUR)"],
@@ -1373,7 +1378,9 @@ the next five: `q` takes a role, a technology or a company, `lugar` a city, a
 region of Spain, `remoto` or `España`, and neither takes personal data. The same
 search as cards, for the person: {SITE}/swipe/?q=backend&lugar=madrid.
 Who runs the site and what data it handles:
-{PUBLIC}/en/legal/. The code is open at {REPO}.
+{PUBLIC}/en/legal/. Free for noncommercial use: the code, at {REPO},
+is under PolyForm Noncommercial 1.0.0 and the data under CC BY-NC-SA 4.0. For
+commercial use, write to Pablo on X (https://x.com/pugarte7) or open an issue.
 
 ## Salary figures
 

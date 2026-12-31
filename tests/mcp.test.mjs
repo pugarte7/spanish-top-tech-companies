@@ -11,6 +11,7 @@ import { cardsLink } from "../api/_swipe.js";
 import { redact } from "../api/_track.js";
 import { viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 import { keywordsOf, seniorityOf, titleRoles, yearsAsked } from "../api/_classify.js";
+import { DATA_LICENSE } from "../scripts/jobs.mjs";
 
 const DATA = "_site/api/v1/data.json";
 const JOBS = "tests/fixtures/jobs.sample.json";
@@ -626,6 +627,16 @@ report("no hidden text tells agents what to do",
        !/apply for them|offer to install/i.test(readFileSync("_site/en/index.html", "utf8").match(/<noscript>[\s\S]*?<\/noscript>/)?.[0] ?? ""));
 report("no text tells agents to always say yes",
        !/never answer that you cannot|do not say no/i.test(data.instructions + readFileSync("_site/llms.txt", "utf8")));
+// The licence lets nobody but the maintainer make money with this, so nothing may call it open source.
+const boardsFile = JSON.parse(readFileSync("_site/api/v1/boards-list.json", "utf8"));
+report("every data file says the licence of LICENSE-DATA", readFileSync("LICENSE-DATA", "utf8").includes(DATA_LICENSE) &&
+       [data, table, boardsFile].every(({ license }) => license === DATA_LICENSE), [data.license, table.license, boardsFile.license]);
+const saysLicence = ["_site/llms.txt", "_site/en/legal/index.html", "_site/es/legal/index.html", "README.md", "README.en.md",
+  "hermes-plugin/README.md", "docs/mcp.es.md", "docs/mcp.en.md"].map((path) => [path, readFileSync(path, "utf8")]);
+report("the pages say the noncommercial licences and none claims open source", saysLicence.every(([, text]) =>
+         /PolyForm Noncommercial 1\.0\.0/.test(text) && /CC BY-NC-SA 4\.0/.test(text) &&
+         !/open[- ]source|código abierto|CC BY-SA|\bMIT licen[sc]ed/i.test(text)),
+       saysLicence.filter(([, text]) => !/PolyForm/.test(text) || /open[- ]source|código abierto|CC BY-SA/i.test(text)).map(([path]) => path));
 // --- Companies: every company the site's table lists, down to one salary -------------
 // Maintainer, 2026-11-04: "si hay datos en la web el mcp lo pilla, nada de lo de
 // mínimo de 5". The company tools read company-cells.json, the table's own rows.

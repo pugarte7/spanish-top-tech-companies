@@ -36,6 +36,22 @@ After any data change: `python3 scripts/validate.py && python3 scripts/site.py
 - The refresh's public log shows only each step's verdict; the scripts'
   output goes to an encrypted log in the private repo (`private_data.sh log`).
 
+## Licence
+
+- Only the maintainer makes money with this: the code is PolyForm Noncommercial
+  1.0.0 (`LICENSE`) and the data CC BY-NC-SA 4.0 (`LICENSE-DATA`,
+  `lib.DATA_LICENSE`). Never call it open source or código abierto: it is free
+  for noncommercial use, and for commercial use people write to Pablo on X
+  (@pugarte7) or in an issue, never to an email.
+- Outside contributions come in under MIT (CONTRIBUTING.md), so the maintainer
+  can sell what includes them. Their notice stays in `NOTICE` and
+  `lib/ats/LICENSE`.
+- `skills/tech-pay-spain` and its copy in `hermes-plugin/skills` are MIT-0:
+  ClawHub publishes every skill under it and takes no other. Nothing else is,
+  so keep the product out of the skill.
+- `license` in `package.json` is what Glama reads: a licence GitHub does not
+  recognise needs its SPDX identifier there.
+
 ## What gets published
 
 - Aggregates need `lib.MIN_GROUP` (5) people, quartiles included, and every
