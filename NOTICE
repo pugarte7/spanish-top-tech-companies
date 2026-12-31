@@ -1,0 +1,36 @@
+Some of the code here is by other people, under the MIT licence below:
+
+- Ángel Guzmán Maeso (@shakaran) and Jotis: their commits, which git log lists.
+- The contributors named in lib/ats/LICENSE: the files of lib/ats that came
+  from their project.
+- Whoever has sent a change since (see CONTRIBUTING.md): their commits.
+
+The rest is under the licence in LICENSE, except the data (LICENSE-DATA), the
+skill in skills/tech-pay-spain and its copy in hermes-plugin/skills (MIT-0) and
+the fonts in web/fonts (SIL Open Font License, beside each one).
+
+The versions published before 31 December 2026 were MIT, with the data under
+CC BY-SA 4.0, and stay so for whoever has them.
+
+MIT License
+
+Copyright (c) 2026 Ángel Guzmán Maeso, Jotis and the other contributors to
+Spanish Top Tech Companies
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
