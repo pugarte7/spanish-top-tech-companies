@@ -1008,6 +1008,9 @@ const yearsWrong = Object.entries({
   "Contrato de entre 1 y 2 años de duración": "null", "between 4 and 7+ years in pricing": "7,",
   "2 years of Java and 5 years of experience in SQL": "2,", "2 y 3 años de experiencia": "3,",
   "2 y 3 años": "null", "founded between 4 and 7 years ago": "null",
+  "Menos de 2 años de experiencia": "0,2", "up to 3 years of professional experience": "0,3",
+  "con un máximo de 5 años de experiencia": "0,5", "al menos de 5 años de experiencia": "5,",
+  "no less than 3 years of experience": "3,", "Menos de 2 años de experiencia. 3 años de experiencia en SAP": "3,",
 }).filter(([text, want]) => String(yearsAsked(text)?.join() ?? null) !== want);
 report("descriptions read as the years of experience they ask", yearsWrong.length === 0,
   yearsWrong.map(([t]) => `${t}: ${JSON.stringify(yearsAsked(t))}`));

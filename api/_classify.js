@@ -412,6 +412,8 @@ const count = (n) => n === undefined ? null : /^\d+$/.test(n) ? Number(n) : NUMB
 // Above this a figure is the company's history ("over 20 years of
 // experience in the market"), not what the posting asks.
 const MAX_ASKED = 15;
+// "Menos de 2 años", "up to 3 years": the figure is the most, not the least. "Al menos de 5", "no less than 3" are the least.
+const AT_MOST = /(?<!\b(?:al|at|no|not|nor)\s)\b(?:menos de|less than|fewer than|under|up to|hasta|max(?:imum|imo)?(?: of| de)?)\s+(?:un |a )?$/;
 
 // The years of experience a description asks for, as [min, max] (max null when
 // open-ended), or null when it names none. Several figures: the highest
@@ -430,7 +432,8 @@ export function yearsAsked(text) {
       if (best?.[1] === low && /\b(?:entre|between)\s+\w+\s*(?:y|and)\s*$/.test(t.slice(Math.max(0, m.index - 24), m.index))) continue;
       if (low === null || low > MAX_ASKED) continue;
       const max = high !== null && high > low && high <= 20 ? high : null;
-      if (!best || low > best[0]) best = [low, max];
+      const asked = AT_MOST.test(t.slice(Math.max(0, m.index - 24), m.index)) ? [0, max ?? low] : [low, max];
+      if (!best || asked[0] > best[0]) best = asked;
     }
   }
   return best;
