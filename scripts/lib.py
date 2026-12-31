@@ -63,6 +63,9 @@ MIN_GROUP = 5
 QUARTILE_MIN = MIN_GROUP
 ROUND_EUR = 1_000
 
+# LICENSE-DATA's, which every file of /api/v1/ states. scripts/jobs.mjs has its own copy.
+DATA_LICENSE = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+
 # Two Levels.fyi slugs, one employer. The alias's page and table are read
 # together with the canonical slug's and filed under its company; discovery
 # never lists an alias on its own, and validate.py refuses a row group for one.
@@ -73,6 +76,7 @@ SLUG_ALIASES = {
     "wtw": "willis-towers-watson",
     "esw-eshopworld": "esw",
     "alten-consulting-services": "alten",  # ALTEN's German subsidiary
+    "plexus": "plexus-tech",     # both plexus.es
 }
 # Slugs struck off by hand, with why. Never fetched, never discovered.
 EXCLUDED_SLUGS = {

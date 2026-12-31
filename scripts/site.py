@@ -869,7 +869,7 @@ LEGAL = {
         "back": "Back to the home page",
         "sections": [
             ("Who runs this", "Spanish Top Tech Companies (spanishtoptechcompanies.com) is a "
-             "personal, open-source project by {owner}, free to use. "
+             "personal project by {owner}, free for noncommercial use. "
              "Contact: {contact}, or an issue on GitHub ({repo})."),
             ("Advertising", "The only ads are for Olfon, our other service. They appear when you review two "
              "or more jobs on the cards, and as the last line of each text message with jobs that the MCP "
@@ -905,13 +905,25 @@ LEGAL = {
              "When an agent opens the server's link as a page, or searches at /api/jobs, we count it apart with "
              "the same data and the same omissions. "
              "Older events may contain notes, search text and context."),
-            ("Counting users", "To know how many people use the MCP server, each tool call goes to PostHog with "
-             "a code. We calculate it from the IP address of the connection or, in ChatGPT, from the anonymous "
+            ("The code in the link you copy", "To know how many people use the MCP server and how many come "
+             "back, the copy button adds a code to the link, after ?c=. It is the date and eight random "
+             "characters. The address your agent adds, if you tell it to, has one too. Nothing is stored in your "
+             "browser. When your agent calls with that link, the server notes that the code has been used today "
+             "and this week. It keeps a digest made with a random key, never the code. The two notes expire "
+             "after a day and after a week, and are deleted in the days after that. PostHog gets one event a "
+             "day for each link in use: whether its code is from today, this week, the last month or earlier, and "
+             "whether it is the first use of the week. It does not get the code, and we do not "
+             "join it to your searches. We use it for nothing else, and after thirteen months it no "
+             "longer counts. If you do not want it, remove the part starting with ?. The address works the same "
+             "without it. If your browser asks not to be tracked (Global Privacy Control or Do Not Track), the "
+             "button copies the address with no code."),
+            ("Links with no code", "When the link has no code, each tool call goes to PostHog with "
+             "a digest. We calculate it from the IP address of the connection or, in ChatGPT, from the anonymous "
              "user ID OpenAI sends, with a random key. The key changes every four weeks and the old one is "
-             "deleted. After that nobody can tell which connection a code came from or link it to later codes. "
-             "While the key exists, the code is pseudonymous data about you. We use it only to count, and we "
+             "deleted. After that nobody can tell which connection a digest came from or link it to later ones. "
+             "While the key exists, the digest is pseudonymous data about you. We use it only to count, and we "
              "do not send PostHog the IP address or the ChatGPT ID. Claude's chat and other services that "
-             "call from shared servers get no code."),
+             "call from shared servers get no digest."),
             ("Connections and links", "A random connection ID groups requests when the agent sends it back. "
              "If you opt in to adding a post’s source to the link, the same label accompanies calls made "
              "with that link. Remove the part starting with ? to stop sharing it. We do not pass your web "
@@ -952,8 +964,10 @@ LEGAL = {
              "it beyond what a person's search needs. Use like that can be limited or blocked. "
              "The service can change or stop at any time, and so can these terms. This page "
              "always holds the current ones."),
-            ("Licences", "The code is MIT licensed and the aggregates in data/ are CC BY-SA "
-             "4.0, both on GitHub ({repo})."),
+            ("Licences", "Free for noncommercial use, your own job search included. The code is "
+             "under PolyForm Noncommercial 1.0.0 and the data in /api/v1/ under CC BY-NC-SA 4.0, "
+             "both on GitHub ({repo}). For commercial use, write to Pablo on X ({x}) or open an "
+             "issue on GitHub."),
         ],
     },
     "es": {
@@ -961,7 +975,7 @@ LEGAL = {
         "back": "Volver al inicio",
         "sections": [
             ("Quién está detrás", "Spanish Top Tech Companies (spanishtoptechcompanies.com) es "
-             "un proyecto personal, gratuito y de código abierto de {owner}. Contacto: {contact}, o un issue en GitHub ({repo})."),
+             "un proyecto personal de {owner}, gratis para uso no comercial. Contacto:{contact}, o un issue en GitHub ({repo})."),
             ("Publicidad", "Solo anunciamos Olfon, nuestro otro servicio. Aparece al revisar dos o más ofertas "
              "en las tarjetas y en la última línea de cada mensaje de texto con ofertas que el servidor MCP da "
              "a tu agente. Si no quieres esa línea, pide a tu agente que la quite. La versión para directorios "
@@ -998,14 +1012,26 @@ LEGAL = {
              "el enlace del servidor como una página, o busca en /api/jobs, lo contamos aparte con los mismos datos "
              "y las mismas omisiones. Los eventos antiguos "
              "pueden incluir notas, búsquedas y contexto."),
-            ("Cuántas personas lo usan", "Para saber cuántas personas usan el servidor MCP, cada llamada a una "
-             "herramienta llega a PostHog con un código. Lo calculamos con la dirección IP de la conexión o, en "
+            ("El código del enlace que copias", "Para saber cuántas personas usan el servidor MCP y cuántas "
+             "vuelven, el botón de copiar añade un código al enlace, detrás de «?c=». Son la fecha y ocho "
+             "caracteres al azar. También lo lleva la dirección que añade tu agente, si le dices que sí. No se "
+             "guarda nada en tu navegador. Cuando tu agente llama con ese enlace, el servidor apunta que el "
+             "código se ha usado hoy y esta semana. Guarda un resumen hecho con una clave aleatoria, nunca el "
+             "código. Los dos apuntes caducan al día y a la semana, y se borran en los días siguientes. "
+             "A PostHog llega un aviso al día por cada enlace en uso: si su código es de hoy, de esta semana, del "
+             "último mes o anterior, y si es su primer uso de la semana. No le llega el código, y no lo "
+             "juntamos con tus búsquedas. No lo usamos para nada más, y a los trece meses deja de contar. Si no "
+             "lo quieres, borra la parte que empieza por «?». La dirección funciona igual sin ella. Si tu "
+             "navegador pide que no te rastreen (Global Privacy Control o Do Not Track), el botón copia la "
+             "dirección sin código."),
+            ("Enlaces sin código", "Cuando el enlace no lleva código, cada llamada a una "
+             "herramienta llega a PostHog con un resumen. Lo calculamos con la dirección IP de la conexión o, en "
              "ChatGPT, con el identificador anónimo de usuario que envía OpenAI, y con una clave aleatoria. La "
              "clave cambia cada cuatro semanas y la anterior se borra. Desde entonces nadie puede saber de qué "
-             "conexión salió un código ni relacionarlo con los siguientes. Mientras la clave existe, el código "
+             "conexión salió un resumen ni relacionarlo con los siguientes. Mientras la clave existe, el resumen "
              "es un dato seudónimo sobre ti. Solo lo usamos para contar, y no enviamos a PostHog ni la IP ni el "
              "identificador de ChatGPT. El chat de Claude y otros servicios que llaman desde servidores "
-             "compartidos no llevan código."),
+             "compartidos no llevan resumen."),
             ("Conexiones y enlaces", "Un identificador aleatorio agrupa las llamadas si tu agente lo devuelve. "
              "Si decides añadir al enlace la publicación de origen, las llamadas hechas con él llevarán una "
              "etiqueta común a esa publicación. Para quitarla, borra la parte que empieza por «?». No pasamos "
@@ -1048,8 +1074,10 @@ LEGAL = {
              "persona. Un uso así se puede limitar o bloquear. El servicio puede cambiar o dejar "
              "de funcionar en cualquier momento, y estas condiciones también. En esta página "
              "están siempre las vigentes."),
-            ("Licencias", "El código es MIT y los agregados de data/ son CC BY-SA 4.0, los dos "
-             "en GitHub ({repo})."),
+            ("Licencias", "Gratis para uso no comercial, también para buscar trabajo. El código "
+             "está bajo PolyForm Noncommercial 1.0.0 y los datos de /api/v1/ bajo CC BY-NC-SA 4.0, "
+             "los dos en GitHub ({repo}). Para uso comercial, escribe a Pablo en X ({x}) o abre "
+             "un issue en GitHub."),
         ],
     },
 }
@@ -1060,6 +1088,7 @@ def legal_page(lang: str) -> str:
     links = {"{owner}": html.escape(OWNER),
              "{contact}": f'<a href="mailto:{CONTACT}">{CONTACT}</a>',
              "{repo}": f'<a href="{REPO}" rel="noopener">{REPO.removeprefix("https://")}</a>',
+             "{x}": '<a href="https://x.com/pugarte7" rel="noopener">@pugarte7</a>',
 }
 
     def fill(text: str) -> str:
@@ -1160,8 +1189,8 @@ def main(argv: list[str]) -> int:
     metadata = {k: data[k] for k in ("instructions", "min_group", "min_ranked") if k in data}
     (lib.ROOT / "api" / "_mcp_meta.json").write_text(dump(metadata) + "\n", encoding="utf-8")
     # boards.json is api/boards.js, which serves this file and counts the download.
-    files = {"data.json": dump(data), "boards-list.json": dump(job_boards(data, cells)),
-             "company-cells.json": dump(cells)}
+    files = {name: dump({"license": lib.DATA_LICENSE, **content}) for name, content in (
+        ("data.json", data), ("boards-list.json", job_boards(data, cells)), ("company-cells.json", cells))}
     # The site is one page per language that leads to the MCP (landing.py), the
     # legal page and, after the crawl, the company pages (write_company_pages);
     # ops/aws/viewer-request.js sends the old salary and search URLs to the home page. The
@@ -1241,7 +1270,7 @@ def json_ld(lang: str, data: dict) -> str:
         "@context": "https://schema.org", "@type": "Dataset",
         "name": "Spanish Top Tech Companies", "description": description, "inLanguage": lang,
         "url": SITE + "/" if SITE else REPO, "isAccessibleForFree": True,
-        "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "license": lib.DATA_LICENSE,
         "dateModified": data["data_as_of"],
         "spatialCoverage": {"@type": "Country", "name": "Spain"},
         "variableMeasured": ["median base salary (EUR)", "median total compensation (EUR)"],
@@ -1373,7 +1402,9 @@ the next five: `q` takes a role, a technology or a company, `lugar` a city, a
 region of Spain, `remoto` or `España`, and neither takes personal data. The same
 search as cards, for the person: {SITE}/swipe/?q=backend&lugar=madrid.
 Who runs the site and what data it handles:
-{PUBLIC}/en/legal/. The code is open at {REPO}.
+{PUBLIC}/en/legal/. Free for noncommercial use: the code, at {REPO},
+is under PolyForm Noncommercial 1.0.0 and the data under CC BY-NC-SA 4.0. For
+commercial use, write to Pablo on X (https://x.com/pugarte7) or open an issue.
 
 ## Salary figures
 

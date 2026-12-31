@@ -28,13 +28,32 @@ After any data change: `python3 scripts/validate.py && python3 scripts/site.py
   taxonomy slugs or empty, never free text. No submission ids, exact days or
   teams. Keep the attribution, and remove anything someone asks to have
   removed.
-- Users are counted with a code that dies every four weeks (`api/_callers.js`,
-  docs/CONTEXT.md, Counting users): never an address or an id in PostHog or a
-  log. How many there are is private: not in the repository, an issue or a PR.
+- Users are counted by the random code each copied link carries (`/mcp?c=`,
+  `api/_installs.js`), and the calls without one by a digest that dies every
+  four weeks (`api/_callers.js`, docs/CONTEXT.md, Counting users): never an
+  address, an id or the code in PostHog or a log. Every address written down,
+  the listings' and the plugin's included, goes without a code. How many there
+  are is private: not in the repository, an issue or a PR.
 - The Levels.fyi token and refresh token are a live login: never commit them,
   print them or put them in a tool call's visible output.
 - The refresh's public log shows only each step's verdict; the scripts'
   output goes to an encrypted log in the private repo (`private_data.sh log`).
+
+## Licence
+
+- Only the maintainer makes money with this: the code is PolyForm Noncommercial
+  1.0.0 (`LICENSE`) and the data CC BY-NC-SA 4.0 (`LICENSE-DATA`,
+  `lib.DATA_LICENSE`). Never call it open source or código abierto: it is free
+  for noncommercial use, and for commercial use people write to Pablo on X
+  (@pugarte7) or in an issue, never to an email.
+- Outside contributions come in under MIT (CONTRIBUTING.md), so the maintainer
+  can sell what includes them. Their notice stays in `NOTICE` and
+  `lib/ats/LICENSE`.
+- `skills/tech-pay-spain` and its copy in `hermes-plugin/skills` are MIT-0:
+  ClawHub publishes every skill under it and takes no other. Nothing else is,
+  so keep the product out of the skill.
+- `license` in `package.json` is what Glama reads: a licence GitHub does not
+  recognise needs its SPDX identifier there.
 
 ## What gets published
 

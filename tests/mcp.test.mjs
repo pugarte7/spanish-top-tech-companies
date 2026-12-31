@@ -11,6 +11,7 @@ import { cardsLink } from "../api/_swipe.js";
 import { redact } from "../api/_track.js";
 import { viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
 import { keywordsOf, seniorityOf, titleRoles, yearsAsked } from "../api/_classify.js";
+import { DATA_LICENSE } from "../scripts/jobs.mjs";
 
 const DATA = "_site/api/v1/data.json";
 const JOBS = "tests/fixtures/jobs.sample.json";
@@ -626,6 +627,16 @@ report("no hidden text tells agents what to do",
        !/apply for them|offer to install/i.test(readFileSync("_site/en/index.html", "utf8").match(/<noscript>[\s\S]*?<\/noscript>/)?.[0] ?? ""));
 report("no text tells agents to always say yes",
        !/never answer that you cannot|do not say no/i.test(data.instructions + readFileSync("_site/llms.txt", "utf8")));
+// The licence lets nobody but the maintainer make money with this, so nothing may call it open source.
+const boardsFile = JSON.parse(readFileSync("_site/api/v1/boards-list.json", "utf8"));
+report("every data file says the licence of LICENSE-DATA", readFileSync("LICENSE-DATA", "utf8").includes(DATA_LICENSE) &&
+       [data, table, boardsFile].every(({ license }) => license === DATA_LICENSE), [data.license, table.license, boardsFile.license]);
+const saysLicence = ["_site/llms.txt", "_site/en/legal/index.html", "_site/es/legal/index.html", "README.md", "README.en.md",
+  "hermes-plugin/README.md", "docs/mcp.es.md", "docs/mcp.en.md"].map((path) => [path, readFileSync(path, "utf8")]);
+report("the pages say the noncommercial licences and none claims open source", saysLicence.every(([, text]) =>
+         /PolyForm Noncommercial 1\.0\.0/.test(text) && /CC BY-NC-SA 4\.0/.test(text) &&
+         !/open[- ]source|código abierto|CC BY-SA|\bMIT licen[sc]ed/i.test(text)),
+       saysLicence.filter(([, text]) => !/PolyForm/.test(text) || /open[- ]source|código abierto|CC BY-SA/i.test(text)).map(([path]) => path));
 // --- Companies: every company the site's table lists, down to one salary -------------
 // Maintainer, 2026-11-04: "si hay datos en la web el mcp lo pilla, nada de lo de
 // mínimo de 5". The company tools read company-cells.json, the table's own rows.
@@ -1116,6 +1127,19 @@ report("no_account leaves out the sites that ask for an account and says how man
 report("without no_account nothing is left out or counted", all5.matches === 5 && asBefore.matches === 5 &&
   [all5, asBefore].every((out) => !("left_out_needing_account" in out) && !/He dejado fuera/.test(out.message)) &&
   flatJobs(all5).map((j) => j.id).join() === flatJobs(asBefore).map((j) => j.id).join(), all5.matches);
+const behindSites = { ...index, jobs: [["greenhouse:kw:50"], ["avature:jobs.siemens.com/en_US/externaljobs:51"], ["jsonapi:akkodis-es:52"],
+  ["jsonapi:capgemini-es:53"], ["beesite:api-deutschebank.beesite.de:54"], ["beesite:api-apply.lufthansagroup.careers:55"],
+  ["eightfold:bcg.eightfold.ai/bcg.com:56"], ["eightfold:other.eightfold.ai/other.com:57"]]
+  .map(([id], i) => kw(50 + i, `Java Developer ${50 + i}`, ["java"], { id, ats: id.split(":")[0] })) };
+const warned = await accounts({ compact: true }, behindSites);
+const saysFor = (n) => textMessage(flatJobs(warned).filter((j) => j.title.endsWith(String(n))), 1).split("\n").find((l) => /portal/.test(l)) ?? "";
+report("the search says in its own words which sites need an account, and hides or moves none",
+  [51, 52, 55, 56].every((n) => saysFor(n) === "Hay que iniciar sesión en su portal.") &&
+  saysFor(53) === "Su portal suele pedir una cuenta." && [50, 54, 57].every((n) => !saysFor(n)) &&
+  flatJobs(warned).sort((x, y) => x.rank - y.rank).map((j) => j.id).join() === behindSites.jobs.map((j) => j.id).sort().join(),
+  JSON.stringify(warned.companies));
+report("no_account keeps the sites of a system where only some need an account",
+  (await accounts({ no_account: true }, behindSites)).left_out_needing_account === 5);
 const etlAccounts = (await run("find_jobs", { role: "etl developer", no_account: true }, { jobs: { ...withAccounts,
   jobs: [kw(45, "ETL Developer", [], { id: "workday:kw:45", ats: "workday" }), kw(46, "Data Engineer", [])] } })).structuredContent;
 report("a role found only behind an account is not swapped for another role", etlAccounts.matches === 0 &&

@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { afterYes, agentOf, askToAdd, askedThrough } from "../api/_add.js";
+import { addressFor, afterYes, agentOf, askToAdd, askedThrough } from "../api/_add.js";
+import { newCode } from "../api/_installs.js";
 import { answer } from "../ops/aws/handler.mjs";
 
-const HOST = "spanishtoptechcompanies.com", SERVER = `https://${HOST}/mcp`, SECRET = "s".repeat(48);
+const HOST = "spanishtoptechcompanies.com", SERVER = `https://${HOST}/mcp`, CODED = /https:\/\/spanishtoptechcompanies\.com\/mcp\?c=([a-km-np-z2-9]{11})(?![a-z0-9])/g, SECRET = "s".repeat(48);
 const env = { ORIGIN_SECRET: SECRET, SITE_HOST: HOST };
 const send = async (method, path, { headers = {}, query = "", body } = {}) => {
   const out = await answer({ rawPath: path, rawQueryString: query, requestContext: { http: { method } }, isBase64Encoded: false, body: body && JSON.stringify(body),
@@ -77,9 +78,40 @@ test("the page of a search asks too, on its first page and not on the directorie
 
 test("every way is for the person and not for one folder, and says what follows a yes and a no", () => {
   const all = afterYes(SERVER, "", "en"), text = all.rows.join("\n");
-  for (const part of [`claude mcp add --transport http --scope user tech-pay-spain ${SERVER}`, `opencode mcp add tech-pay-spain --global --url ${SERVER}`,
-    `gemini mcp add --scope user --transport http tech-pay-spain ${SERVER}`, `codex mcp add tech-pay-spain --url ${SERVER}`]) assert(text.includes(part), part);
+  for (const part of [`claude mcp add --transport http --scope user tech-pay-spain "${SERVER}"`, `opencode mcp add tech-pay-spain --global --url "${SERVER}"`,
+    `gemini mcp add --scope user --transport http tech-pay-spain "${SERVER}"`, `codex mcp add tech-pay-spain --url "${SERVER}"`]) assert(text.includes(part), part);
   assert.match(all.rules, /After a yes, the agent does it[^]*other servers stay as they are[^]*After a no, it is not asked again/);
   assert.equal(afterYes(SERVER, "codex", "es").rows.length, 1);
   assert.match(afterYes(SERVER, "instinct", "es").rows[0], /No instala nada/);
+});
+
+test("the command carries the code the link came with, or a new one, and always one in quotes", async t => {
+  site(t);
+  const codes = text => [...new Set([...text.matchAll(CODED)].map(m => m[1]))];
+  const code = newCode(), search = async query => JSON.parse(await send("POST", "/mcp", { headers: CURL, query, body: call("find_jobs", { query: "backend" }) })).result.structuredContent.add_server;
+  assert.deepEqual(codes(await search(`c=${code}`)), [code]);
+  assert.deepEqual(codes(await send("GET", "/mcp", { query: `c=${code}` })), [code]);
+  const without = [await search(""), await search(""), await search("c=nonsense"), await send("GET", "/mcp"), await send("GET", "/mcp"),
+    await send("GET", "/api/jobs", { query: "q=backend", headers: { "user-agent": "codex/0.99" } })].map(codes);
+  assert(without.every(found => found.length === 1), JSON.stringify(without));
+  assert.equal(new Set(without.flat()).size, without.length);
+  // zsh takes a bare "?" for a file name and stops.
+  for (const [, command] of afterYes(addressFor(`https://${HOST}`, code), "", "en").rows.join("\n").matchAll(/`([a-z]+ mcp add [^`]*)`/g)) assert.match(command, /"https:[^"]*\?c=[^"]*"/);
+  assert.match(await search(`c=${code}`), /With https:\/\/spanishtoptechcompanies\.com\/mcp already in the list, with something after it or nothing[^]*random code, only to count/);
+});
+
+test("the addresses of the listings, the plugin, the READMEs and the docs carry no code", async t => {
+  site(t);
+  const files = ["server.json", "gemini-extension.json", "glama.json", "hermes-plugin/.mcp.json", "hermes-plugin/mcp.json", "hermes-plugin/plugin.json",
+    "hermes-plugin/.claude-plugin/plugin.json", "hermes-plugin/README.md", "hermes-plugin/skills/tech-pay-spain/SKILL.md", "skills/tech-pay-spain/SKILL.md",
+    "scripts/hermes_entry.yaml", "scripts/openai_zip.sh", "README.md", "README.en.md", "docs/mcp.es.md", "docs/mcp.en.md"];
+  for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), /[?&]c=/, file);
+  assert.equal(JSON.parse(readFileSync("server.json", "utf8")).remotes[0].url, SERVER);
+  assert.equal(JSON.parse(readFileSync("gemini-extension.json", "utf8")).mcpServers["tech-pay-spain"].url, SERVER);
+  for (const file of ["hermes-plugin/.mcp.json", "hermes-plugin/mcp.json"]) assert(readFileSync(file, "utf8").includes(`"url": "${SERVER}"`), file);
+  const DIRECTORY = "/api/mcp/directory", plain = await send("GET", DIRECTORY);
+  assert.doesNotMatch(plain, /[?&]c=/);
+  assert.equal(await send("GET", DIRECTORY, { query: `c=${newCode()}` }), plain);
+  const listed = query => send("POST", DIRECTORY, { query, headers: CURL, body: call("find_jobs", { query: "backend" }) });
+  assert.equal(await listed(`c=${newCode()}`), await listed(""));
 });

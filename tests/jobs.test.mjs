@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { carryOver, crawl, stampSeen, suddenDrops, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
+import { carryOver, crawl, DATA_LICENSE, stampSeen, suddenDrops, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
 import { KEYWORDS } from "../api/_classify.js";
 
 delete process.env.ATS_CAMOUFOX;
@@ -436,7 +436,7 @@ const tmp = mkdtempSync(join(tmpdir(), "jobs-test-"));
 const run = (...args) => execFileSync(process.execPath, ["scripts/jobs.mjs", ...args],
                                       { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 run("--fixture", "tests/fixtures/jobs.json", "--out", join(tmp, "copy.json"));
-assert.deepEqual(JSON.parse(readFileSync(join(tmp, "copy.json"), "utf8")), fixture);
+assert.deepEqual(JSON.parse(readFileSync(join(tmp, "copy.json"), "utf8")), { ...fixture, license: DATA_LICENSE });
 const historyCopy = JSON.parse(readFileSync(join(tmp, "job-history.json"), "utf8"));
 assert.equal(historyCopy.as_of, fixture.generated_at);
 assert.equal(historyCopy.daily[0].postings, fixture.jobs.length);
@@ -444,8 +444,8 @@ assert.deepEqual(historyCopy.events, []);
 // The home page's card reads the summary written beside the index, never the index.
 assert.equal(summaryPath("_site/api/v1/jobs.json"), "_site/api/v1/jobs-summary.json");
 const brief = JSON.parse(readFileSync(join(tmp, "copy-summary.json"), "utf8"));
-assert.deepEqual(brief, summary(fixture));
-assert.deepEqual(Object.keys(brief), ["version", "generated_at", "postings", "companies", "boards", "remote", "index_quality", "roles"]);
+assert.deepEqual(brief, { ...summary(fixture), license: DATA_LICENSE });
+assert.deepEqual(Object.keys(brief), ["version", "generated_at", "postings", "companies", "boards", "remote", "index_quality", "roles", "license"]);
 assert.equal(brief.index_quality.postings, fixture.jobs.length);
 assert.equal(brief.index_quality.known.workplace, fixture.jobs.filter(j => j.workplace).length);
 assert.equal(brief.postings, fixture.jobs.length);
@@ -469,7 +469,7 @@ const script = (...args) => new Promise((resolve, reject) => {
 });
 const broken = (out) => script("--boards", join(tmp, "missing.json"), "--out", out);
 await broken(join(tmp, "kept.json"));
-assert.deepEqual(JSON.parse(readFileSync(join(tmp, "kept.json"), "utf8")), fixture,
+assert.deepEqual(JSON.parse(readFileSync(join(tmp, "kept.json"), "utf8")), { ...fixture, license: DATA_LICENSE },
                  "a crawl that cannot run keeps production's index");
 // A board that fails (here one with no adapter, so nothing touches the
 // network) gets its postings from production's index, and the run says so.

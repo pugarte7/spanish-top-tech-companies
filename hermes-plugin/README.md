@@ -71,4 +71,4 @@ Privacy and terms: https://spanishtoptechcompanies.com/en/legal/
 
 ## Source
 
-Code, data and the skill: https://github.com/pugarte7/spanish-top-tech-companies. Data CC BY-SA 4.0.
+Code, data and the skill: https://github.com/pugarte7/spanish-top-tech-companies. Free for noncommercial use: code and this plugin PolyForm Noncommercial 1.0.0, data CC BY-NC-SA 4.0. The skill is MIT-0. For commercial use, write to Pablo on X (https://x.com/pugarte7) or open an issue.
