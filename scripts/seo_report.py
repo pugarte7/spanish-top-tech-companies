@@ -11,11 +11,12 @@ Three parts, and the last two say so when their access is missing:
   PostHog, with POSTHOG_PERSONAL_API_KEY (scope query:read). A connection
   cannot be traced to a page, so the copies are the last step counted.
 - What people search in Google and which searches have no page of their own:
-  Search Console, with GOOGLE_ACCESS_TOKEN (ops/search-console.sh).
+  Search Console, with GOOGLE_ACCESS_TOKEN (ops/search-console.sh). When
+  Google refuses, its answer and the properties the account can read.
 
 The issue is private, since how many people use the site is: stdout is the
 report and goes only there. stderr is the run's public log, and says only
-whether each part was read.
+whether each part was read, or in a word why not.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import concurrent.futures
 import datetime as dt
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -41,7 +43,9 @@ AGENTS = ("Googlebot", "Google-Extended", "bingbot", "Applebot", "DuckAssistBot"
           "meta-externalagent", "CCBot")
 PAGES = ("/es/", "/en/", "/es/blog/", "/es/mercado/", "/llms.txt", "/llms-full.txt", "/sitemap.xml")
 POSTHOG = "https://eu.posthog.com/api/projects/331969/query/"
-GOOGLE = "https://searchconsole.googleapis.com/webmasters/v3/sites/sc-domain%3Aspanishtoptechcompanies.com/searchAnalytics/query"
+GOOGLE = "https://searchconsole.googleapis.com/webmasters/v3/sites"
+# The whole domain, or the address alone if the account was given only that one.
+PROPERTIES = ("sc-domain:spanishtoptechcompanies.com", f"{SITE}/")
 # Below this many impressions in four weeks a search says nothing.
 SEEN_MIN = 10
 
@@ -91,8 +95,8 @@ def fetch(url: str, agent: str) -> tuple[int, str]:
         return 0, ""
 
 
-def ask(url: str, key: str, body: dict) -> dict:
-    request = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
+def ask(url: str, key: str, body: dict | None = None) -> dict:
+    request = urllib.request.Request(url, data=body and json.dumps(body).encode(), headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=90) as answer:
         return json.load(answer)
@@ -142,11 +146,40 @@ def unanswered(rows: list[dict]) -> list[tuple]:
                   key=lambda each: -each[1])
 
 
+def properties(token: str) -> dict[str, str]:
+    """What the account can read in Search Console, each with its permission."""
+    return {site["siteUrl"]: site["permissionLevel"] for site in ask(GOOGLE, token).get("siteEntry", [])}
+
+
+def property_url(listed: dict[str, str]) -> str:
+    chosen = next((each for each in PROPERTIES if listed.get(each, "siteUnverifiedUser") != "siteUnverifiedUser"), PROPERTIES[0])
+    return f"{GOOGLE}/{urllib.parse.quote(chosen, safe='')}/searchAnalytics/query"
+
+
+def refusal(error: urllib.error.HTTPError, token: str) -> tuple[str, list[str]]:
+    """Why Google said no: a word for the public log, and for the private issue
+    its answer and what the account can read."""
+    try:
+        said = json.load(error)["error"]
+        words = [each.get("reason") for each in (*said.get("details", []), *said.get("errors", []))] + [said.get("status")]
+        message = said.get("message")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        words, message = [], None
+    word = next((each for each in words if each and re.fullmatch(r"\w+", each)), "")
+    try:
+        listed = [f"`{site}` ({level})" for site, level in properties(token).items()]
+        found = f"La cuenta puede leer: {', '.join(listed)}." if listed else "La cuenta no tiene acceso a ninguna propiedad."
+    except Exception as again:
+        found = f"Tampoco da la lista de propiedades de la cuenta ({type(again).__name__} {getattr(again, 'code', '')})."
+    return word, [f"Google dice: {message or 'nada más'}", "", found, ""]
+
+
 def searches(token: str) -> list[str]:
+    url = property_url(properties(token))
     today = lib.today_utc()
     body = {"startDate": (today - dt.timedelta(days=30)).isoformat(), "endDate": (today - dt.timedelta(days=2)).isoformat()}
-    top = ask(GOOGLE, token, {**body, "dimensions": ["query"], "rowLimit": 15}).get("rows", [])
-    rows = ask(GOOGLE, token, {**body, "dimensions": ["query", "page"], "rowLimit": 5000}).get("rows", [])
+    top = ask(url, token, {**body, "dimensions": ["query"], "rowLimit": 15}).get("rows", [])
+    rows = ask(url, token, {**body, "dimensions": ["query", "page"], "rowLimit": 5000}).get("rows", [])
     missing = [each for each in unanswered(rows) if each[1] >= SEEN_MIN][:15]
     return [*table(("Búsqueda", "Clics", "Veces que salimos", "Puesto"),
                    [(row["keys"][0], int(row["clicks"]), int(row["impressions"]), round(row["position"], 1)) for row in top]),
@@ -160,17 +193,19 @@ def guides() -> str:
         "" if left > 2 else " **Hay que añadir temas**: sin ellos no se escribe ninguna más.")
 
 
-def part(title: str, name: str, read, how: str) -> list[str]:
-    """One section. A source that is missing or fails takes its section, not the report."""
+def part(title: str, name: str, read, how: str, why=None) -> list[str]:
+    """One section. A source that is missing or fails takes its section, not the
+    report. `why` reads what a source answers when it refuses."""
     if not (key := os.environ.get(name)):
         print(f"{name}: no access", file=sys.stderr)
         return [f"## {title}", "", how, ""]
     try:
         lines = read(key)
     except Exception as error:  # its message could quote the data: only the type is shown
-        reason = f"{type(error).__name__} {getattr(error, 'code', '')}".strip()
+        word, more = why(error, key) if why and isinstance(error, urllib.error.HTTPError) else ("", [])
+        reason = " ".join(str(each) for each in (type(error).__name__, getattr(error, "code", ""), word) if each)
         print(f"{name}: {reason}", file=sys.stderr)
-        return [f"## {title}", "", f"No se ha podido leer esta semana ({reason}).", ""]
+        return [f"## {title}", "", f"No se ha podido leer esta semana ({reason}).", "", *more]
     print(f"{name}: read", file=sys.stderr)
     return [f"## {title}", "", *lines, ""]
 
@@ -181,7 +216,7 @@ def main() -> int:
         *part("Visitas de la semana", "POSTHOG_PERSONAL_API_KEY", visits,
               "Falta el secreto `POSTHOG_PERSONAL_API_KEY`: una clave personal de PostHog con el permiso `query:read`."),
         *part("Búsquedas en Google, últimas cuatro semanas", "GOOGLE_ACCESS_TOKEN", searches,
-              "Falta el acceso a Search Console: los pasos están en `ops/search-console.sh`.")]))
+              "Falta el acceso a Search Console: los pasos están en `ops/search-console.sh`.", refusal)]))
     return 0
 
 

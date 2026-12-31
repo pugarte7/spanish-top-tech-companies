@@ -5,9 +5,11 @@
 """
 import contextlib
 import io
+import json
 import os
 import pathlib
 import sys
+import urllib.error
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -46,6 +48,39 @@ with contextlib.redirect_stderr(log):
     del os.environ["A_KEY"]
     assert seo_report.part("T", "A_KEY", fails, "how") == ["## T", "", "how", ""]
 assert "guías publicadas" in seo_report.guides()
+
+# Google's refusal: its own words and what the account can read go in the
+# report, one word in the public log.
+domain, address = seo_report.PROPERTIES
+assert "sc-domain%3Aspanishtoptechcompanies.com/" in seo_report.property_url({domain: "siteRestrictedUser", address: "siteOwner"})
+assert "https%3A%2F%2Fspanishtoptechcompanies.com%2F/" in seo_report.property_url({address: "siteRestrictedUser"})
+assert seo_report.property_url({}) == seo_report.property_url({address: "siteUnverifiedUser"}) == seo_report.property_url({domain: "siteOwner"})
+
+
+def refuses(key):
+    said = {"error": {"code": 403, "message": "No permission for 1234", "errors": [{"reason": "forbidden"}]}}
+    raise urllib.error.HTTPError("https://x", 403, "Forbidden", {}, io.BytesIO(json.dumps(said).encode()))
+
+
+os.environ["A_KEY"] = "secret-value"
+real = seo_report.properties
+for listed, line in (({}, "no tiene acceso a ninguna"), ({"sc-domain:other.com": "siteOwner"}, "`sc-domain:other.com` (siteOwner)"), (None, "Tampoco da la lista")):
+    seo_report.properties = (lambda token, listed=listed: listed) if listed is not None else refuses
+    with contextlib.redirect_stderr(io.StringIO()) as public_log:
+        text = "\n".join(seo_report.part("T", "A_KEY", refuses, "how", seo_report.refusal))
+    assert "Google dice: No permission for 1234" in text and line in text and "secret-value" not in text, text
+    assert public_log.getvalue() == "A_KEY: HTTPError 403 forbidden\n", public_log.getvalue()
+unread = urllib.error.HTTPError("https://x", 403, "Forbidden", {}, io.BytesIO(b"<html>"))
+assert seo_report.refusal(unread, "x")[0] == ""
+seo_report.properties = real
+del os.environ["A_KEY"]
+
+# With only the address property shared, that one is asked.
+asked = []
+seo_report.ask = lambda url, key, body=None: asked.append(url) or ({"rows": []} if body else {"siteEntry": [
+    {"siteUrl": address, "permissionLevel": "siteRestrictedUser"}]})
+assert "Ninguna con datos suficientes." in seo_report.searches("x")
+assert asked[1:] == [seo_report.property_url({address: "siteRestrictedUser"})] * 2, asked
 
 # The report is private: the run's log says only how each part went, and the
 # issue goes to the private repo with a token that reaches no other.
