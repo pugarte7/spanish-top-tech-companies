@@ -630,6 +630,8 @@ const VARIABLE = /\b(?:ote|on target|total comp\w*|total remuneration|total pack
 // The minimum salary, named in the figure's own sentence with no other figure between.
 const FLOOR = /\b(?:minimum (?:(?:gross|base|annual|yearly|monthly|hourly|starting) )*(?:salary|pay|compensation)|(?:salario|sueldo|retribucion|remuneracion)(?: (?:base|brut[oa]|anual|mensual|fij[oa]))* minim[oa](?! interprofesional))\b[^\d.]*$/;
 const PAY_RANGE = new RegExp(String.raw`(?:${EUR_SIGN}\s?)?${EUR_AMOUNT}\s?(${EUR_SIGN})?\s*(?:-|–|—|to|a|y|hasta|and)\s*(?:${EUR_SIGN}\s?)?${EUR_AMOUNT}\s?(${EUR_SIGN})?`, "gi");
+// Roche's "59.278,33 - 84.688,33 - 110.098,33 EUR": the least, the middle and the most.
+const PAY_THREE = new RegExp([EUR_AMOUNT, EUR_AMOUNT, EUR_AMOUNT].map((amount) => String.raw`(?:${EUR_SIGN}\s?)?${amount}\s?${EUR_SIGN}?`).join(String.raw`\s*[-–—]\s*`), "gi");
 const PAY_ONE = new RegExp(String.raw`(${EUR_SIGN}\s?)${EUR_AMOUNT}|${EUR_AMOUNT}\s?(${EUR_SIGN})`, "gi");
 function euros(raw) {
   const t = raw.toLowerCase().replace(/\s/g, "");
@@ -666,7 +668,14 @@ export function payAsked(text) {
       floor: (min === max && FLOOR.test(before)) || Boolean(seen?.floor) });
   };
   const ranges = [];
+  for (const m of t.matchAll(PAY_THREE)) {
+    const [least, middle, most] = m.slice(1).map(euros);
+    if (!/€|eur/i.test(m[0]) || least < BAND.year[0] || !(least < middle && middle < most)) continue;
+    ranges.push([m.index, m.index + m[0].length]);
+    take(m, least, most, true);
+  }
   for (const m of t.matchAll(PAY_RANGE)) {
+    if (ranges.some(([a, b]) => m.index >= a && m.index < b)) continue;
     const signed = /€|eur/i.test(m[0]);
     ranges.push([m.index, m.index + m[0].length]);
     take(m, euros(m[1]), euros(m[3]), signed);
