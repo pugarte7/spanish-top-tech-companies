@@ -28,9 +28,12 @@ After any data change: `python3 scripts/validate.py && python3 scripts/site.py
   taxonomy slugs or empty, never free text. No submission ids, exact days or
   teams. Keep the attribution, and remove anything someone asks to have
   removed.
-- Users are counted with a code that dies every four weeks (`api/_callers.js`,
-  docs/CONTEXT.md, Counting users): never an address or an id in PostHog or a
-  log. How many there are is private: not in the repository, an issue or a PR.
+- Users are counted by the random code each copied link carries (`/mcp?c=`,
+  `api/_installs.js`), and the calls without one by a digest that dies every
+  four weeks (`api/_callers.js`, docs/CONTEXT.md, Counting users): never an
+  address, an id or the code in PostHog or a log. Every address written down,
+  the listings' and the plugin's included, goes without a code. How many there
+  are is private: not in the repository, an issue or a PR.
 - The Levels.fyi token and refresh token are a live login: never commit them,
   print them or put them in a tool call's visible output.
 - The refresh's public log shows only each step's verdict; the scripts'
