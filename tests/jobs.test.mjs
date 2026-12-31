@@ -1690,6 +1690,9 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["We pay above the minimum salary. Gross salary: 40.000 €", eur(40000, 40000)],
     ["Minimum monthly salary 1.500 € gross per month, 21.000 € gross per year", eur(21000, 21000)],
     ["Minimum salary range: 30.000 € - 35.000 €", eur(30000, 35000)],
+    // The least, the middle and the most.
+    ["The expected salary range for this position, based on the primary location of Madrid Osiris is 59.278,33 - 84.688,33 - 110.098,33 EUR.", eur(59278, 110098)],
+    ["Salario: 25.000 - 30.000 € - 14 pagas", eur(25000, 30000)],
   ];
   assert.deepEqual(pay.map(([text]) => payAsked(text)), pay.map(([, want]) => want));
   const front = { "VENDEDOR/A - MÁLAGA CAMPAÑA BLACK FRIDAY": true, "STORE MANAGER - ALMERÍA": true,
