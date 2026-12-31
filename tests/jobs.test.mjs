@@ -1710,6 +1710,7 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["Salario : 28K-32K + 15%", eur(28000, 32000)],
     ["La retribución inicial del puesto será al menos de 32.000,00 + 25% Incentivos", eur(32000, null)],
     ["Salario bruto anual inicial: 18K.", eur(18000, 18000)],
+    ["Retribución flexible y competitiva 🎯 Salario bruto anual inicial: 50K.", eur(50000, 50000)],
     ["Salary range: 120k-150k", null],
     ["Rango salarial: 120k-150k USD", null],
     ["Retribución competitiva. Damos servicio a 40.000 clientes", null],
@@ -1733,6 +1734,8 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["Banda salarial de 35.000 a 40.000 acorde a experiencia.", eur(35000, 40000)],
     ["The gross salary for this position varies based on your location, and it is reviewed every year with your team:\n- Germany: €58,000 - €70,000\n" +
      "- London: £55,000 - £68,000\n- Spain: €47,000 - €56,000", eur(47000, 56000)],
+    ["The expected base salary ranges for this position, which depend on where you work and on your level, are:\n- Germany: 90,000 EUR - 150,000 EUR for Level 4\n" +
+     "- Spain: 87,000 EUR – 150,800 EUR for Level 4; and 114,750 EUR – 198,900 EUR for Level 5", null],
     // Part time: a yearly figure under a full one, only when the text says it is the yearly pay and gives no other.
     ["Salario claro desde el primer día\n\n6.913,65€ brutos anuales según el Convenio", eur(6913, 6913)],
     ["Ayuda de guardería: 6.000 € brutos anuales", null],

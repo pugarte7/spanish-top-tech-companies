@@ -627,7 +627,7 @@ const OTHER_PAY = /\b(?:variable|bonus|bono|incentivos?|comision(?:es)?|commissi
 const OTHER_MONEY = /[$£]|\b(?:usd|gbp|cad|chf|pln|dollars?|dolares|pounds?|libras)\b/i;
 // What may follow a figure with no euro sign; "20k empleados" is no pay.
 const BARE_END = /^\]?[^\S\n]*(?:$|[\n.,;:()+/|•·–—¡¿-]|(?:brut\w*|gross|anual\w*|al año|por año|según|acorde|en función|en \d|más|para|b[./]?a|y|o)(?![\p{L}\d]))/iu;
-const SENTENCE = /\n|•|[.!?;]\s+(?=[\p{Lu}¿¡])/u;
+const SENTENCE = /\n|•|\p{Extended_Pictographic}|[.!?;]\s+(?=[\p{Lu}¿¡])/u;
 const SPAN = String.raw`^\s*(?:(?:brutos?|bruts?|gross)\s*)?(?:\/\s*|(?:al|a la|a|per|por|each|cada|an|un|una)\s+)?`;
 const PERIOD_OF = [
   ["month", new RegExp(`${SPAN}(?:mes|month|mensual(?:es)?|monthly|mensuales)\\b`)],
@@ -673,7 +673,7 @@ export function payAsked(text) {
     const line = norm(after.split("\n")[0].slice(0, 40));
     const sentence = /[a-z0-9]/.test(own) || PAY_NAMED.test(line) ? own : heading;
     // A line of a list by country ("- Spain: €47,000 - €56,000") has the pay word above the list.
-    const wide = /^\W*(?:spain|espana)\W*$/.test(sentence) ? norm(t.slice(Math.max(0, match.index - 300), match.index)) : before;
+    const wide = /^\W*(?:spain|espana)\W/.test(`${sentence} `) ? norm(t.slice(Math.max(0, match.index - 300), match.index)) : before;
     const near = PAY_NAMED.test(`${sentence} ${line}`) ? `${sentence} ${line}` : `${wide} ${norm(after.slice(0, 40))}`;
     if (!PAY_WORD.test(near) || NOT_PAY.test(near) || EXTRA.test(before) || /^\s*(?:m|mm|mil|millones|bn)\b/i.test(after)) return;
     const period = PERIOD_OF.find(([, pattern]) => pattern.test(next))?.[0] ?? "year";
