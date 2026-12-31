@@ -1211,6 +1211,65 @@ export function jsonldPosting(html) {
            closes: typeof post.validThrough === "string" ? Date.parse(post.validThrough) : NaN };
 }
 
+// Careers pages that never carried a JobPosting (TaxDown, Denodo, Citibox, Sapira, Talky, PROXUS, InfiniteWatch,
+// Stamp): the crawl reads their own words (plainJob in lib/ats/sources/jsonld.js), which leaves a hash for an id and
+// no date. The posting is open while its page names it, outside what the page comments out. One applies with the
+// page's own form, on the classic SuccessFactors page it links (Denodo), or by email (PROXUS, InfiniteWatch).
+const SAYS_CLOSED = /ya no est[aá] disponible|no longer (?:available|open|accepting)|(?:position|role|vacancy|job) (?:has been |is )(?:filled|closed)|(?:oferta|vacante) (?:cerrada|finalizada|cubierta)/i;
+
+// The form with a file to attach, or one with an email that says it is to apply (Sapira's takes a LinkedIn address, no CV).
+function applicationForm(page) {
+  const forms = [...page.matchAll(/<form\b[\s\S]*?<\/form>/gi)].map((m) => m[0]);
+  return forms.find((f) => /type="file"/i.test(f)) ??
+    forms.find((f) => /type="email"/i.test(f) && /\b(?:apply|application|candidatura|postular)\b/i.test(htmlText(f)));
+}
+
+const unescaped = (text) => { try { return decodeURIComponent(text); } catch { return text; } };
+
+async function plainForm(env, board, url, html, job) {
+  const page = html.replace(/<!--[\s\S]*?-->|(?<=\s)\/\*[\s\S]*?\*\//g, "");
+  const host = hostOf(url), bare = (u) => u.replace(/^https:\/\//, "").replace(/\/$/, "");
+  const names = (text) => ` ${words(text)} `.includes(` ${words(job.title)} `);
+  // The page of one posting, from its heading on, or a listing that holds them all (Talky, Stamp).
+  const listing = bare(job.url) === bare(String(board));
+  const text = listing ? "" : htmlText(page.slice(Math.max(0, page.search(/<h1\b/i)))
+    .replace(/<(nav|header|footer|form|noscript)\b[\s\S]*?<\/\1>/gi, " "));
+  const slug = new URL(job.url).pathname.split("/").filter(Boolean).at(-1) ?? "";
+  if (!url.includes(slug) || SAYS_CLOSED.test(text) || !(names(htmlText(page)) || names(decode(page))))
+    throw new BoardError("the board no longer shows this posting; it may have closed");
+  const answer = { apply_url: url, captcha: null, description: text || null, location: [] };
+
+  const form = applicationForm(page);
+  const questions = form ? htmlFormQuestions(form, { unnamed: true,
+    skip: (key, label) => key === "url" || /^Leave this field blank/i.test(label) }) : [];
+  if (questions.length) return { ...answer, captcha: pageCaptcha(form), source: `${host}'s careers page and its own form, read now`,
+    // A form shared by every posting asks which one it is for, and Stamp's fills the list by script.
+    questions: questions.map((q) => q.type !== "select" || !/position|role|puesto|vacante/i.test(q.key) ? q
+      : { ...q, options: q.options.some(names) ? q.options : [], detail: `Choose this posting: ${job.title}` }) };
+
+  const links = [...page.matchAll(/href="(https:\/\/[^"]+)"/g)].map((m) => decode(m[1])).filter((href) => URL.canParse(href));
+  for (const to of links.map((href) => new URL(href))) {
+    const own = `${to.hostname}/${to.searchParams.get("company")}`, id = to.searchParams.get("career_job_req_id");
+    if (id && SF_CLASSIC.test(own)) return sfclassicForm(env, own, id, { ...job, url: to.href });
+  }
+
+  // Drupal's words where the form was (Citibox's iOS posting, 2026-12-31).
+  if (/this form is closed to new submissions/i.test(page))
+    throw new BoardError("the board no longer takes applications for this posting; it may have closed");
+
+  // An address of the company's own, in a link that says it is to apply for this posting.
+  const mail = [...page.matchAll(/mailto:([\w.+-]+@([a-z0-9.-]+\.[a-z]{2,}))\?subject=([^"\\<>]*)/gi)]
+    .map(([, to, domain, subject]) => ({ to, domain: domain.toLowerCase(), subject: unescaped(decode(subject)) }))
+    .find((m) => `.${host}`.endsWith(`.${m.domain}`) && /applica|apply|candidatura|solicitud/i.test(m.subject) && names(m.subject));
+  return { ...answer, ...(mail ? {
+    questions: [unread("application_form", `There is no form: applications go by email to ${mail.to} with the subject ` +
+      `"${mail.subject}". The posting says what to send; it goes from the person's own mail, after their yes`)],
+    source: `${host}'s posting page, read now: it takes applications by email` } : {
+    questions: [unread("application_form", `The application on ${host}, from the posting's page: read it in the browser and ` +
+      "classify each question with the same rule")],
+    source: `${host}'s posting page, read now: it still shows the posting, but no form this server can read, so open url in the browser` }) };
+}
+
 /** What a careers site answers when it turns this server away, not the person. */
 const SITE_REFUSED = new Set([401, 403, 429, 503]);
 
@@ -1238,6 +1297,7 @@ async function jsonldForm(env, board, external, job) {
     page = await fetchBoard(env, url, { text: true, site: host });
   }
   const post = jsonldPosting(page);
+  if (!post && /^[0-9a-f]{12}$/.test(external) && !job.posted_at) return plainForm(env, board, url, page, job);
   if (!post || post.closes < Date.now()) throw closed();
   const link = [...page.matchAll(/href="(https:\/\/[^"]+)"/g)].map((m) => decode(m[1]))
     .find((href) => /\/apply\b|applyonline/i.test(href));
@@ -2063,12 +2123,12 @@ export function fieldQuestion([key, label, required, type, options = [], extra =
   return q.type === "checkbox" && TICK_BOX.test(text) ? { ...q, type: "consent", who: "person", category: "consent" } : q;
 }
 
-export function htmlFormQuestions(form, { skip = () => false } = {}) {
+export function htmlFormQuestions(form, { skip = () => false, unnamed = false } = {}) {
   // Contact Form 7: its drag-and-drop file input has only data-name; an acceptance box is required unless marked optional.
   const named = form.replace(/<input\b[^>]*>/gi, (tag) => !/\sname=/.test(tag) && /type="file"/.test(tag) && /\sdata-name="([^"]+)"/.test(tag)
       ? tag.replace(/^<input\b/, `<input name="${/\sdata-name="([^"]+)"/.exec(tag)[1]}"`) : tag)
     .replace(/(<span\b[^>]*class="[^"]*\bwpcf7-acceptance\b(?![^"]*\boptional\b)[^"]*"[^>]*>[\s\S]*?<input\b)/g, "$1 required");
-  return formFields(K, named).filter(([key, label]) => !skip(key, label)).map(fieldQuestion);
+  return formFields(K, named, { unnamed }).filter(([key, label]) => !skip(key, label)).map(fieldQuestion);
 }
 
 // Gravity Forms (WordPress): one <li class="gfield gfield--type-X"> a field. Its conditional logic sits in the page's
@@ -2374,17 +2434,29 @@ const JSONAPI = {
     return { apply_url: job.url, captcha: pageCaptcha(form), description: null, questions: htmlFormQuestions(form),
              source: "Intellias' posting page and its own form, read now" };
   } },
-  // hiberus: "Inscribirse a la oferta" opens its Talent Clue site, whose form is read with the Talent Clue reader.
+  // hiberus: "Inscribirse a la oferta" opens its Talent Clue site, whose form is read with the Talent Clue reader. The
+  // button links the offer there (/node/<offer>/<source>, with or without the language) or the form itself, or nothing.
   "hiberus-es": { hosts: ["www.hiberus.com"], read: async (env, external, job) => {
     const { page, refused } = await ownPage(env, job.url);
     if (refused) return refused;
-    const node = /href="(https:\/\/hiberus\.talentclue\.com\/node\/\d+\/\d+)"/.exec(page)?.[1];
-    if (!node) throw new BoardError("the board no longer takes applications for this posting; it may have closed");
-    // Talent Clue answers the bare /node/ address with a redirect to its language's (/es/node/, 2026-12-04).
-    const offer = await fetchBoard(env, node.replace(".talentclue.com/node/", ".talentclue.com/es/node/"), { text: true });
-    const link = /href="(\/[a-z]{2}\/node\/add\/cv\/job\/\d+\/company\/\d+(?:\/\d+)?\?clicked_button=apply_manually)"/.exec(offer)?.[1];
-    if (!link) throw new BoardError("the board no longer takes applications for this posting; it may have closed");
-    const apply = `https://hiberus.talentclue.com${decode(link)}`;
+    const FORM = /\/[a-z]{2}\/node\/add\/cv\/job\/\d+\/company\/\d+(?:\/\d+)?\/?\?clicked_button=apply_manually/;
+    const button = /<a\b[^>]*>\s*(?:<span>)?\s*Inscribirse a la oferta/.exec(page)?.[0];
+    if (!button) throw new BoardError("the board no longer takes applications for this posting; it may have closed");
+    const to = attribute(button, "href") ?? "";
+    if (hostOf(to) !== "hiberus.talentclue.com")
+      return { apply_url: job.url, captcha: null, description: null,
+               questions: [unread("application_form", "The application form, from the posting's page: its apply button " +
+                 "(Inscribirse a la oferta) has no link this server can follow. Open url in the browser, and tell the person " +
+                 "if the button does nothing there either")],
+               source: "hiberus' posting page, read now: the posting is there, but its apply button names no form" };
+    let path = FORM.exec(to)?.[0];
+    if (!path) {
+      // Talent Clue answers the bare /node/ address with a redirect to its language's (/es/node/, 2026-12-04).
+      const offer = await fetchBoard(env, to.replace(".talentclue.com/node/", ".talentclue.com/es/node/"), { text: true });
+      path = new RegExp(`href="(${FORM.source})"`).exec(offer)?.[1];
+    }
+    if (!path) throw new BoardError("the board no longer takes applications for this posting; it may have closed");
+    const apply = `https://hiberus.talentclue.com${path}`;
     const form = await fetchBoard(env, apply, { text: true });
     return { apply_url: apply, ...talentclueQuestions(form, apply), description: null,
              source: "hiberus' posting page, read now; its form is on Talent Clue (hiberus.talentclue.com), read now" };
