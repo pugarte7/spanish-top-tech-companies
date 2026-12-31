@@ -347,11 +347,13 @@ const { adapterFor } = await import("../lib/ats/sources/registry.js");
 const eightfold = adapterFor("eightfold"), oracle = adapterFor("oracle");
 Object.assign(BOARDS, {
   // A new tenant: ten a page, no description in the list.
-  "https://az.eightfold.ai/api/pcsx/search": { status: 200, data: { count: 2, positions: [
+  "https://az.eightfold.ai/api/pcsx/search": { status: 200, data: { count: 3, positions: [
     { id: 111, name: "Data Engineer", locations: ["Barcelona, , Spain"], standardizedLocations: ["Barcelona, CT, ES"],
       postedTs: 1792972800, workLocationOption: "hybrid", positionUrl: "/careers/job/111" },
     { id: 112, name: "Sales Lead", locations: ["London, England, United Kingdom"], standardizedLocations: ["London, ENG, GB"],
       postedTs: 0, workLocationOption: "onsite", positionUrl: "/careers/job/112" },
+    { id: 113, name: "Intern", locations: ["Valencia"], standardizedLocations: ["Valencia, VC, ES"],
+      postedTs: 1792972800, workLocationOption: "hybrid", positionUrl: "/careers/job/113" },
   ] } },
   "https://az.eightfold.ai/api/pcsx/position_details": { status: 200, data: {
     jobDescription: "<p>You have 4+ years of experience with Spark.</p>" } },
@@ -383,8 +385,9 @@ await loadAts(), { minutes: 1 });
 checkIndex(enterprise.index, "eightfold and oracle");
 assert.deepEqual(enterprise.index.boards.issues, {});
 const ent = Object.fromEntries(enterprise.index.jobs.map((j) => [j.id, j]));
-assert.deepEqual(Object.keys(ent).sort(), ["eightfold:az.eightfold.ai/az.com:111", "eightfold:old.eightfold.ai/old.com:790",
+assert.deepEqual(Object.keys(ent).sort(), ["eightfold:az.eightfold.ai/az.com:111", "eightfold:az.eightfold.ai/az.com:113", "eightfold:old.eightfold.ai/old.com:790",
                                            "oracle:pod.fa.oraclecloud.com/CX_1:2108"]);
+assert.equal(ent["eightfold:az.eightfold.ai/az.com:113"].location, "Valencia, Spain", "a town alone takes the country the site files it under");
 const az = ent["eightfold:az.eightfold.ai/az.com:111"];
 assert.deepEqual([az.url, az.location, az.workplace, az.years],
                  ["https://az.eightfold.ai/careers/job/111", "Barcelona, Spain", "hybrid", [4, null]]);
@@ -632,7 +635,12 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   assert.equal(spainPostings(radancy).length, 2);
   assert.match(radancy[0].descriptionText, /3-5 years/);
   assert.equal(radancy[0].postedAt, "2026-10-01");
-  const { postingPlaces } = await import("../lib/ats/sources/radancy.js");
+  const { parseResults, postingPlaces } = await import("../lib/ats/sources/radancy.js");
+  assert.deepEqual(parseResults(`<a href="/fr/emploi/logrono/frigorista/3091/7" data-job-id="7"><h2>Frigorista</h2></a>
+    <a href="/job/barcelona/planner/3/8" data-job-id="8">Planner</a><a href="/en/over-coffee"><h2>A vodcast</h2></a>`, "https://jobs.acme.com")
+    .map((posting) => [posting.title, posting.url]),
+                   [["Frigorista", "https://jobs.acme.com/fr/emploi/logrono/frigorista/3091/7"], ["Planner", "https://jobs.acme.com/job/barcelona/planner/3/8"]],
+                   "a posting's path goes by the site's language, and its title may be the link's bare text");
   assert.deepEqual(postingPlaces({ jobLocation: [{ address: { addressLocality: "Madrid", addressRegion: "29", addressCountry: "Spain" } },
     { address: { addressLocality: "Sevilla", addressRegion: "AN", addressCountry: "Spain" } }] }), ["Madrid, Spain", "Sevilla, AN, Spain"],
                    "a site's own number for a region is not a place");
