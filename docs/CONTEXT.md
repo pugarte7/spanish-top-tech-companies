@@ -260,7 +260,8 @@ tool results separately in PostHog, since those can travel over HTTP 200.
 
 - Results from `find_jobs`, `match_jobs` and `similar_jobs` open as swipe
   cards where the chat draws them, and only there. Swipe right to select and
-  left to pass. The buttons and arrow keys work on desktop too.
+  left to pass. The heart and the cross inside the card do the same, and so do
+  the arrow keys, which show the next card with no flight.
   Users can review and compare their picks before requesting drafts.
   Submission always requires separate approval.
 - `OFTEN_ASKS` in `api/_postings.js` is the list of systems that usually ask
