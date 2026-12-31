@@ -13,7 +13,9 @@ Three parts, and the last two say so when their access is missing:
 - What people search in Google and which searches have no page of their own:
   Search Console, with GOOGLE_ACCESS_TOKEN (ops/search-console.sh).
 
-The issue is public: it holds counts and searches, nothing about a person.
+The issue is private, since how many people use the site is: stdout is the
+report and goes only there. stderr is the run's public log, and says only
+whether each part was read.
 """
 
 from __future__ import annotations
@@ -161,12 +163,16 @@ def guides() -> str:
 def part(title: str, name: str, read, how: str) -> list[str]:
     """One section. A source that is missing or fails takes its section, not the report."""
     if not (key := os.environ.get(name)):
+        print(f"{name}: no access", file=sys.stderr)
         return [f"## {title}", "", how, ""]
     try:
-        return [f"## {title}", "", *read(key), ""]
-    except (OSError, KeyError, ValueError) as error:
-        print(f"{name}: {type(error).__name__} {getattr(error, 'code', '')}", file=sys.stderr)
-        return [f"## {title}", "", f"No se ha podido leer esta semana ({type(error).__name__}).", ""]
+        lines = read(key)
+    except Exception as error:  # its message could quote the data: only the type is shown
+        reason = f"{type(error).__name__} {getattr(error, 'code', '')}".strip()
+        print(f"{name}: {reason}", file=sys.stderr)
+        return [f"## {title}", "", f"No se ha podido leer esta semana ({reason}).", ""]
+    print(f"{name}: read", file=sys.stderr)
+    return [f"## {title}", "", *lines, ""]
 
 
 def main() -> int:
