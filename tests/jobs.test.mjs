@@ -1719,8 +1719,19 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["The salary range for this role starts at 30,000€ base salary", eur(30000, null)],
     ["Salario SBA: 32.000€ B.A. - 35.000€ B.A. (consultar)", eur(32000, 35000)],
     ["The base salary range for this position is between 47'000 EUR and 78'000 EUR", eur(47000, 78000)],
+    ["Rango salarial: de 40.000 €/BA a 50.000€/BA", eur(40000, 50000)],
+    ["El rango salarial para este puesto es de 30.728,32-€ – 42.000-€ brutos al año", eur(30728, 42000)],
+    ["Condiciones salariales: 32-37k ¡Y mucho más!", eur(32000, 37000)],
+    ["Banda salarial de 35.000 a 40.000 acorde a experiencia.", eur(35000, 40000)],
+    ["The gross salary for this position varies based on your location, and it is reviewed every year with your team:\n- Germany: €58,000 - €70,000\n" +
+     "- London: £55,000 - £68,000\n- Spain: €47,000 - €56,000", eur(47000, 56000)],
+    // Part time: a yearly figure under a full one, only when the text says it is the yearly pay and gives no other.
+    ["Salario claro desde el primer día\n\n6.913,65€ brutos anuales según el Convenio", eur(6913, 6913)],
+    ["Ayuda de guardería: 6.000 € brutos anuales", null],
+    ["Salario: 30.000 € y otros 6.000 € brutos anuales", eur(30000, 30000)],
     // A project or a budget in another sentence says nothing of the figure.
     ["Acceso a proyectos punteros en investigación.\n- Rango salarial: 60.000€ - 80.000€", eur(60000, 80000)],
+    ["Contribute to strategic projects across markets.\n- €55,000 gross annual salary + €5,000 variable", eur(55000, 55000)],
     ["Salario competitivo en proyectos de 60.000€ - 80.000€", null],
   ];
   assert.deepEqual(pay.map(([text]) => payAsked(text)), pay.map(([, want]) => want));

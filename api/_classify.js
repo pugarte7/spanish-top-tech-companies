@@ -615,25 +615,27 @@ export function workplaceAsked(text) {
 // English "salary range: 120k-150k" may be in dollars.
 const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s'’]\d{3})+(?:[.,]\d{2}(?!\d))?|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}(?:[.,]\d{2}(?!\d))?|\d{1,4}(?:[.,]\d{1,2})?)`;
 const EUR_SIGN = String.raw`(?:€|eur\b|euros?\b)`;
-const PAY_WORD = /\b(?:salario|salarial|salary|salaries|sueldo|retribucion|retribuzione|remuneracion|remuneration|compensation|pay|brutos?|bruts?|gross|lorda|ral|ote|banda|range|rango)\b/;
+const PAY_WORD = /\b(?:salario|salarial|salariales|salary|salaries|sueldo|retribucion|retribuzione|remuneracion|remuneration|compensation|pay|brutos?|bruts?|gross|lorda|ral|ote|sba|banda|range|rango)\b/;
 const NOT_PAY = /\b(?:ingresos|revenue|revenues|facturacion|turnover|proyectos?|projects?|presupuesto|budget|million|millones|billion|inversion|funding|ronda)\b/;
 // Words just before a figure that make it something besides the pay.
 const EXTRA = /\b(?:plus|bonus|bono|prima|ayuda|cheque|ticket|tickets|dietas?|incentivos?|comision(?:es)?|commission|allowance|stipend)\s*(?:de\s*)?$/;
 // The pay named outright, and the same in Spanish or Catalan.
-const PAY_NAMED = /\b(?:salari\w*|salary|salaries|sueldo|retribuci\w+|remunerac\w+|remuneration|compensation|(?:base )?pay range|banda|rango)\b/;
-const PAY_NAMED_ES = /\b(?:salari(?:o|os|al|ales)?|sueldo|retribuci\w+|remunerac\w+)\b/;
+const PAY_NAMED = /\b(?:salari\w*|salary|salaries|sueldo|retribuci\w+|remunerac\w+|remuneration|compensation|(?:base )?pay range|sba|banda|rango)\b/;
+const PAY_NAMED_ES = /\b(?:salari(?:o|os|al|ales)?|sueldo|sba|retribuci\w+|remunerac\w+)\b/;
 // What a sentence is about when its figure is not the salary.
 const OTHER_PAY = /\b(?:variable|bonus|bono|incentivos?|comision(?:es)?|commission|plus|ayuda|formacion|training|beca|dietas?|kilometraje|teletrabajo|seguro|referral|referidos?|recomendacion|tarjeta|flexible)\b/;
 const OTHER_MONEY = /[$£]|\b(?:usd|gbp|cad|chf|pln|dollars?|dolares|pounds?|libras)\b/i;
 // What may follow a figure with no euro sign; "20k empleados" is no pay.
-const BARE_END = /^\]?[^\S\n]*(?:$|[\n.,;:()+/|•·–—-]|(?:brut|gross|anual|al año|por año|según|en función|en \d|más|para|b\.?a|y|o)\b|brut|anual)/i;
-const SENTENCE = /\n|•|[.!?;]\s+(?=[\p{Lu}¿¡])/gu;
+const BARE_END = /^\]?[^\S\n]*(?:$|[\n.,;:()+/|•·–—¡¿-]|(?:brut\w*|gross|anual\w*|al año|por año|según|acorde|en función|en \d|más|para|b[./]?a|y|o)(?![\p{L}\d]))/iu;
+const SENTENCE = /\n|•|[.!?;]\s+(?=[\p{Lu}¿¡])/u;
 const SPAN = String.raw`^\s*(?:(?:brutos?|bruts?|gross)\s*)?(?:\/\s*|(?:al|a la|a|per|por|each|cada|an|un|una)\s+)?`;
 const PERIOD_OF = [
   ["month", new RegExp(`${SPAN}(?:mes|month|mensual(?:es)?|monthly|mensuales)\\b`)],
   ["hour", new RegExp(`${SPAN}(?:hora|hour|h)\\b|^\\s*(?:hourly)\\b`)],
   ["skip", new RegExp(`${SPAN}(?:dia|day|semana|week|daily|weekly)\\b|^\\s*(?:netos?|net|neto)\\b`)],
 ];
+const PART_TIME_FLOOR = 4_000;
+const YEARLY = /^\s*(?:brutos?|gross)\s*(?:\/|al|per|a)?\s*(?:anual(?:es)?|ano|year|annum)\b/;
 const BAND = { year: [12_000, 400_000], month: [600, 30_000], hour: [6, 300] };
 // The last country named just before a figure is the one it is for.
 const COUNTRY = /\b(?:spain|espana|germany|alemania|deutschland|ireland|irlanda|france|francia|italy|italia|portugal|netherlands|paises bajos|holanda|united kingdom|reino unido|uk|england|poland|polonia|sweden|suecia|belgium|belgica|switzerland|suiza|austria|denmark|norway|finland|greece|grecia|romania|czech republic|united states|usa|canada|mexico|brazil|brasil|argentina|colombia|chile|india)\b/g;
@@ -641,12 +643,13 @@ const COUNTRY = /\b(?:spain|espana|germany|alemania|deutschland|ireland|irlanda|
 const VARIABLE = /\b(?:ote|on target|total comp\w*|total remuneration|total package|retribucion total|paquete total)\b/;
 // The minimum salary, named in the figure's own sentence with no other figure between.
 const FLOOR = /\b(?:minimum (?:(?:gross|base|annual|yearly|monthly|hourly|starting) )*(?:salary|pay|compensation)|(?:salario|sueldo|retribucion|remuneracion)(?: (?:base|brut[oa]|anual|mensual|fij[oa]))* minim[oa](?! interprofesional))\b[^\d.]*$/;
-// "[25.000] y [28.000] €", "25000.-€", "37350 EUR gross to 58900 EUR gross", "Min. 28,000€ - Max. 37,000€", "32.000€ B.A. - 35.000€", "20-21k".
-const EUR_AFTER = String.raw`\]?(?:\s?\.-)?\s?(${EUR_SIGN})?`;
-const PAY_RANGE = new RegExp(String.raw`(?:${EUR_SIGN}\s?)?\[?${EUR_AMOUNT}${EUR_AFTER}(?:\s*(?:(?:gross|brutos?|bruts?)\b|b\.?a\b\.?))?\s*(?:-|–|—|&|to|a|y|hasta|and)\s*(?:max(?:\.|imo)?\s*)?(?:${EUR_SIGN}\s?)?\[?${EUR_AMOUNT}${EUR_AFTER}`, "gi");
+// "[25.000] y [28.000] €", "25000.-€", "37350 EUR gross to 58900 EUR gross", "Min. 28,000€ - Max. 37,000€", "32.000€ B.A. - 35.000€",
+// "32.000€/BA - 36.000€/BA", "30.728,32-€ – 42.000-€", "20-21k".
+const EUR_AFTER = String.raw`\]?(?:\s?\.?-)?\s?(${EUR_SIGN})?`;
+const PAY_RANGE = new RegExp(String.raw`(?:${EUR_SIGN}\s?)?\[?${EUR_AMOUNT}${EUR_AFTER}(?:\s*(?:(?:gross|brutos?|bruts?)\b|\/?b\.?a\b\.?))?\s*(?:-|–|—|&|to|a|y|hasta|and)\s*(?:max(?:\.|imo)?\s*)?(?:${EUR_SIGN}\s?)?\[?${EUR_AMOUNT}${EUR_AFTER}`, "gi");
 // Roche's "59.278,33 - 84.688,33 - 110.098,33 EUR": the least, the middle and the most.
 const PAY_THREE = new RegExp([EUR_AMOUNT, EUR_AMOUNT, EUR_AMOUNT].map((amount) => String.raw`(?:${EUR_SIGN}\s?)?${amount}\s?${EUR_SIGN}?`).join(String.raw`\s*[-–—]\s*`), "gi");
-const PAY_ONE = new RegExp(String.raw`(${EUR_SIGN}\s?)${EUR_AMOUNT}|${EUR_AMOUNT}(?:\s?\.-)?\s?(${EUR_SIGN})`, "gi");
+const PAY_ONE = new RegExp(String.raw`(${EUR_SIGN}\s?)${EUR_AMOUNT}|${EUR_AMOUNT}(?:\s?\.?-)?\s?(${EUR_SIGN})`, "gi");
 const PAY_BARE = /(?<![\d.,])(\d{2,3}[.,'’]\d{3}(?:[.,]\d{2})?|\d{2,3}(?:[.,]\d)?\s?k)(?![\w%]|[.,]\d|\s?[%€])/gi;
 function euros(raw) {
   const t = raw.toLowerCase().replace(/\s/g, "");
@@ -664,16 +667,23 @@ export function payAsked(text) {
     const before = norm(raw);
     const after = t.slice(match.index + match[0].length, match.index + match[0].length + 60);
     const next = norm(after);
-    // Its own sentence, where that names the pay: a project in the line above says nothing of the figure.
-    const sentence = norm(raw.slice([...raw.matchAll(SENTENCE)].reduce((_, m) => m.index + m[0].length, 0)));
-    const named = PAY_NAMED.test(sentence);
-    const near = `${named ? sentence : before} ${norm(after.slice(0, 40))}`;
+    // Its own sentence, or the heading over a figure that opens its line, where that names the pay: a project
+    // in the line above says nothing of the figure.
+    const [own, heading = ""] = raw.split(SENTENCE).map(norm).reverse().filter((part, i) => i === 0 || /[a-z0-9]/.test(part));
+    const line = norm(after.split("\n")[0].slice(0, 40));
+    const sentence = /[a-z0-9]/.test(own) || PAY_NAMED.test(line) ? own : heading;
+    // A line of a list by country ("- Spain: €47,000 - €56,000") has the pay word above the list.
+    const wide = /^\W*(?:spain|espana)\W*$/.test(sentence) ? norm(t.slice(Math.max(0, match.index - 300), match.index)) : before;
+    const near = PAY_NAMED.test(`${sentence} ${line}`) ? `${sentence} ${line}` : `${wide} ${norm(after.slice(0, 40))}`;
     if (!PAY_WORD.test(near) || NOT_PAY.test(near) || EXTRA.test(before) || /^\s*(?:m|mm|mil|millones|bn)\b/i.test(after)) return;
     const period = PERIOD_OF.find(([, pattern]) => pattern.test(next))?.[0] ?? "year";
     if (period === "skip") return;
     if (!signed && (period !== "year" || !BARE_END.test(after) || !PAY_NAMED_ES.test(sentence) || OTHER_PAY.test(sentence) || OTHER_MONEY.test(raw.slice(-40) + match[0] + after.slice(0, 20)))) return;
     const [floor, ceiling] = BAND[period];
-    if (!(min >= floor && max <= ceiling && min <= max)) return;
+    // A part-time post's yearly pay ("Salario: 6.913,65 € brutos anuales", 16 hours a week), where nothing else is given.
+    const small = period === "year" && max < floor;
+    if (small && !(min >= PART_TIME_FLOOR && YEARLY.test(next) && PAY_NAMED.test(sentence) && !OTHER_PAY.test(sentence))) return;
+    if (!((small || min >= floor) && max <= ceiling && min <= max)) return;
     const country = [...before.slice(-90).matchAll(COUNTRY)].pop()?.[0];
     if (country && country !== "spain" && country !== "espana") return;
     // After the figure only "OTE" itself: a total named there is the next figure's.
@@ -683,7 +693,7 @@ export function payAsked(text) {
       : /\b(?:from|desde|a partir de|start(?:s|ing) at|min|minimo|al menos(?: de)?|at least)$/.test(before) ? "min" : null) : null;
     const low = bound === "max" ? null : min, high = bound === "min" ? null : max;
     const key = `${low}-${high}-${period}`, seen = found.get(key);
-    found.set(key, { min: low, max: high, period, variable, spain: Boolean(country) || Boolean(seen?.spain),
+    found.set(key, { min: low, max: high, period, variable, small, spain: Boolean(country) || Boolean(seen?.spain),
       floor: (min === max && FLOOR.test(before)) || Boolean(seen?.floor) });
   };
   const ranges = [];
@@ -712,6 +722,7 @@ export function payAsked(text) {
     take(m, euros(m[1]), euros(m[1]), false);
   }
   let all = [...found.values()];
+  if (all.some((f) => !f.small)) all = all.filter((f) => !f.small);
   if (all.some((f) => f.spain)) all = all.filter((f) => f.spain);
   // A yearly figure beside its monthly split ("21.000€ anuales, 1.500€ al mes en 14 pagas") is the yearly one.
   const yearly = all.filter((f) => f.period === "year");
