@@ -203,14 +203,16 @@ pauses the refresh until its "Refresh paused" issue is closed.
 ## Site, README and MCP
 
 - The README (Spanish `README.md`, English `README.en.md`, saying the same) is
-  short, by the maintainer's choice: the header, the `/mcp` link with one
-  example, three steps, the video, six folded questions, how to contribute and
-  the licence with the Levels.fyi credit. Nothing else goes in: no tools, no
-  setup per client, nothing on running the code or reading other sources, and
-  no salary data. A question is one an employee looking for work would ask,
-  answered in two or three lines. What an agent or a developer needs goes in
-  `docs/mcp.es.md` and `docs/mcp.en.md`, with the diagram from
-  `scripts/readme_flow.mjs`.
+  short, by the maintainer's choice: the star ask pointing at GitHub's button,
+  the header, a row of badges (stars, commits, last commit, tests, licence and
+  Glama), the `/mcp` link with one example, three steps, the video, six folded
+  questions, how to contribute and the licence with the Levels.fyi credit. The
+  star ask is for people: none goes in the MCP or in `docs/mcp.*.md`. Nothing
+  else goes in: no tools, no setup per client, nothing on running the code or
+  reading other sources, and no salary data. A question is one an employee
+  looking for work would ask, answered in two or three lines. What an agent or a
+  developer needs goes in `docs/mcp.es.md` and `docs/mcp.en.md`, with the
+  diagram from `scripts/readme_flow.mjs`.
 - `docs/img/mcp-video.<lang>.gif`, the video of the READMEs, is a silent cut of
   the ad posted on X, whose sources and mp4s stay out of the repository.
   `scripts/x_video.mjs` (`scripts/x_video/`) records an earlier vertical video,

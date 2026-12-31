@@ -632,6 +632,10 @@ BOARDS["https://api.gem.com/job_board/v0/acme-gmbh/job_posts/"] = [
   assert.equal(spainPostings(radancy).length, 2);
   assert.match(radancy[0].descriptionText, /3-5 years/);
   assert.equal(radancy[0].postedAt, "2026-10-01");
+  const { postingPlaces } = await import("../lib/ats/sources/radancy.js");
+  assert.deepEqual(postingPlaces({ jobLocation: [{ address: { addressLocality: "Madrid", addressRegion: "29", addressCountry: "Spain" } },
+    { address: { addressLocality: "Sevilla", addressRegion: "AN", addressCountry: "Spain" } }] }), ["Madrid, Spain", "Sevilla, AN, Spain"],
+                   "a site's own number for a region is not a place");
   assert.ok(seen.some((s) => s.key === "https://careers.acme.com/en/search-jobs/results"));
 
   const csod = await list("cornerstone", "acme/4", "ES");
