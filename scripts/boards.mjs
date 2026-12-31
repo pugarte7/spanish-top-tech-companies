@@ -172,8 +172,12 @@ const browserHosts = existsSync(values.browser) ? readJson(values.browser) : [];
 browsers.readDirectly(browserHosts);
 
 const capturedAt = nowIso();
+// Boards struck off by hand are never guessed: lever:plexus is an Australian
+// company's, whose postings name "Plexus" as plexus.es's would.
+const struck = new Set(Object.entries(readJson(new URL("../data/remote-boards-none.json", import.meta.url)))
+  .filter(([, day]) => day === "no").map(([key]) => key.toLowerCase()));
 const deps = {
-  resolve: (name, extra) => resolveBoards(name, extra),
+  resolve: async (name, extra) => (await resolveBoards(name, extra)).filter(({ ats, board }) => !struck.has(`${ats}:${board}`.toLowerCase())),
   listJobs: (company) => adapterFor(company.ats).listJobs(company, capturedAt),
   ...(values["no-websites"] ? {} : { fetchPage }),
 };
