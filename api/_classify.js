@@ -412,6 +412,8 @@ const count = (n) => n === undefined ? null : /^\d+$/.test(n) ? Number(n) : NUMB
 // Above this a figure is the company's history ("over 20 years of
 // experience in the market"), not what the posting asks.
 const MAX_ASKED = 15;
+// "Menos de 2 años", "up to 3 years": the figure is the most, not the least. "Al menos de 5", "no less than 3" are the least.
+const AT_MOST = /(?<!\b(?:al|at|no|not|nor)\s)\b(?:menos de|less than|fewer than|under|up to|hasta|max(?:imum|imo)?(?: of| de)?)\s+(?:un |a )?$/;
 
 // The years of experience a description asks for, as [min, max] (max null when
 // open-ended), or null when it names none. Several figures: the highest
@@ -430,7 +432,8 @@ export function yearsAsked(text) {
       if (best?.[1] === low && /\b(?:entre|between)\s+\w+\s*(?:y|and)\s*$/.test(t.slice(Math.max(0, m.index - 24), m.index))) continue;
       if (low === null || low > MAX_ASKED) continue;
       const max = high !== null && high > low && high <= 20 ? high : null;
-      if (!best || low > best[0]) best = [low, max];
+      const asked = AT_MOST.test(t.slice(Math.max(0, m.index - 24), m.index)) ? [0, max ?? low] : [low, max];
+      if (!best || asked[0] > best[0]) best = asked;
     }
   }
   return best;
@@ -696,9 +699,9 @@ export function payAsked(text) {
     if (country && country !== "spain" && country !== "espana") return;
     // After the figure only "OTE" itself: a total named there is the next figure's.
     const variable = /\b(?:ote|on target)\b/.test(norm(after.slice(0, 30))) || VARIABLE.test(before.slice(-60));
-    // "up to 75K€" is a ceiling, "desde 30.000€" a floor.
+    // "up to 75K€" is a ceiling, "desde 30.000€" a floor, and "55.000€ gross per year represents the starting point of the salary band".
     const bound = min === max ? (/\b(?:up to|hasta|maximo|max|max of)$/.test(before) ? "max"
-      : /\b(?:from|desde|a partir de|start(?:s|ing) at|min|minimo|al menos(?: de)?|at least)$/.test(before) ? "min" : null) : null;
+      : /\b(?:from|desde|a partir de|start(?:s|ing) at|min|minimo|al menos(?: de)?|at least)$/.test(before) || /\bstarting point of\b/.test(next) ? "min" : null) : null;
     const low = bound === "max" ? null : min, high = bound === "min" ? null : max;
     const key = `${low}-${high}-${period}`, seen = found.get(key);
     found.set(key, { min: low, max: high, period, variable, small, spain: Boolean(country) || Boolean(seen?.spain),

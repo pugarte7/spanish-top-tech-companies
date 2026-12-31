@@ -515,6 +515,11 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   counted in the run's summary and listed in the issue "Boards that emptied".
   A list that says how many postings it has and gives none we can read is a
   failed board (`refuseUnread`, on Radancy and SuccessFactors).
+- Pay, years, skills and conditions come from a posting's text. When a list
+  has none, the reader opens each posting's page (`description` in
+  `jsonapi.js` for an employer's own site), every crawl, up to a cap per
+  board that has to be above the largest board's count: past it, postings are
+  listed without them.
 - HP and Deutsche Bank have more postings on Workday, which refuses the
   runner: they are read on Eightfold and Beesite, which do not.
 - `onlyReal` in `jobs.mjs` opens the newest posting of every board after a

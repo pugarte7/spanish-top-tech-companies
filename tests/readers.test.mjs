@@ -18,7 +18,7 @@ const plain = globalThis.fetch;
 async function stubbed(serve, run) {
   const asked = [];
   globalThis.fetch = async (url, init = {}) => {
-    const body = init.body ? JSON.parse(init.body) : null;
+    const body = /^[[{]/.test(init.body ?? "") ? JSON.parse(init.body) : init.body ?? null;
     asked.push({ url: String(url), body });
     return serve(String(url), body);
   };
@@ -281,6 +281,56 @@ assert.deepEqual(placesInSpain(["MADRID", "LISBOA"], true), ["MADRID", "LISBOA"]
   await assert.rejects(read("<html></html>"), /no ghJobsData/);
   await assert.rejects(read("const ghJobsData = [invalid]"), /not JSON/);
   await assert.rejects(read(html([{ ...job, href: "https://other.example/job/1/" }])), /schema mismatch/);
+}
+
+// --- Employers whose list has no text: it is on each posting's page --------------
+{
+  const read = (board, serve, options) => stubbed(serve, () => adapterFor("jsonapi").listJobs(company("jsonapi", board), AT, options));
+  const page = (body) => new Response(`<html><script>var x = '<div class="field-name-body">no</div>';</script>${body}<footer>All rights reserved</footer></html>`);
+  const row = (id, title) => `<tr><td class="views-field views-field-title" ><a href="/join-us/job-opportunities/${id}">${id}</a></td>` +
+    `<td class="views-field views-field-field-jobref" >${title}</td></tr>`;
+  const table = page(row("one", "Research Engineer") + row("two", "Data Engineer") + row("three", "HPC Engineer"));
+  const texts = await read("bsc-es", (url) => {
+    if (url.endsWith("/vacancies")) return table.clone();
+    if (url.endsWith("/one")) return page('<div class="field field-name-body field-label-hidden"><div>Requirements</div><div>3 years of <b>Python</b></div></div>');
+    return url.endsWith("/two") ? page("<p>Moved</p>") : new Response("", { status: 404 });
+  });
+  assert.deepEqual(texts.result.map((j) => [j.title, j.descriptionText]),
+    [["Research Engineer", "Requirements\n3 years of Python"], ["Data Engineer", ""], ["HPC Engineer", ""]], "one with no text on its page stays as listed");
+  const refused = await read("bsc-es", (url) => (url.endsWith("/vacancies") ? table.clone() : new Response("", { status: 403 })));
+  assert.deepEqual([refused.result.length, refused.asked.length], [3, 2], "a refusal stops the pages and loses no posting");
+  const nobody = await read("bsc-es", () => table.clone(), { wanted: () => false });
+  assert.deepEqual([nobody.result.length, nobody.asked.length], [3, 1], "no page is read for a posting the crawl does not want");
+  const checked = await stubbed(() => table.clone(), () => adapterFor("jsonapi").verifyBoard(company("jsonapi", "bsc-es")));
+  assert.deepEqual([checked.result.postings, checked.asked.length], [3, 1], "checking a board reads its list alone");
+
+  const akkodis = await read("akkodis-es", (url) => (url.endsWith("/summarized") ? json({ jobs: [{ jobId: "2026-1", jobTitle: "Dev" }], pagination: { total: 1 } })
+    : json({ jobDescription: "<p>Java</p>", expDurationTitle: "De 2 a 5 años" })));
+  assert.equal(akkodis.result[0].descriptionText, "Java\nExperiencia: De 2 a 5 años", "the years asked are a field apart");
+  assert.match(akkodis.asked.at(-1).url, /job-description-details\/2026-1\/akkodis\/ES\/es\/job-details$/);
+  const schwarz = await read("schwarz-digits", (url, body) => (body ? json({ jobs: [{ id: "1", title: "Dev", url: "https://schwarz-digits.de/en/jobsearch/dev-1" }],
+    pagination: { totalCount: 1 }, filters: { groups: [{ identifier: "location_city", values: [{ identifier: "location_SIT-ES_Barcelona" }] }] } })
+    : page('<script type="application/ld+json">{"@type":"JobPosting","description":"&lt;p&gt;5 years of Java&lt;/p&gt;"}</script>')));
+  assert.equal(schwarz.result[0].descriptionText, "5 years of Java", "the page's JSON-LD");
+  const ust = await read("ust-es", (url) => (url.includes("candidatejobdetail") ? json({ jobVO: { jobDesc: "<p>Hybrid</p>", jobSkills: "SQL" } })
+    : json({ totalJobCount: 1, jobVoList: [{ jobSeq: 7, jobTitle: "Dev", locations: "Madrid" }] })));
+  assert.equal(ust.result[0].descriptionText, "Hybrid\n\nSQL");
+  assert.match(ust.asked.at(-1).url, /[?&]jobSeq=7&/);
+  const hit = { title: "Dev", url: "https://careers.ibm.com/careers/JobDetail?jobId=1", description: "You will...", body: "You will need 4 years of Java" };
+  const ibm = await read("ibm-es", () => json({ hits: { total: { value: 1 }, hits: [{ _source: hit }] } }));
+  assert.deepEqual([ibm.result[0].descriptionText, ibm.asked.length], [hit.body, 1], "the search gives the whole text beside its first lines");
+}
+
+// --- SuccessFactors' newer sites split the text, and mark only some of it ----------
+{
+  const { parsePostingPage } = await import("../lib/ats/sources/successfactors.js");
+  const { htmlToText } = await import("../lib/ats/text/html.js");
+  const span = (mark, body) => `<div class="joblayouttoken"><span lang="es" ${mark}class="rtltextaligneligible">${body}</span></div>`;
+  const text = (html) => htmlToText(parsePostingPage(html).descriptionHtml).replace(/\n+/g, " | ");
+  assert.equal(text(span('itemprop="description" ', "<p>About us</p>") + span('itemprop="description" ', "<p>Your role</p>") + span("", "<p>3 years</p>") +
+    `<script>$region.find('[itemprop="description"]').each(function () { data.push(1); });</script>`), "About us | Your role | 3 years");
+  assert.equal(text(span("", "More than 2 years") + span('itemprop="description" ', "Your role")), "Your role | More than 2 years", "what the site marks as the text goes first");
+  assert.equal(text('<span class="jobdescription"><span itemprop="description"><p>One text</p></span></span>'), "One text", "nested marks are one text");
 }
 
 console.log("readers: ok");
