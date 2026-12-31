@@ -303,7 +303,7 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-for (const version of [7, 8, 9, 10, 11, 12, 16, 17, 18]) {
+for (const version of [7, 8, 9, 10, 11, 12, 16, 17, 18, 19]) {
   const uri = `ui://jobs/explorer-v${version}.html`;
   const previous = (await appReply("resources/read", { uri })).result.contents[0];
   report(`cached tool lists still load the current app at v${version}`,
@@ -1105,6 +1105,21 @@ report("the city asked for goes first in a posting with several, in the compact 
 report("a town and its province are one place, and with no city asked nothing changes",
   sevilla["Java Architect"]?.join() === ",Alcalá de Guadaíra, Sevilla, España" && Object.values(anywhere).every(([city]) => !city) &&
   anywhere["Java Tester"][1] === "Barcelona, España y 1 más", JSON.stringify({ sevilla, anywhere }));
+const atSite = (n, ats, more = {}) => kw(n, `Java Developer ${n}`, ["java"], { id: `${ats}:kw:${n}`, ats, ...more });
+const withAccounts = { ...index, jobs: [atSite(40, "greenhouse"), atSite(41, "workday"), atSite(42, "successfactors"), atSite(43, "avature"),
+  atSite(44, "jsonapi", { id: "jsonapi:revolut:44" })] };
+const accounts = async (args, jobs = withAccounts) => (await run("find_jobs", { query: "java", ...args }, { jobs })).structuredContent;
+const [all5, noAccount, asBefore] = [await accounts({}), await accounts({ no_account: true, compact: true }), await accounts({ no_account: false })];
+report("no_account leaves out the sites that ask for an account and says how many", noAccount.matches === 2 &&
+  noAccount.left_out_needing_account === 3 && flatJobs(noAccount).map((j) => j.id).sort().join() === "greenhouse:kw:40,jsonapi:revolut:44" &&
+  /\n\nHe dejado fuera 3 que piden una cuenta en su portal\.\n\nResponde/.test(noAccount.message), JSON.stringify(noAccount));
+report("without no_account nothing is left out or counted", all5.matches === 5 && asBefore.matches === 5 &&
+  [all5, asBefore].every((out) => !("left_out_needing_account" in out) && !/He dejado fuera/.test(out.message)) &&
+  flatJobs(all5).map((j) => j.id).join() === flatJobs(asBefore).map((j) => j.id).join(), all5.matches);
+const onlyAccounts = await accounts({ no_account: true }, { ...withAccounts, jobs: withAccounts.jobs.slice(1, 4) });
+report("when every match needs an account it says so and asks before including them", onlyAccounts.matches === 0 &&
+  onlyAccounts.left_out_needing_account === 3 && onlyAccounts.no_match.retry_with.no_account === false &&
+  /asks for an account/.test(onlyAccounts.no_match.reason), JSON.stringify(onlyAccounts.no_match));
 const recien = (await run("find_jobs", { query: "recién titulado" }, { jobs: { ...withKeywords,
   jobs: [kw(7, "Graduate Program 2027", []), ...withKeywords.jobs] } })).structuredContent;
 report("recién titulado finds graduate postings", recien.jobs.some((j) => j.title === "Graduate Program 2027"),
@@ -1512,6 +1527,8 @@ BOARDS["https://careers.allianz.com/job/94498"] = phenomPage({ description: "<p>
   applyUrl: "https://career5.successfactors.eu/careers?company=AZGROUPPROD&career_job_req_id=94498" });
 
 const workable = await formIn("workable:exoticca:3C35D18DA3");
+report("workable: the answer with the form says a CAPTCHA may come up on Submit",
+  workable.board_notes?.notes.some((n) => /On Submit a CAPTCHA may come up/.test(n)), JSON.stringify(workable.board_notes));
 report("workable: fields with labels as options, right to work, pay and GDPR to the person",
   workable.form_source === "workable public API, read now" && byLabel(workable, /^First name$/).who === "agent" &&
   byLabel(workable, /Notice/).options.join() === "Available immediately,1 month" &&

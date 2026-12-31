@@ -34,6 +34,19 @@ export function accountStep(job, form) {
   return often ? { often_asks: often } : {};
 }
 
+// More sites whose form opens only after signing in, as their readers in api/_forms.js answer it.
+const ACCOUNT_FIRST = new Set(["avature", "njoyn", "taleo", "beesite", "apple", "google", "meta", "jsonapi:akkodis-es",
+  "jsonapi:capgemini-es", "jsonapi:bnp-paribas-es", "jsonapi:hitachi-energy-es", "jsonapi:mckinsey-es", "jsonapi:sage",
+  "eightfold:astrazeneca.eightfold.ai/astrazeneca.com", "eightfold:apply.careers.microsoft.com/microsoft.com",
+  "eightfold:bcg.eightfold.ai/bcg.com", "jsonld:www.denodo.com/en/company/careers/list"]);
+
+// What `no_account` leaves out, only for a person who asked for it.
+export function needsAccount(job) {
+  const step = accountStep(job);
+  return Boolean(step.account_required) || step.often_asks === "account" || ACCOUNT_FIRST.has(job.ats) ||
+    ACCOUNT_FIRST.has(job.id.split(":", 2).join(":"));
+}
+
 const normalized = new WeakMap();
 export function uniqueIndex(index) {
   if (normalized.has(index)) return normalized.get(index);

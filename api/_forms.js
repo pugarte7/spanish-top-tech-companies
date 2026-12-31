@@ -147,6 +147,10 @@ const BOARD_NOTES = {
       "Yes/No questions are buttons, the location is a combobox (type, then pick the option) and the CV input " +
       "is #_systemfield_resume. A form with no cover letter field takes it in its additional information box.",
   ],
+  workable: [
+    "On Submit a CAPTCHA may come up, which this form does not announce. It is the person's to do: tell them " +
+      "before they approve, and leave the filled form open for them.",
+  ],
   teamtailor: [
     "After Submit the site may go to /email_verification_needed: the application completes only when the link " +
       "emailed to the applicant is opened, more often on a second application with the same email. Until then it " +
@@ -453,7 +457,7 @@ async function workableForm(env, account, shortcode, job = {}) {
   const text = isObject(posting) ? [posting.description, posting.requirements, posting.benefits]
     .map((h) => htmlText(h)).filter(Boolean).join("\n\n") : "";
   return { apply_url: `https://apply.workable.com/${encodeURIComponent(account)}/j/${at}/apply/`,
-           questions, description: text, captcha: null,
+           questions, description: text, captcha: null, board_notes: BOARD_NOTES.workable,
            location: isObject(posting?.location) ? [[posting.location.city, posting.location.region,
              posting.location.country].filter(Boolean).join(", ")] : [] };
 }
