@@ -52,6 +52,7 @@ test("a refused host is read through Camoufox, and from then on at once", async 
   assert.deepEqual({ headless, humanize, handleSIGTERM }, { headless: process.platform === "linux" ? "virtual" : true, humanize: true, handleSIGTERM: false });
   assert.ok(["linux", "macos", "windows"].includes(os));
   assert.equal(process.env.CAMOUCAT_TELEMETRY, "0");
+  assert.deepEqual(opened[0].options.exclude_addons, ["UBO"], "its ad blocker takes Criteo's own board for an ad");
 });
 
 test("a host that answers plain requests never opens a tab", async (t) => {
