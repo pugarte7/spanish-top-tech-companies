@@ -508,8 +508,10 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   refused is a failed board, not one that closed them (`readOrCarry`). A
   company moved to another board keeps the old one's postings, on the same
   terms, until the new one is read. A company that loses nearly all its
-  postings with no failure is named in the crawl's log (`sudden drop`) and
-  counted in the run's summary.
+  postings with no failure is named in the crawl's log (`sudden drop`),
+  counted in the run's summary and listed in the issue "Boards that emptied".
+  A list that says how many postings it has and gives none we can read is a
+  failed board (`refuseUnread`, on Radancy and SuccessFactors).
 - HP and Deutsche Bank have more postings on Workday, which refuses the
   runner: they are read on Eightfold and Beesite, which do not.
 - `onlyReal` in `jobs.mjs` opens the newest posting of every board after a
@@ -634,6 +636,15 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   kept even with no posting in Spain that day ("dormant").
 - A posting on another company's account goes to the listed company its
   brand names (`ownerOf`): Glovo posts on Delivery Hero's SmartRecruiters.
+- SmartRecruiters is read from its public pages, one request at a time and
+  never through the browser: the list at `careers.smartrecruiters.com`, the
+  posting at `jobs.smartrecruiters.com`, which is also the link a person gets.
+  Its API's robots.txt turns every reader away but LinkedIn's. The robots.txt
+  of `www.smartrecruiters.com` names the companies that keep robots out of
+  their list: the crawl reads it first and asks nothing for those
+  (`optedOut`). Their own site is the way in, set in `careers.json`; the ones
+  in `STILL_ON_API` have none and wait for the maintainer. If those pages
+  start refusing us, stop and ask: no way around it.
 - No adapter yet: Beamery, JOIN, ePreselec, Sesame. Most companies still without a board run one of those or a site of
   their own.
 

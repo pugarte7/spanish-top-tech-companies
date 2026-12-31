@@ -23,28 +23,29 @@ export const successor = key => Object.values(owners).find(o => plainWords(o.pre
 const OFTEN_ASKS = {
   successfactors: "account", sfclassic: "account", phenom: "account", amazon: "account",
   icims: "account", icimsclassic: "account", radancy: "account",
-  "jsonapi:revolut": "captcha",
+  "jsonapi:capgemini-es": "account", "jsonapi:revolut": "captcha",
 };
 
-// Workday exposes the posting publicly but requires the person to sign in
-// to see the actual form. Other portals may reveal this only at read time.
+// The sites that show their form only after signing in, by system or by board: every posting of theirs
+// that job_questions read said so. Workday shows the posting and keeps the form behind the account.
+const SIGN_IN = new Set(["workday", "avature", "njoyn", "taleo", "apple", "google", "meta",
+  "beesite:api-apply.lufthansagroup.careers", "jsonapi:akkodis-es", "jsonapi:bnp-paribas-es", "jsonapi:hitachi-energy-es",
+  "jsonapi:mckinsey-es", "jsonapi:sage", "eightfold:astrazeneca.eightfold.ai/astrazeneca.com",
+  "eightfold:apply.careers.microsoft.com/microsoft.com", "eightfold:bcg.eightfold.ai/bcg.com",
+  "jsonld:www.denodo.com/en/company/careers/list"]);
+
+// Other portals may reveal it only at read time.
 export function accountStep(job, form) {
-  if (job.ats === "workday" || form?.account_required) return { account_required: true, manual_step: "sign_in" };
-  const often = OFTEN_ASKS[job.ats] ?? OFTEN_ASKS[job.id.split(":", 2).join(":")];
+  const board = job.id.split(":", 2).join(":");
+  if (SIGN_IN.has(job.ats) || SIGN_IN.has(board) || form?.account_required) return { account_required: true, manual_step: "sign_in" };
+  const often = OFTEN_ASKS[job.ats] ?? OFTEN_ASKS[board];
   return often ? { often_asks: often } : {};
 }
-
-// More sites whose form opens only after signing in, as their readers in api/_forms.js answer it.
-const ACCOUNT_FIRST = new Set(["avature", "njoyn", "taleo", "beesite", "apple", "google", "meta", "jsonapi:akkodis-es",
-  "jsonapi:capgemini-es", "jsonapi:bnp-paribas-es", "jsonapi:hitachi-energy-es", "jsonapi:mckinsey-es", "jsonapi:sage",
-  "eightfold:astrazeneca.eightfold.ai/astrazeneca.com", "eightfold:apply.careers.microsoft.com/microsoft.com",
-  "eightfold:bcg.eightfold.ai/bcg.com", "jsonld:www.denodo.com/en/company/careers/list"]);
 
 // What `no_account` leaves out, only for a person who asked for it.
 export function needsAccount(job) {
   const step = accountStep(job);
-  return Boolean(step.account_required) || step.often_asks === "account" || ACCOUNT_FIRST.has(job.ats) ||
-    ACCOUNT_FIRST.has(job.id.split(":", 2).join(":"));
+  return step.account_required === true || step.often_asks === "account";
 }
 
 const normalized = new WeakMap();

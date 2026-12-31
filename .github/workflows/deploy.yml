@@ -53,6 +53,7 @@ concurrency:
 permissions:
   contents: write   # the `offers` branch; nothing else is pushed
   id-token: write   # the token AWS trades for the deploy role
+  issues: write     # "Boards that emptied"
 
 jobs:
   deploy:
@@ -124,6 +125,28 @@ jobs:
       - name: Summary
         if: ${{ hashFiles('_site/api/v1/jobs.json') != '' }}
         run: python3 scripts/run_summary.py postings _site/api/v1/jobs.json "$RUNNER_TEMP/build.log"
+
+      # A board that loses nearly all its postings in a day without failing
+      # (suddenDrops in jobs.mjs) closed them, or is one we stopped reading.
+      # Nobody reads the log for that, so an issue says it.
+      - name: Say which boards emptied
+        if: env.AWS_DEPLOY_ROLE != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          drops="$(sed -n 's/^.*sudden drop: \(.*\) \([0-9]*\) -> \([0-9]*\)$/- \1: from \2 postings to \3/p' "$RUNNER_TEMP/build.log")"
+          [ -n "$drops" ] || exit 0
+          title="Boards that emptied"
+          body="$(printf '%s\n\n%s\n\n%s' "Nearly all the postings of these companies went away since the last reading, and nothing failed ($RUN_URL):" \
+            "$drops" "Either they closed them or we stopped reading their board. Open their careers page to tell, and close this issue once checked.")"
+          number="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body" > /dev/null
+          else
+            gh issue create --title "$title" --body "$body" > /dev/null
+          fi
 
       # Without the index the job tools fail: production keeps what it has.
       - name: Job index built

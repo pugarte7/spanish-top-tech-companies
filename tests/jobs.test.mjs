@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { carryOver, crawl, stampSeen, suddenDrops, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
+import { carryOver, crawl, DATA_LICENSE, stampSeen, suddenDrops, storeForms, fresh, isIndex, loadAts, ownerOf, slugFinder, summary, summaryPath, throttled } from "../scripts/jobs.mjs";
 import { KEYWORDS } from "../api/_classify.js";
 
 delete process.env.ATS_CAMOUFOX;
@@ -223,12 +223,11 @@ assert.equal(summary(oldShared).postings, 1);
 assert.equal(summary(oldShared).remote, 0);
 // SmartRecruiters takes a request per posting for its text: one its list
 // already places outside Spain is not asked for.
-const SR = "https://api.smartrecruiters.com/v1/companies/Globex/postings";
-const srItem = (id, name, city, country) => ({ id, name, location: { city, country, fullLocation: `${city}, ${country}` } });
-BOARDS[SR] = { totalFound: 3, offset: 0, limit: 100, content: [srItem("1", "Backend Engineer", "Madrid", "es"),
-  srItem("2", "Backend Engineer", "Berlin", "de"), srItem("3", "Backend Engineer", "Chicago", "us")] };
-BOARDS[`${SR}/1`] = { ...srItem("1", "Backend Engineer", "Madrid", "es"), releasedDate: "2026-11-20T10:00:00Z",
-  jobAd: { sections: { jobDescription: { title: "Job", text: "<p>We build things in Go.</p>" } } } };
+const SR = "https://jobs.smartrecruiters.com/Globex";
+const srGroup = (id, place) => `<section data-qty="1"><h3>${place}</h3><ul><li class="opening-job"><a href="${SR}/${id}-x"><h4>Backend Engineer</h4></a></li></ul></section>`;
+BOARDS["https://www.smartrecruiters.com/robots.txt"] = "User-agent: *\nDisallow: /Initech/*";
+BOARDS["https://careers.smartrecruiters.com/Globex/api/groups"] = srGroup(1, "Madrid, Spain") + srGroup(2, "Berlin, Germany") + srGroup(3, "Chicago, IL, United States");
+BOARDS[`${SR}/1`] = '<h1 itemprop="title">Backend Engineer</h1><meta itemprop="datePosted" content="2026-11-20T10:00:00Z"><div class="job-sections"><p>We build things in Go.</p></div>';
 requested = [];
 const sr = await crawl({ companies: [{ name: "Globex", ats: "smartrecruiters", board: "Globex", tier: "B", tags: ["spain"] }] },
                        data, await loadAts(), { minutes: 1 });
@@ -437,7 +436,7 @@ const tmp = mkdtempSync(join(tmpdir(), "jobs-test-"));
 const run = (...args) => execFileSync(process.execPath, ["scripts/jobs.mjs", ...args],
                                       { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 run("--fixture", "tests/fixtures/jobs.json", "--out", join(tmp, "copy.json"));
-assert.deepEqual(JSON.parse(readFileSync(join(tmp, "copy.json"), "utf8")), fixture);
+assert.deepEqual(JSON.parse(readFileSync(join(tmp, "copy.json"), "utf8")), { ...fixture, license: DATA_LICENSE });
 const historyCopy = JSON.parse(readFileSync(join(tmp, "job-history.json"), "utf8"));
 assert.equal(historyCopy.as_of, fixture.generated_at);
 assert.equal(historyCopy.daily[0].postings, fixture.jobs.length);
@@ -445,8 +444,8 @@ assert.deepEqual(historyCopy.events, []);
 // The home page's card reads the summary written beside the index, never the index.
 assert.equal(summaryPath("_site/api/v1/jobs.json"), "_site/api/v1/jobs-summary.json");
 const brief = JSON.parse(readFileSync(join(tmp, "copy-summary.json"), "utf8"));
-assert.deepEqual(brief, summary(fixture));
-assert.deepEqual(Object.keys(brief), ["version", "generated_at", "postings", "companies", "boards", "remote", "index_quality", "roles"]);
+assert.deepEqual(brief, { ...summary(fixture), license: DATA_LICENSE });
+assert.deepEqual(Object.keys(brief), ["version", "generated_at", "postings", "companies", "boards", "remote", "index_quality", "roles", "license"]);
 assert.equal(brief.index_quality.postings, fixture.jobs.length);
 assert.equal(brief.index_quality.known.workplace, fixture.jobs.filter(j => j.workplace).length);
 assert.equal(brief.postings, fixture.jobs.length);
@@ -470,7 +469,7 @@ const script = (...args) => new Promise((resolve, reject) => {
 });
 const broken = (out) => script("--boards", join(tmp, "missing.json"), "--out", out);
 await broken(join(tmp, "kept.json"));
-assert.deepEqual(JSON.parse(readFileSync(join(tmp, "kept.json"), "utf8")), fixture,
+assert.deepEqual(JSON.parse(readFileSync(join(tmp, "kept.json"), "utf8")), { ...fixture, license: DATA_LICENSE },
                  "a crawl that cannot run keeps production's index");
 // A board that fails (here one with no adapter, so nothing touches the
 // network) gets its postings from production's index, and the run says so.
@@ -932,6 +931,15 @@ assert.deepEqual(sfSeen.find(([url]) => url.endsWith("/v1/jobs")).slice(1), ["PO
 SF["https://jobs.newer.example/job/SAP-Lead/1425-en_US/"] = `<span itemprop="description"></span><span itemprop="description"><p>Salario: 40.000 € brutos</p></span>`;
 const [withText] = await sf.successfactorsAdapter.listJobs(sfCompany("Newer", "jobs.newer.example"), "2026-11-09T00:00:00Z");
 assert.deepEqual([withText.descriptionText, withText.locationsRaw[0]], ["Salario: 40.000 € brutos", "Sant Cugat del Valles, B, Spain"], "the newer sites' pages carry the text");
+// A list that counts postings and shows none in a form we know is a failed board; one that counts none is empty.
+SF["https://changed.example/search/?q=&locationsearch=Spain"] = `Results <b>1 – 2</b> of <b>47</b><div class="job-card">Backend Engineer</div>`;
+await assert.rejects(sf.successfactorsAdapter.listJobs(sfCompany("Changed", "changed.example"), "2026-11-09T00:00:00Z"),
+                     (e) => e.code === "unread_list" && /47 postings/.test(e.message));
+{
+  const { refuseUnread } = await import("../lib/ats/sources/sourceValidation.js");
+  refuseUnread("Acme", 0, 0);
+  refuseUnread("Acme", 47, 3);
+}
 assert.deepEqual(sf.successfactorsAdapter.boardFromPage("https://careers.acme.example/", SF["https://careers.acme.example/search/?q=&locationsearch=Spain"]),
                  { ats: "successfactors", board: "careers.acme.example", region: "global" });
 assert.equal(sf.successfactorsAdapter.boardFromPage("https://acme.example/", "<html>no board</html>"), null);
