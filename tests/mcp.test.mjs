@@ -1127,6 +1127,19 @@ report("no_account leaves out the sites that ask for an account and says how man
 report("without no_account nothing is left out or counted", all5.matches === 5 && asBefore.matches === 5 &&
   [all5, asBefore].every((out) => !("left_out_needing_account" in out) && !/He dejado fuera/.test(out.message)) &&
   flatJobs(all5).map((j) => j.id).join() === flatJobs(asBefore).map((j) => j.id).join(), all5.matches);
+const behindSites = { ...index, jobs: [["greenhouse:kw:50"], ["avature:jobs.siemens.com/en_US/externaljobs:51"], ["jsonapi:akkodis-es:52"],
+  ["jsonapi:capgemini-es:53"], ["beesite:api-deutschebank.beesite.de:54"], ["beesite:api-apply.lufthansagroup.careers:55"],
+  ["eightfold:bcg.eightfold.ai/bcg.com:56"], ["eightfold:other.eightfold.ai/other.com:57"]]
+  .map(([id], i) => kw(50 + i, `Java Developer ${50 + i}`, ["java"], { id, ats: id.split(":")[0] })) };
+const warned = await accounts({ compact: true }, behindSites);
+const saysFor = (n) => textMessage(flatJobs(warned).filter((j) => j.title.endsWith(String(n))), 1).split("\n").find((l) => /portal/.test(l)) ?? "";
+report("the search says in its own words which sites need an account, and hides or moves none",
+  [51, 52, 55, 56].every((n) => saysFor(n) === "Hay que iniciar sesión en su portal.") &&
+  saysFor(53) === "Su portal suele pedir una cuenta." && [50, 54, 57].every((n) => !saysFor(n)) &&
+  flatJobs(warned).sort((x, y) => x.rank - y.rank).map((j) => j.id).join() === behindSites.jobs.map((j) => j.id).sort().join(),
+  JSON.stringify(warned.companies));
+report("no_account keeps the sites of a system where only some need an account",
+  (await accounts({ no_account: true }, behindSites)).left_out_needing_account === 5);
 const etlAccounts = (await run("find_jobs", { role: "etl developer", no_account: true }, { jobs: { ...withAccounts,
   jobs: [kw(45, "ETL Developer", [], { id: "workday:kw:45", ats: "workday" }), kw(46, "Data Engineer", [])] } })).structuredContent;
 report("a role found only behind an account is not swapped for another role", etlAccounts.matches === 0 &&
