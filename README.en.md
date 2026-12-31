@@ -11,7 +11,7 @@
   <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="number of commits" src="https://img.shields.io/github/commit-activity/t/pugarte7/spanish-top-tech-companies?style=flat&amp;label=commits&amp;color=0000f2"></a>
   <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="last commit" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&amp;color=0000f2"></a>
   <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml?query=branch%3Amain"><img alt="test status" src="https://img.shields.io/github/actions/workflow/status/pugarte7/spanish-top-tech-companies/ci.yml?style=flat&amp;branch=main&amp;label=tests"></a>
-  <a href="LICENSE"><img alt="mit licence" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a>
+  <a href="LICENSE"><img alt="noncommercial licence" src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-0000f2?style=flat"></a>
   <a href="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies"><img alt="glama score" src="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies/badges/score.svg"></a>
 </p>
 
@@ -77,6 +77,8 @@ if a company is missing or something is wrong, [open an issue](https://github.co
 
 ## licence
 
-code [MIT](LICENSE), data [CC BY-SA 4.0](LICENSE-DATA). salaries remain subject to Levels.fyi’s terms. an independent project, not affiliated with Levels.fyi or the companies.
+free for noncommercial use. for commercial use, write to Pablo on X ([@pugarte7](https://x.com/pugarte7)) or [open an issue](https://github.com/pugarte7/spanish-top-tech-companies/issues/new/choose).
+
+code [PolyForm Noncommercial 1.0.0](LICENSE), data [CC BY-NC-SA 4.0](LICENSE-DATA). salaries remain subject to Levels.fyi’s terms. an independent project, not affiliated with Levels.fyi or the companies.
 
 <p align="center"><sub>Data source: Levels.fyi (https://www.levels.fyi) &nbsp;·&nbsp; <a href="https://spanishtoptechcompanies.com/en/legal/">legal notice</a></sub></p>

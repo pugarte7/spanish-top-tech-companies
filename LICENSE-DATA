@@ -1,15 +1,20 @@
 # Dataset license
 
-The aggregates in `data/`, also served at /api/v1/, are licensed
-**Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**.
+The data in `data/`, also served at /api/v1/, is licensed
+**Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0)**.
 
-Full text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
-Summary:   https://creativecommons.org/licenses/by-sa/4.0/
+Full text: https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+Summary:   https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-You may share and adapt it, including commercially, as long as you credit this
-repository and license anything you build from it under the same terms.
+You may share and adapt it for noncommercial purposes, as long as you credit
+this repository and license anything you build from it under the same terms.
+For commercial use, write to Pablo on X (https://x.com/pugarte7) or open an
+issue.
 
-The scripts and workflows are MIT — see LICENSE.
+What was published before 31 December 2026 was CC BY-SA 4.0, and stays so for
+whoever has it. The scripts and workflows have their own license: see LICENSE
+and NOTICE.
 
 ## Third-party data
 
@@ -22,4 +27,8 @@ removed.
 
 Company enrichment (offices, stack, careers pages, company type, CIF) comes
 from Spain Tech Radar, https://www.spaintechradar.com, published under CC BY
-4.0 — attribution: "Spain Tech Radar".
+4.0 — attribution: "Spain Tech Radar". That data stays under CC BY 4.0.
+
+The postings in jobs.json come from the companies' own job boards and their
+text belongs to each company. This license covers what is added here: the
+selection, the order and the labels.

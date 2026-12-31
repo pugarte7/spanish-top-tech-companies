@@ -130,6 +130,10 @@ Label the pull request `patch` (fixes, copy, data, tooling), `minor` (something 
 
 Commit the regenerated `data/`, never `companies.csv`: it is private and git ignores it. CI has no data, so it runs the tests and builds the site from `data/`; `validate.py` and `site.py --refresh` run wherever the file is, and in the weekly refresh.
 
+### The licence of what you send
+
+By opening a pull request you license your change under the MIT licence in [NOTICE](NOTICE), and you say that it is yours to give. The repository itself is under [PolyForm Noncommercial 1.0.0](LICENSE), free for noncommercial use. MIT lets Pablo Ugarte, who maintains it, use your change in any way, commercially too. You keep your copyright, and NOTICE keeps your credit.
+
 ## What makes a submission usable
 
 - **A source.** A link. No source, no merge.

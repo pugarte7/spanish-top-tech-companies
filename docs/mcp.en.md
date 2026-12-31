@@ -44,6 +44,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 - The same server over stdio, with Node 22 or later and no dependencies: `node scripts/mcp-stdio.mjs`.
 - The postings in [jobs.json](https://spanishtoptechcompanies.com/api/v1/jobs.json), the salary aggregates in [data.json](https://spanishtoptechcompanies.com/api/v1/data.json) and a summary in [llms.txt](https://spanishtoptechcompanies.com/llms.txt).
 - A [skill for agents](../skills/tech-pay-spain/SKILL.md) on how to search, apply and read the figures.
+- Free for noncommercial use: code [PolyForm Noncommercial 1.0.0](../LICENSE), data [CC BY-NC-SA 4.0](../LICENSE-DATA). For commercial use, write to Pablo on X ([@pugarte7](https://x.com/pugarte7)) or [open an issue](https://github.com/pugarte7/spanish-top-tech-companies/issues/new/choose).
 
 ## Where the salaries come from
 
