@@ -1,8 +1,19 @@
+<p align="right"><b>¿te sirve? <a href="https://github.com/pugarte7/spanish-top-tech-companies">dale una estrella</a></b> &nbsp;<a href="https://github.com/pugarte7/spanish-top-tech-companies"><picture><source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/img/star-up-dark.svg"><source media="(max-width: 767px)" srcset="docs/img/star-up-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/img/star-corner-dark.svg"><img alt="estrella con una flecha hacia arriba" height="42" src="docs/img/star-corner-light.svg"></picture></a><br><sub>botón ☆ arriba a la derecha del repo, junto a fork.</sub></p>
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/header-stc-dark.png"><img alt="spanish top tech companies" width="100%" src="docs/img/header-stc-light.png"></picture></p>
 
 <p align="center">busca trabajo tech en españa con tu agente.</p>
 
 <p align="center"><a href="https://spanishtoptechcompanies.com/es/">spanishtoptechcompanies.com</a> &nbsp;·&nbsp; <b>es</b> / <a href="./README.en.md">en</a></p>
+
+<p align="center">
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies"><img alt="estrellas en github" src="https://img.shields.io/github/stars/pugarte7/spanish-top-tech-companies?style=flat&amp;logo=github&amp;label=stars&amp;color=0000f2"></a>
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="número de commits" src="https://img.shields.io/github/commit-activity/t/pugarte7/spanish-top-tech-companies?style=flat&amp;label=commits&amp;color=0000f2"></a>
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="último commit" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&amp;color=0000f2"></a>
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml?query=branch%3Amain"><img alt="estado de los tests" src="https://img.shields.io/github/actions/workflow/status/pugarte7/spanish-top-tech-companies/ci.yml?style=flat&amp;branch=main&amp;label=tests"></a>
+  <a href="LICENSE"><img alt="licencia mit" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a>
+  <a href="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies"><img alt="nota en glama" src="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies/badges/score.svg"></a>
+</p>
 
 ## conéctalo
 
