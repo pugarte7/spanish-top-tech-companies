@@ -332,6 +332,19 @@ try {
   await noJobs({ without_each_filter:[{drop:"company",matches:200},{drop:"min_salary_eur",matches:7}] });
   await app.getByText(/salary minimum would give 7/).waitFor();
   assert.equal(await job.count(),0);
+  const cmo = { company:"Example", postings:[{ id:"ashby:example:1", rank:1, title:"Chief Marketing Officer" }] };
+  for (const [full, said] of [[0,/^On this page, 1 of 78 · None meets everything you asked for$/],[1,/ · 1 meets everything/],[12,/ · 12 meet everything/],[undefined,/^On this page, 1 of 78$/]]) {
+    await show({ matches:78, matches_in_full:full, companies:[cmo] });
+    await app.locator("#job").waitFor();
+    assert.match(await app.locator(".summary").textContent(),said);
+  }
+  await show({ matches:1, companies:[{ company:"Example", postings:[{ id:"ashby:example:2", rank:1, title:"Developer",
+    location:"A Coruña, Bilbao, Madrid, Sevilla & Valencia, Spain", asked_city:"Sevilla", other_places:4 }] }] });
+  await app.getByText("Sevilla +4").waitFor();
+  await show({ matches:78, left_out_needing_account:23, companies:[cmo] });
+  await app.getByText(/ · 23 left out for needing an account$/).waitFor();
+  await noJobs({ retry_with:{ no_account:false } });
+  await app.getByText(/needs an account on its site/).waitFor();
   await show({ matches:1, companies:[{ company:"Example", postings:[{ id:"bad id", title:"Invalid" }] }] });
   await app.getByText(/Unable to show jobs/).waitFor();
   assert.equal(await app.locator("#job, .row, #prepare, #layout").count(),0);

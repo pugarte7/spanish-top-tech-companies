@@ -53,7 +53,8 @@ const number = (n) => n.toLocaleString("es-ES", { useGrouping: "always" });
 
 const WORKPLACES = { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" };
 const PLACES = { Spain: "España", ESP: "España", Europe: "Europa", Poland: "Polonia", Italy: "Italia", Germany: "Alemania", France: "Francia" };
-// The place in Spain when the posting names one, and how many more it lists.
+// The city the search asked for, else the place in Spain when the posting names one, and
+// how many more it lists.
 function place(job) {
   const bare = (s) => s.replace(/^remote[\s,-]+|[\s,-]+remote$/gi, "").replace(/\p{L}+/gu, (w) => PLACES[w] ?? w)
     .split(/,\s*/).filter((part, i, parts) => part !== parts[i - 1]).join(", ");
@@ -61,7 +62,8 @@ function place(job) {
   const first = all.find((s) => /\b(Spain|España|Madrid|Barcelona)\b/i.test(s)) ?? all[0];
   const mode = job.workplace_conflict ? "Modalidad por confirmar" : WORKPLACES[job.workplace];
   const name = first && line(bare(first), 40);
-  const where = name && all.length > 1 ? `${name} y ${all.length - 1} más` : name;
+  const where = job.asked_city ? `${job.asked_city} y ${job.other_places} más`
+    : name && all.length > 1 ? `${name} y ${all.length - 1} más` : name;
   return [mode, where].filter(Boolean).join(", ");
 }
 
@@ -105,11 +107,16 @@ function warnings(job, median) {
 // api/_add.js), for whoever has only the link, and `ad` closes it with Olfon's line.
 // The directories' address passes none: they allow no advertising, and the cards'
 // page carries it too.
-export function textMessage(jobs, matches, { ad = false, cards = null, ask = null, filters = null } = {}) {
+// `full` is how many of the matches meet everything asked, when some only come close, and
+// `needAccount` how many a person who wants no accounts is not shown.
+export function textMessage(jobs, matches, { full = matches, needAccount = 0, ad = false, cards = null, ask = null, filters = null } = {}) {
   const shown = [...jobs].sort((a, b) => a.rank - b.rank).slice(0, PER_MESSAGE);
   const [first, last] = [shown[0].rank, shown.at(-1).rank];
   const total = number(matches);
-  const count = matches === 1 ? "He encontrado 1 oferta" : first === 1 ? `He encontrado ${total} ofertas`
+  const close = matches - full;
+  const count = !full && first === 1 ? `Ninguna cumple todo lo que pides. ${matches === 1 ? "Esta se parece" : `Estas ${total} se parecen`}`
+    : close && first === 1 ? `${number(full)} ${full === 1 ? "cumple" : "cumplen"} todo lo que pides y ${number(close)} se ${close === 1 ? "parece" : "parecen"}`
+    : matches === 1 ? "He encontrado 1 oferta" : first === 1 ? `He encontrado ${total} ofertas`
     : first === last ? `Oferta ${first} de ${total}` : `Ofertas ${first} a ${last} de ${total}`;
   const these = first > 1 || shown.length === matches ? ""
     : shown.length === 1 ? "Esta es la primera:" : `Estas son las ${shown.length} primeras:`;
@@ -125,7 +132,9 @@ export function textMessage(jobs, matches, { ad = false, cards = null, ask = nul
     return [`${job.rank}. ${line(job.company, 60)}: ${line(job.title, 110)}`,
       place(job), own || median, warnings(job, median), job.url].filter(Boolean).join("\n");
   });
+  const left = needAccount > 0 && first === 1 && (needAccount === 1 ? "He dejado fuera 1 que pide una cuenta en su portal."
+    : `He dejado fuera ${number(needAccount)} que piden una cuenta en su portal.`);
   const closing = matches === 1 ? "¿Te interesa? Responde 1."
     : "Responde con el número de las que te interesen." + (last < matches ? " Si quieres ver más, pídemelas." : "");
-  return [instead, ...opening, ...postings, closing, ask, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
+  return [instead, ...opening, ...postings, left, closing, ask, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
 }

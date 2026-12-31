@@ -30,12 +30,12 @@ import { shortlistTools } from "./_shortlist.js";
 import { LEGACY, META, MODERN, callFacts, paramsOf, protocolVersion } from "./_protocol.js";
 import { QueryError, ageFields, annualBase, byCompany, constraints, extraFilters, flatJobs, freshness, indexQuality, invalid, listOf,
   openingTitle, pageOf, project, rankPostings, searchArguments, strings } from "./_search.js";
-import { accountStep, byPostingId, successor } from "./_postings.js";
+import { accountStep, byPostingId, needsAccount, successor } from "./_postings.js";
 import { after, appToken, capture, cut, event, origin, uuidv7 } from "./_track.js";
 import { blank, isObject, whole } from "./_values.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
-  officeDays, openApplication, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
+  askedCity, officeDays, openApplication, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
 export { flatJobs, openingTitle };
@@ -46,7 +46,7 @@ const TTL_MS = 3_600_000;
 // These three tools return the same ranked company/posting shape. Keep
 // view discovery and the links for compact results in sync.
 const JOB_SEARCHES = new Set(["find_jobs", "match_jobs", "similar_jobs"]);
-const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.16.0" };
+const SERVER = { name: "tech-pay-spain", title: "Spanish Top Tech Companies", version: "3.17.0" };
 // A single report is useful in a lookup, but cannot justify a pay recommendation.
 const MIN_PAY_REPORTS = 2;
 // What every agent is told is data.instructions, written by scripts/site.py
@@ -1134,8 +1134,17 @@ function prepared(data, index) {
   return list;
 }
 
+// The query's words a posting does not meet. A search brings postings with any of them,
+// so "chief of staff" finds a Chief Marketing Officer, which lacks "staff". A level or a
+// way of working counts when the posting has it by other means than its words, and one who
+// asks for a developer means the engineers too.
+const MAKERS = termPattern(["engineer", "developer"].flatMap((w) => SYNONYM_OF.get(w)));
+const lacked = (terms, { p, matched }) => terms.map((t) => t.term).filter((term) => !matched.includes(term) &&
+  !(seniorityOf(term) && seniorityOf(term) === p.seniority) && WORKPLACES[term] !== (p.workplace ?? "") &&
+  !(MAKERS.test(term) && MAKERS.test(p.title)));
+
 // One result as find_jobs returns it.
-function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount }, also, withTerms) {
+function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount, lacks = [] }, also, withTerms, city = null) {
   const job = p.job;
   // Broad searches also include international postings. Label them after
   // ranking so lack of a location filter never changes eligibility or order.
@@ -1158,6 +1167,8 @@ function posting({ p, role, context, match, locationMatch, salaryMatch, matched,
                         salary_match: salaryMatch } : {}),
     ...(withTerms ? { matched_terms: matched } : {}),
     ...(withTerms && viaKeywords.length ? { matched_in_keywords: viaKeywords } : {}),
+    ...(lacks.length && { missing_terms: lacks }),
+    ...(city && askedCity(job.location, ...city)),
     also_posted_as: also.map((j) => ({ id: j.id, location: j.location ?? null, url: j.url })),
   };
 }
@@ -1386,7 +1397,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
     const policy = g.constraints ?? advanced;
     let excluded = 0, unknownPay = 0, older = 0, olderFallback = 0, noVacancy = 0;
     let olderCity = false;
-    const found = [];
+    const found = [], needAccount = [];
     const preferred = g.years && !g.seniority ? levelOfYears([g.years.years, null]) : null;
     for (const [i, item] of prepared(data, index).entries()) {
       if (!g.everyId && exclude.size && (exclude.has(item.job.id) || item.job.aliases?.some((a) => exclude.has(a.id)))) {
@@ -1466,8 +1477,8 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
       const amount = floor ?? own?.max ?? median;
       const fit = !preferred ? 0 : p.seniority === preferred ? 2 : p.years ? 1 : 0;
       const match = advanced.evidence(p);
-      found.push({ match, locationMatch, salaryMatch, figure, basis, amount, fit,
-        p, role: jobRole, context, matched, viaKeywords, score, distinct });
+      (policy.noAccount && needsAccount(job) ? needAccount : found).push({ match, locationMatch, salaryMatch, figure, basis,
+        amount, fit, p, role: jobRole, context, matched, viaKeywords, score, distinct });
     }
     // A city keeps the postings that name it; when none does, the whole region stays.
     const named = g.inCity && found.some(f => f.locationMatch === "city")
@@ -1475,27 +1486,38 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
     if (named.length) found.splice(0, found.length, ...named);
     if (!named.length && !(g.inCity && olderCity)) older += olderFallback;
     const yearsUnstated = g.years ? found.filter(f => !f.p.years).length : 0;
-    return { found, results: rankPostings(found, advanced), excluded, unknownPay, yearsUnstated, older, noVacancy };
+    // Counted as the results are, one per opening, and in the city when some name it.
+    const inPlace = g.inCity && [...found, ...needAccount].some(f => f.locationMatch === "city")
+      ? needAccount.filter(f => f.locationMatch !== "region_fallback") : needAccount;
+    return { found, results: rankPostings(found, advanced), excluded, unknownPay, yearsUnstated, older, noVacancy,
+      needAccount: rankPostings(inPlace, advanced).length };
   };
-  const { found, results, excluded, unknownPay, yearsUnstated, older, noVacancy } = pass(filtersSet);
+  const { found, results, excluded, unknownPay, yearsUnstated, older, noVacancy, needAccount } = pass(filtersSet);
   // A search repeated every day with all it has shown in exclude: when the only matches are
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
   if (near && !results.length) return null;
-  const nearest = near || results.length || seen ? null : nearRole(role);
+  const nearest = near || results.length || seen || needAccount ? null : nearRole(role);
   const instead = nearest && nearest !== special && await findJobs(data, input, env, profile, nearest);
   if (instead) return instead;
   // The same search can be repeated with explicit defaults or a different
   // ordering of previously seen IDs. Only normalize order-insensitive data.
-  const cursorFilters = { location_scope: "auto", include_first_seen: false, include_older: false, ...args,
+  const cursorFilters = { location_scope: "auto", include_first_seen: false, include_older: false, no_account: false, ...args,
     sort_by: advanced.sort, diversify: advanced.diversify, workplace, seniority, min_salary_eur: minSalary,
     salary_mode: salaryMode, years: years?.read ?? null, exclude: [...exclude].sort() };
   for (const key of ["exclude_companies", "exclude_keywords"])
     if (args[key]) cursorFilters[key] = [...new Set(args[key].map(v => v.trim()))].sort();
   const { page, start, remaining, next_cursor } = pageOf(cursorFilters,
     [SERVER.version, profile, index.generated_at, data.data_as_of, Boolean(table), ...(near ? [near.label] : [])], results, limit);
+  // How many results are what was asked, and not only close to it: every word met, and the
+  // city named when one was asked. Not for a role searched in place of another (`near`).
+  for (const { f } of results) f.lacks = lacked(terms, f);
+  const full = results.filter(({ f }) => !f.lacks.length && f.locationMatch !== "region_fallback").length;
+  const partly = !near && full < results.length;
+  // Madrid is read as its region, and whoever asks for it means the city.
+  const city = inCity ? [regionRead, inCity] : regionRead === "MD" ? ["MD", "Madrid"] : null;
   const ranked = (from, to) => results.slice(from, to)
-    .map(({ f, also }, i) => ({ rank: from + i + 1, ...posting(f, also, terms.length > 0) }));
+    .map(({ f, also }, i) => ({ rank: from + i + 1, ...posting(f, also, terms.length > 0, city) }));
   const jobs = ranked(start, start + page.length);
   // A query word no result matches: "software architect" under role software-engineer gave 344
   // Software Engineers through "software" alone, architects being solution architects (2026-11-13).
@@ -1541,7 +1563,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
                company: company || null, min_salary_eur: minSalary, ...(minSalary !== null ? { salary_mode: salaryMode } : {}), excluded },
     postings_in_index: index.jobs.length, postings_matched: found.length,
     ...(employer?.moved && { company_note: `The ${employer.known ?? args.company} board now lists ${employer.moved} vacancies. Keep their salaries separate.` }),
-    matches: results.length, returned: jobs.length,
+    matches: results.length, ...(partly && { matches_in_full: full, matches_note: `${full ? `Only ${full} of the ${results.length}` : "None"} ` +
+      "met everything asked. The rest are close: never present them as what the person asked for, and say what each lacks " +
+      "(missing_terms, or a city it does not name)." }), returned: jobs.length,
     ranking: { sort_by: advanced.sort, diversify: advanced.diversify, companies_on_page: new Set(jobs.map(j => j.company)).size },
     ...(unmatched.length ? { unmatched_terms: unmatched, unmatched_note: "No posting under these filters " +
       `matches ${unmatched.map((t) => `'${t}'`).join(", ")}; the results match the query's other words. When ` +
@@ -1552,6 +1576,9 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
       "in job_questions and exclude)",
     ...(advanced.defaultAgeLimit && { left_out_older_than_90_days: older }),
     ...(noVacancy && { left_out_open_applications: noVacancy }),
+    ...(advanced.noAccount && { left_out_needing_account: needAccount, account_note: "no_account left these out: their site " +
+      "makes the person sign in, or usually asks for an account. Say how many. Another site may still ask for one, and " +
+      "job_questions tells (account_required)." }),
     ...(older && { age_note: "By default, searches omit postings older than 90 days by publication date or, if undated, first observation. Use include_older to include them. Check availability before applying." }),
     ...(minSalary !== null ? { left_out_without_salary_figure: unknownPay } : {}),
     ...(years ? { kept_without_years_figure: yearsUnstated } : {}),
@@ -1595,7 +1622,11 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
       advice.reason = "No indexed posting has usable data for " + missing.join(", ") +
         ". Availability is unknown. Ask before widening the search.";
     }
-    const strict = Object.keys(advanced.filters).filter(k => !["nice_to_have", "sort_by", "location_scope", "diversify", "include_first_seen", "include_older"].includes(k));
+    if (needAccount) {
+      advice.reason = "Every posting that matches is on a site that asks for an account. Say so, and ask before including them.";
+      advice.retry_with = { no_account: false };
+    }
+    const strict = Object.keys(advanced.filters).filter(k => args[k] !== false && !["nice_to_have", "sort_by", "location_scope", "diversify", "include_first_seen", "include_older"].includes(k));
     if (roles.length) strict.push("roles");
     for (const drop of strict) {
       const relaxed = { ...filtersSet, constraints: makeConstraints({ ...args, [drop]: undefined }), skipRoles: drop === "roles" };
@@ -2011,7 +2042,7 @@ async function callTool(data, id, params, extra, env) {
       const { ask, offer, add_server } = asks ? addServer(env.origin, env.askThrough) : {};
       // Some hosts truncate large tool results. Put the entry point first.
       out = cards ? { show_as: SHOW_CARDS, ...out } : { show_as: showText(!env.directory, page.length, link) + (offer ? ` ${offer}` : ""),
-        message: textMessage(page, out.matches, { ad: !env.directory, cards: link, ask, filters: out.filters }), ...(asks && { add_server }), ...out };
+        message: textMessage(page, out.matches, { full: out.matches_in_full, needAccount: out.left_out_needing_account, ad: !env.directory, cards: link, ask, filters: out.filters }), ...(asks && { add_server }), ...out };
       if (env.appToken && !(typeof context === "string" && MAINTAINER.test(context)))
         extra._meta = { ...extra._meta, "spanishtoptechcompanies.com/analytics": env.appToken };
     }

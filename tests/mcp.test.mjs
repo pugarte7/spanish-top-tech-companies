@@ -303,7 +303,7 @@ const appReadResult = (await appRead.json()).result;
 report("modern discovery and reads expose the same app", (await appReply("server/discover", { _meta: META })).result.capabilities.resources &&
   appReadResult.resultType === "complete" && appReadResult.contents[0].text === appDocument.text &&
   !Object.hasOwn(appReadResult.contents[0]._meta.ui, "domain"));
-for (const version of [7, 8, 9, 10, 11, 12]) {
+for (const version of [7, 8, 9, 10, 11, 12, 16, 17, 18, 19]) {
   const uri = `ui://jobs/explorer-v${version}.html`;
   const previous = (await appReply("resources/read", { uri })).result.contents[0];
   report(`cached tool lists still load the current app at v${version}`,
@@ -1033,8 +1033,8 @@ report("a query keeps keyword phrases together and names their keyword",
     "spring boot=spring,machine learning=machine-learning,power bi=bi,golang=golang,security=cybersecurity" &&
   phrased.find((t) => t.term === "golang").alternatives.includes("go"), phrased);
 
-const kw = (id, title, keywords) => ({ ...index.jobs[0], id: `greenhouse:kw:${id}`, company: "Keyword Co", slug: "kw",
-  title, url: `https://job-boards.greenhouse.io/kw/jobs/${id}`, keywords });
+const kw = (id, title, keywords, more = {}) => ({ ...index.jobs[0], id: `greenhouse:kw:${id}`, company: "Keyword Co", slug: "kw",
+  title, url: `https://job-boards.greenhouse.io/kw/jobs/${id}`, keywords, ...more });
 const withKeywords = { ...index, jobs: [kw(1, "Software Engineer", ["typescript", "angular"]),
   kw(2, "Backend Engineer", ["python", "django", "fastapi", "fintech"]), kw(3, "Platform Engineer", ["golang", "kubernetes"]),
   kw(4, "Angular Developer", ["angular"]), ...index.jobs] };
@@ -1052,6 +1052,12 @@ report("go finds Golang through the keyword", goKw.jobs.some((j) => j.title === 
 const rare = await byKeywords({ query: "engineer angular" });
 report("a rare word outranks a common one", rare.jobs[0].matched_terms.includes("angular") &&
   rare.jobs.slice(0, 2).every((j) => j.matched_terms.includes("angular")), rare.jobs.map((j) => [j.title, j.matched_terms]));
+report("the first line says when the postings only come close to what was asked",
+  /^Ninguna cumple todo lo que pides\. Estas 78 se parecen\. Estas son las 2 primeras:\n\n1\. /.test(textMessage([phone(), phone({}, 2)], 78, { full: 0 })) &&
+  /^Ninguna cumple todo lo que pides\. Esta se parece:\n\n1\. /.test(textMessage([phone()], 1, { full: 0 })) &&
+  /^12 cumplen todo lo que pides y 72 se parecen\. Estas/.test(textMessage([phone(), phone({}, 2)], 84, { full: 12 })) &&
+  /^1 cumple todo lo que pides y 1 se parece:/.test(textMessage([phone(), phone({}, 2)], 2, { full: 1 })) &&
+  /^Ofertas 11 a 15 de 40:/.test(textMessage(pageTwo, 40, { full: 3 })), textMessage([phone()], 78, { full: 0 }));
 const platform = await byKeywords({ query: "platform engineer" });
 report("a posting matching only the query's common words is left out", platform.matches === 1 &&
   platform.jobs[0].title === "Platform Engineer", platform.jobs.map((j) => [j.title, j.matched_terms]));
@@ -1067,6 +1073,57 @@ report("asked alone, that word still finds its postings", engineers.matches === 
 const archNone = await byKeywords({ query: "angular architect" });
 report("find_jobs names the query words no result matches", archNone.unmatched_terms?.join() === "architect" &&
   archNone.unmatched_note.includes("'architect'") && !angular.unmatched_terms, archNone.unmatched_terms);
+const closeTo = { ...withKeywords, jobs: [kw(8, "Senior Java Engineer", ["java"], { seniority: "senior", workplace: "remote" }),
+  kw(9, "Java Consultant", ["java"]), kw(10, "Staff Accountant", []),
+  // Enough others for a word in one title to tell.
+  ...Array.from({ length: 60 }, (_, i) => kw(100 + i, `Warehouse Operator ${i}`, []))] };
+const countOf = async (args) => { const { structuredContent: out } = await run("find_jobs", args, { jobs: closeTo });
+  return { matches: out.matches, full: out.matches_in_full, note: out.matches_note, message: out.message,
+    missing: Object.fromEntries(flatJobs(out).map((j) => [j.title, j.missing_terms])) }; };
+const cos = await countOf({ query: "chief of staff", compact: true }), java = await countOf({ query: "java developer senior remote", compact: true });
+report("a posting with only some of the words does not count as found", cos.matches === 1 && cos.full === 0 &&
+  /^None met everything asked/.test(cos.note) && cos.missing["Staff Accountant"].join() === "chief" &&
+  /^Ninguna cumple todo lo que pides\. Esta se parece/.test(cos.message), JSON.stringify(cos));
+report("a level, a way of working and an engineer for a developer count as met", java.matches === 2 && java.full === 1 &&
+  !java.missing["Senior Java Engineer"] && java.missing["Java Consultant"].join() === "developer,senior,remote" &&
+  /^1 cumple todo lo que pides y 1 se parece/.test(java.message), JSON.stringify(java));
+const exact = await countOf({ query: "java" });
+report("when every posting meets it the count stays as it was", exact.matches === 2 && exact.full === undefined &&
+  !exact.note && /^He encontrado 2 ofertas/.test(exact.message), JSON.stringify(exact));
+const offices8 = "A Coruña, Bilbao, Gijón, Granada, Madrid, Reus, Sevilla & Valencia, Spain";
+const inCities = { ...index, jobs: [kw(30, "Java Developer", ["java"], { location: offices8, regions: ["GA", "PV", "AS", "AN", "MD", "CT", "VC"] }),
+  kw(31, "Java Engineer", ["java"], { location: "Madrid, Castellana 85; Malaga, South Building; Sevilla, Bluenet", regions: ["MD", "AN"] }),
+  kw(32, "Java Architect", ["java"], { location: "Alcalá de Guadaíra, Sevilla, Spain", regions: ["AN"] }),
+  kw(33, "Java Tester", ["java"], { location: "Barcelona, Spain; Madrid, Spain", regions: ["CT", "MD"] })] };
+const placesFor = async (args) => { const { structuredContent: out } = await run("find_jobs", { query: "java", ...args }, { jobs: inCities });
+  return Object.fromEntries(flatJobs(out).map((j) => [j.title, [j.asked_city && `${j.asked_city} +${j.other_places}`,
+    textMessage([j], 1).split("\n")[3].replace(/^\S+, /, "")]])); };
+const [sevilla, madrid, anywhere] = [await placesFor({ location: "Sevilla", compact: true }), await placesFor({ location: "Madrid" }), await placesFor({})];
+report("the city asked for goes first in a posting with several, in the compact answer too",
+  sevilla["Java Developer"]?.join() === "Sevilla +7,Sevilla y 7 más" && sevilla["Java Engineer"]?.join() === "Sevilla +2,Sevilla y 2 más" &&
+  madrid["Java Developer"]?.[1] === "Madrid y 7 más" && madrid["Java Tester"]?.[1] === "Madrid y 1 más", JSON.stringify({ sevilla, madrid }));
+report("a town and its province are one place, and with no city asked nothing changes",
+  sevilla["Java Architect"]?.join() === ",Alcalá de Guadaíra, Sevilla, España" && Object.values(anywhere).every(([city]) => !city) &&
+  anywhere["Java Tester"][1] === "Barcelona, España y 1 más", JSON.stringify({ sevilla, anywhere }));
+const atSite = (n, ats, more = {}) => kw(n, `Java Developer ${n}`, ["java"], { id: `${ats}:kw:${n}`, ats, ...more });
+const withAccounts = { ...index, jobs: [atSite(40, "greenhouse"), atSite(41, "workday"), atSite(42, "successfactors"), atSite(43, "avature"),
+  atSite(44, "jsonapi", { id: "jsonapi:revolut:44" })] };
+const accounts = async (args, jobs = withAccounts) => (await run("find_jobs", { query: "java", ...args }, { jobs })).structuredContent;
+const [all5, noAccount, asBefore] = [await accounts({}), await accounts({ no_account: true, compact: true }), await accounts({ no_account: false })];
+report("no_account leaves out the sites that ask for an account and says how many", noAccount.matches === 2 &&
+  noAccount.left_out_needing_account === 3 && flatJobs(noAccount).map((j) => j.id).sort().join() === "greenhouse:kw:40,jsonapi:revolut:44" &&
+  /\n\nHe dejado fuera 3 que piden una cuenta en su portal\.\n\nResponde/.test(noAccount.message), JSON.stringify(noAccount));
+report("without no_account nothing is left out or counted", all5.matches === 5 && asBefore.matches === 5 &&
+  [all5, asBefore].every((out) => !("left_out_needing_account" in out) && !/He dejado fuera/.test(out.message)) &&
+  flatJobs(all5).map((j) => j.id).join() === flatJobs(asBefore).map((j) => j.id).join(), all5.matches);
+const etlAccounts = (await run("find_jobs", { role: "etl developer", no_account: true }, { jobs: { ...withAccounts,
+  jobs: [kw(45, "ETL Developer", [], { id: "workday:kw:45", ats: "workday" }), kw(46, "Data Engineer", [])] } })).structuredContent;
+report("a role found only behind an account is not swapped for another role", etlAccounts.matches === 0 &&
+  etlAccounts.left_out_needing_account === 1 && !etlAccounts.filters.role_instead_of, JSON.stringify(etlAccounts.filters));
+const onlyAccounts = await accounts({ no_account: true }, { ...withAccounts, jobs: withAccounts.jobs.slice(1, 4) });
+report("when every match needs an account it says so and asks before including them", onlyAccounts.matches === 0 &&
+  onlyAccounts.left_out_needing_account === 3 && onlyAccounts.no_match.retry_with.no_account === false &&
+  /asks for an account/.test(onlyAccounts.no_match.reason), JSON.stringify(onlyAccounts.no_match));
 const recien = (await run("find_jobs", { query: "recién titulado" }, { jobs: { ...withKeywords,
   jobs: [kw(7, "Graduate Program 2027", []), ...withKeywords.jobs] } })).structuredContent;
 report("recién titulado finds graduate postings", recien.jobs.some((j) => j.title === "Graduate Program 2027"),
@@ -1474,6 +1531,8 @@ BOARDS["https://careers.allianz.com/job/94498"] = phenomPage({ description: "<p>
   applyUrl: "https://career5.successfactors.eu/careers?company=AZGROUPPROD&career_job_req_id=94498" });
 
 const workable = await formIn("workable:exoticca:3C35D18DA3");
+report("workable: the answer with the form says a CAPTCHA may come up on Submit",
+  workable.board_notes?.notes.some((n) => /On Submit a CAPTCHA may come up/.test(n)), JSON.stringify(workable.board_notes));
 report("workable: fields with labels as options, right to work, pay and GDPR to the person",
   workable.form_source === "workable public API, read now" && byLabel(workable, /^First name$/).who === "agent" &&
   byLabel(workable, /Notice/).options.join() === "Available immediately,1 month" &&

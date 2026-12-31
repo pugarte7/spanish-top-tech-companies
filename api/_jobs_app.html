@@ -917,6 +917,8 @@ function label(key) {
 function locationText(job, full = false) {
   const clean = (job.location || "").replace(/(?:,\s*\d{4,5})?\s*\+(\d+) more(?:&hellip;?|…)/gi, " +$1");
   if (full) return clean;
+  // The city the search asked for, when the posting lists others too.
+  if (job.asked_city) return job.asked_city + " +" + job.other_places;
   const places = clean.split(";").map(s => s.trim()).filter(s => s && !/^remote$/i.test(s));
   if (!places.length) return "";
   const first = places.find(s => /\b(Spain|España|Madrid|Barcelona)\b/i.test(s)) || places[0];
@@ -1261,6 +1263,8 @@ function emptyMessage() {
     "All matching jobs were already excluded.");
   if (info.retry_with?.include_older) return t("Solo hay coincidencias de hace más de 90 días. Pide verlas en el chat si te interesan.",
     "Only jobs over 90 days old match. Ask in chat to include them.");
+  if (info.retry_with?.no_account === false) return t("Todas las que encajan piden una cuenta en su portal. Pide verlas en el chat si te interesan.",
+    "Every match needs an account on its site. Ask in chat to include them.");
   if (info.missing_data?.length) return t("Faltan datos para comprobar todos tus requisitos. Revisa los filtros en el chat.",
     "There isn’t enough data to verify your requirements. Review the filters in chat.");
   if (info.company_known) return t("Hoy no tenemos ofertas de esa empresa. Consulta su portal de empleo.",
@@ -1318,7 +1322,13 @@ function render() {
   const missing = !comparing && output.unavailable > 0 && (output.unavailable === 1
     ? t("1 oferta ya no está disponible","1 job is no longer available")
     : number(output.unavailable) + t(" ofertas ya no están disponibles"," jobs are no longer available"));
-  const summary = [!comparing && count, missing, salaries.length && hint].filter(Boolean).join(" · ");
+  // Some searches bring postings that only come close to what was asked.
+  const full = comparing ? undefined : output.matches_in_full;
+  const meets = full === 0 ? t("Ninguna cumple todo lo que pides","None meets everything you asked for")
+    : full > 0 && number(full) + (full === 1 ? t(" cumple"," meets") : t(" cumplen"," meet")) + t(" todo lo que pides"," everything you asked for");
+  const apart = !comparing && output.left_out_needing_account > 0 &&
+    number(output.left_out_needing_account) + t(" sin mostrar por pedir cuenta"," left out for needing an account");
+  const summary = [!comparing && count, meets, apart, missing, salaries.length && hint].filter(Boolean).join(" · ");
   const heading = controls => `<div class="heading"><div><h1>${title}</h1><p class="summary">${summary}</p></div>${controls}</div>`;
   if (comparing) {
     view.innerHTML = heading(`<button id="compare">${icon("back")}${t("Volver","Back")}</button>`) +

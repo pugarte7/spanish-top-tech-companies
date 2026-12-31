@@ -84,7 +84,7 @@ export function searchArguments(input, properties) {
 const choice = (...values) => ({ type: "string", enum: values });
 const alwaysShown = ["id", "company", "title", "rank", "older_than_90_days", "long_open", "board_last_read_at",
   "location_match", "workplace_conflict", "match", "salary_match", "min_salary_checked_against", "salary_sort_eur",
-  "salary_basis", "account_required", "manual_step", "often_asks"];
+  "salary_basis", "account_required", "manual_step", "often_asks", "missing_terms", "asked_city", "other_places"];
 const outputFields = [...alwaysShown, "url", "location", "workplace", "posted_at", "first_seen", "salary", "salary_context",
   "role", "roles", "seniority", "years_asked", "keywords", "matched_terms", "matched_in_keywords", "also_posted_as",
   "conditions", "conditions_source", "age_days", "age_source", "workplace_source", "ats", "department", "location_classes", "slug", "tier"];
@@ -102,6 +102,7 @@ export const extraFilters = {
   schedule: choice("full_time", "part_time"),
   visa_sponsorship: choice("yes", "no"),
   max_office_days: { type: "integer", minimum: 0, maximum: 7, description: "Maximum weekly office days. Unknown schedules are excluded." },
+  no_account: { type: "boolean", description: "Leave out the postings whose site makes the person sign in or usually asks for an account. Only when they ask for it, never on your own. left_out_needing_account counts them." },
   sort_by: { ...choice("relevance", "newest", "salary"),
     description: "Salary sorts published annual EUR base minima first, then ceilings, then role estimates from at least two people at the company. Newest uses publication dates." },
   diversify: { type: "boolean", description: "In relevance order, spread equally relevant results across employers. Defaults to true for relevance." },
@@ -125,7 +126,7 @@ export function constraints(args, index, compile, brands, profile) {
     if (args[k] !== undefined && schema.enum && !schema.enum.includes(args[k]))
       throw invalid(k, k + " must be one of " + schema.enum.join(", "));
   }
-  for (const key of ["compact", "diversify", "include_first_seen", "include_older"])
+  for (const key of ["compact", "diversify", "include_first_seen", "include_older", "no_account"])
     if (args[key] !== undefined && typeof args[key] !== "boolean") throw invalid(key, key + " must be boolean");
   const sort = args.sort_by ?? "relevance";
   if (args.diversify && sort !== "relevance") throw invalid("diversify", "diversify requires relevance order");
@@ -171,7 +172,7 @@ export function constraints(args, index, compile, brands, profile) {
     return match;
   }
   return { test, evidence, filters, fields, sort, diversify: sort === "relevance" && args.diversify !== false,
-    defaultAgeLimit: days === undefined && !args.include_older, includeFirstSeen: args.include_first_seen === true };
+    noAccount: args.no_account === true, defaultAgeLimit: days === undefined && !args.include_older, includeFirstSeen: args.include_first_seen === true };
 }
 
 // find_jobs' results by company, each company once with its postings under
