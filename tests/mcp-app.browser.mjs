@@ -167,6 +167,43 @@ try {
   await app.locator("#undo").click();
   await app.locator('#job[data-index="0"]').waitFor();
   assert.deepEqual(await messages(),[]);
+
+  // Like and dislike are two buttons of the card, and the one behind has them out of reach.
+  const focused = () => app.locator("body").evaluate(() => document.activeElement.id);
+  assert.deepEqual(await job.locator(".choices button").evaluateAll(all => all.map(b => [b.id, b.getAttribute("aria-label"), b.title])),
+    [["skip","Pasar","Pasar"],["choose","Guardar","Guardar"]]);
+  assert.equal(await app.locator("#job-next[inert] .choices button").count(),2);
+  // From the keyboard there is no flight, and the focus stays on the same button of the next card.
+  const press = async (control, key, index) => {
+    await app.locator(control).press(key);
+    assert.equal(await job.getAttribute("data-index"),index);
+  };
+  await press("#choose","Enter","1");
+  assert.equal(await focused(),"choose");
+  await press("#skip"," ","2");
+  assert.equal(await focused(),"skip");
+  await press("#undo","Enter","1");
+  assert.equal(await focused(),"undo");
+  await press("#undo","Enter","0");
+  assert.equal(await app.locator("#undo").count(),0);
+  assert.equal(await focused(),"skip");
+  // Enter held down stays on the card that follows.
+  await app.locator("#choose").focus();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  assert.equal(await job.getAttribute("data-index"),"1");
+  await press("#undo","Enter","0");
+  // Three quick presses choose three cards, though the first ones are still leaving.
+  const heart = await app.locator("#choose").boundingBox();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.click(heart.x + heart.width/2,heart.y + heart.height/2);
+    await page.waitForTimeout(60);
+  }
+  await app.locator('#job[data-index="3"]').waitFor();
+  assert.equal(await app.locator("#review strong").textContent(),"3");
+  for (const index of ["2","1","0"]) await press("#undo","Enter",index);
+  assert.equal(await app.locator("#review").count(),0);
   await app.locator(".sort select").selectOption("salary");
   assert.equal(await job.locator("h2").textContent(),"Developer");
   await app.locator("#paid").click();
@@ -177,7 +214,8 @@ try {
   assert.equal(await job.locator(".range").count(),0);
   // A review opened during the last card's exit must include that pick.
   await app.locator("#review").evaluate(button => {
-    button.ownerDocument.querySelector("#choose").click();
+    // detail 1 is a mouse or a finger. A key's click has 0, and with it the card does not fly.
+    button.ownerDocument.querySelector("#choose").dispatchEvent(new MouseEvent("click",{bubbles:true,detail:1}));
     button.click();
   });
   assert.equal(await rows.count(),3);
@@ -234,6 +272,7 @@ try {
   // A shortlist can span review pages, filter changes and more than three jobs.
   await app.locator("#paid").click();
   assert.equal(await app.locator("#layout, .row, input[data-index]").count(),0);
+  assert.deepEqual(await job.locator(".choices button").evaluateAll(all => all.map(b => b.getAttribute("aria-label"))),["Pass","Save"]);
   await mark();
   assert.equal(await job.count(),0);
   await app.locator("#review").click();
@@ -555,6 +594,12 @@ try {
   assert.equal(previewCalls,1);
   assert.equal(await web.locator("article:not([inert])").count(),1);
   assert.equal(asked.at(-1).sort_by,"newest");
+  // The card and its buttons are in sight without scrolling.
+  for (const [width,height] of [[1440,900],[390,844],[320,640]]) {
+    await web.setViewportSize({width,height});
+    const button = await web.locator("#choose").boundingBox(), card = await web.locator("#job").boundingBox();
+    assert(button.y + button.height <= height && button.y + button.height < card.y + card.height,`${width}x${height}`);
+  }
 
   // A person with no MCP: the search comes in the address, and what they saved outlives the next one.
   await web.setViewportSize({width:320,height:640});

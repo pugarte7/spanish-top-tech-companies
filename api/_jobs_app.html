@@ -200,17 +200,19 @@ header { min-height:53px; padding-bottom:12px; border-bottom:1px solid var(--lin
 .walk progress::-webkit-progress-value { background:var(--ink); border-radius:4px; }
 .walk progress::-moz-progress-bar { background:var(--ink); }
 .feed-main { overflow:hidden; padding:8px 12px 26px; margin:0 -12px; touch-action:pan-y pinch-zoom; }
-.pack { position:relative; isolation:isolate; container-type:inline-size; }
+.pack { position:relative; isolation:isolate; container-type:inline-size; display:grid; grid-template-columns:minmax(0,1fr); }
 /* The next two cards wait behind, the first one already drawn, and come forward as the top one goes. */
 #job { z-index:1; }
-#job-next, .third { position:absolute !important; inset:0; transform-origin:50% 100%; pointer-events:none; }
+.pack > article { grid-area:1 / 1; }
+#job-next, .third { transform-origin:50% 100%; pointer-events:none; }
+.third { position:absolute; inset:0; }
 #job-next { transform:translate3d(0,8px,0) scale(.94); }
 @media (prefers-reduced-motion:reduce) { #job-next { transform:none; } } /* the top one fades and it is there */
 .third { z-index:-1; background:var(--paper); border:1px solid var(--line); border-radius:25px;
   transform:translate3d(0,16px,0) scale(.88); transition:opacity 200ms ease-out; @starting-style { opacity:0; } }
-:is(#job,#job-next) { display:flex; flex-direction:column; justify-content:space-between; gap:18px; position:relative;
-  border:1px solid var(--line); background:var(--paper); border-radius:25px; padding:clamp(16px,6cqi,30px);
-  min-height:clamp(374px,calc(276px + 39cqi),450px); box-shadow:0 6px 16px -10px #16121b24,0 1px 3px #241f1806;
+:is(#job,#job-next) { display:flex; flex-direction:column; justify-content:space-between; gap:15px; position:relative;
+  border:1px solid var(--line); background:var(--paper); border-radius:25px; padding:clamp(16px,6cqi,28px);
+  min-height:clamp(392px,calc(212px + 63cqi),500px); box-shadow:0 6px 16px -10px #16121b24,0 1px 3px #241f1806;
   cursor:grab; touch-action:pan-y pinch-zoom; user-select:none; -webkit-user-select:none; transform-origin:50% 92%; }
 #job.drag { cursor:grabbing; }
 :is(#job,#job-next) a, :is(#job,#job-next) button { touch-action:pan-y pinch-zoom; -webkit-user-drag:none; }
@@ -239,10 +241,13 @@ header { min-height:53px; padding-bottom:12px; border-bottom:1px solid var(--lin
 :is(#job-tags,#next-tags) span { max-width:calc(100% - 48px); text-overflow:ellipsis; overflow:hidden; }
 :is(#job-tags,#next-tags):hover b { box-shadow:inset 0 0 0 1px; }
 :is(#job,#job-next) .checks { margin:0; font-size:13px; }
-.job-foot { justify-content:space-between; align-items:flex-end; padding-top:18px; border-top:1px solid var(--line); }
+.job-foot { justify-content:space-between; align-items:flex-end; padding-top:15px; border-top:1px solid var(--line); }
 .job-foot .pay, .sheet-body .pay { width:auto; text-align:left; font:665 clamp(18px,5.7cqi,30px)/1.18 InterTight,system-ui,sans-serif;
   letter-spacing:-.028em; margin-top:3px; }
 .job-foot .track, .sheet-body .track { display:none; }
+.job-foot > div { min-width:0; }
+/* As wide as the card, since the words of «Ver más» are lower. */
+.job-foot .company-pay small { width:max-content; max-width:88cqi; }
 .company-pay small { display:block; color:var(--grey); font:500 13px/1.35 DMSans,system-ui,sans-serif; letter-spacing:-.01em; }
 :is(#job-more,#next-more) { gap:5px; min-height:44px; padding:0; margin:-8px 0; border:none; background:none; border-radius:4px;
   font-size:14px; font-weight:600; color:var(--blue); }
@@ -252,16 +257,31 @@ header { min-height:53px; padding-bottom:12px; border-bottom:1px solid var(--lin
   font-size:21px; font-weight:650; letter-spacing:-.02em; padding:7px 14px; border-radius:14px; pointer-events:none; opacity:0; }
 [data-say=left] { right:6%; color:var(--stop); }
 [data-say=right] { left:6%; }
-.choices { display:grid; grid-template-columns:1fr 48px 1fr; align-items:center; gap:12px; max-width:436px; margin:6px auto 0; }
-.choices button { min-height:52px; gap:9px; font-size:16px; font-weight:620; letter-spacing:-.02em; border-radius:50px; }
-#choose { background:var(--ink); color:var(--paper); border-color:var(--ink); }
-#choose:hover { opacity:.9; }
-#choose svg { width:20px; height:20px; }
-#undo { padding:0; min-height:48px; border-radius:50%; }
-#undo:disabled { opacity:.45; }
-#undo svg { width:21px; height:21px; transform:translateY(-2px); }
-#skip svg { width:23px; height:23px; color:var(--stop); }
-.how { text-align:center; font-size:14px; letter-spacing:-.015em; margin:12px auto 0; text-wrap:balance; }
+/* Like and dislike: two keys with a side below, which sink under the finger. */
+.choices { display:flex; justify-content:center; gap:48px; }
+.choices button { position:relative; display:block; width:80px; height:66px; min-height:0; padding:0; border:none; border-radius:22px;
+  background:none; -webkit-tap-highlight-color:transparent; }
+.choices button::before { content:""; position:absolute; inset:12px 0 0; border-radius:22px; background:var(--side); }
+.choices button:active:enabled { transform:none; }
+.key { position:relative; display:grid; place-items:center; height:60px; border-radius:22px; background:var(--face);
+  transition:transform 160ms cubic-bezier(0.23,1,0.32,1); }
+.key svg { width:32px; height:32px; stroke-width:3; }
+.like svg { fill:currentColor; stroke-width:1; }
+.pass { --face:var(--paper); --side:var(--line); color:var(--stop); }
+.pass .key { box-shadow:inset 0 0 0 1px var(--line); }
+.like { --face:var(--blue); --side:color-mix(in srgb,var(--blue) 62%,#000); color:var(--paper); }
+@media (hover:hover) and (pointer:fine) { .choices button:hover .key { transform:translateY(-2px); } }
+.choices button:active .key { transform:translateY(4px); transition-duration:100ms; }
+.below { display:grid; place-items:center; min-height:44px; }
+#undo { gap:7px; padding:0 14px; min-height:44px; border:none; background:none; color:var(--grey); font-size:14px; font-weight:600; }
+#undo:hover { color:var(--ink); }
+#undo svg { width:18px; height:18px; transform:translateY(-1px); }
+@media (prefers-reduced-motion:reduce) {
+  .key { transition:none; }
+  .choices button:hover .key, .choices button:active .key { transform:none; }
+  .choices button:active .key { filter:brightness(.88); }
+}
+.how { text-align:center; font-size:14px; letter-spacing:-.015em; text-wrap:balance; }
 body:has(#job-extra[open]) { overflow:hidden; }
 #job-extra { background:var(--paper); color:var(--ink); width:min(510px,94%); max-height:92dvh; border:none;
   border-radius:24px; padding:0; box-shadow:0 20px 70px #0002; }
@@ -299,9 +319,6 @@ body:has(#job-extra[open]) { overflow:hidden; }
   .deck-mode .summary { font-size:13px; }
   .walk { gap:5px; }
   .walk progress { height:4px; }
-  .choices { gap:9px; grid-template-columns:1fr 45px 1fr; }
-  .choices button { padding:0 6px; gap:6px; }
-  #undo { min-height:45px; }
   .how { font-size:13px; }
   .offer { grid-template-columns:48px minmax(0,1fr); gap:0 12px; padding:16px 14px 6px; }
   .offer img { width:48px; height:48px; align-self:start; }
@@ -312,6 +329,7 @@ body:has(#job-extra[open]) { overflow:hidden; }
   .sheet-body { padding:18px 19px calc(22px + env(safe-area-inset-bottom)); }
 }
 @media(max-width:435px) {
+  .deck-mode .summary span { display:none; } /* it takes a second line, and pushes the card down */
   #review svg { display:none; }
   #review { padding:0 8px 0 13px; gap:6px; }
   .deck-mode .heading { margin-top:14px; }
@@ -320,25 +338,25 @@ body:has(#job-extra[open]) { overflow:hidden; }
   .brand { font-size:13px; }
   header { padding-bottom:8px; min-height:45px; }
   .brand img { width:30px; height:30px; }
-  .deck-mode .heading { margin:11px 0; }
-  .choices button { min-height:46px; }
+  .deck-mode .heading { margin:10px 0; }
   .feed-main { padding-top:6px; padding-bottom:23px; }
   .deck-mode .summary { font-size:12px; }
   .heading { gap:6px; }
-  .choices { gap:6px; }
-  .choices button { font-size:15px; }
   .sheet-body .tags span { padding:6px 8px; }
 }
 @container (max-width:370px) {
-  :is(#job,#job-next) { padding:clamp(15px,5.2cqi,19px); gap:15px; border-radius:22px; }
+  :is(#job,#job-next) { padding:clamp(15px,5.2cqi,19px); gap:13px; border-radius:22px; }
   .emblem { width:34px; height:34px; font-size:20px; }
   .meta { gap:8px 14px; }
-  .job-foot { padding-top:15px; }
+  .job-foot { padding-top:13px; }
+  .job-facts div { position:absolute; clip-path:inset(50%); } /* no room, and the chips speak for themselves */
   :is(#job-tags,#next-tags) { gap:4px; }
   :is(#job-tags,#next-tags) span, :is(#job-tags,#next-tags) b { padding:6px; }
 }
 @container (max-width:327px) {
-  :is(#job,#job-next) { padding:15px; }
+  :is(#job,#job-next) { padding:15px; gap:11px; }
+  .choices button { width:76px; height:60px; }
+  .key { height:54px; }
   .employer { gap:7px; }
   .emblem { width:30px; height:30px; font-size:18px; }
   .employer strong { font-size:16px; }
@@ -616,7 +634,7 @@ let motion, gesture;
 const passed = new Set(), moves = [];
 Object.assign(paths,{
   chain:"M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19",
-  bookmark:"M5 5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-4.5L5 21Z",
+  heart:"M12 20.5C5.5 15.6 2.5 12.2 2.5 8.4a5 5 0 0 1 9.5-2.2 5 5 0 0 1 9.5 2.2c0 3.8-3 7.2-9.5 12.1Z",
   info:"M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v5m0-9v.4",
   undo:"M9 5l-5 5 5 5m-5-5h10a6 6 0 0 1 0 12h-2",
   pin:"M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
@@ -647,6 +665,7 @@ function drawJob(j, id = "job") {
   const stamp = posted && new Date(j.posted_at).toLocaleDateString(t("es-ES","en-GB"),{
     day:"numeric",month:"short",timeZone:"UTC" });
   const next = id === "job-next", part = next ? "next" : "job";
+  const key = (id,look,name,words) => `<button id="${next ? "next-" + id : id}" class="${look}" aria-label="${words}" title="${words}"><span class="key">${icon(name)}</span></button>`;
   return `<article id="${id}" ${next ? 'inert aria-hidden="true"' : `data-index="${j.index}"`}>
       <div class="employer">
         <span class="emblem" aria-hidden="true">${esc(Array.from(j.company||"•")[0])}</span>
@@ -668,6 +687,10 @@ function drawJob(j, id = "job") {
         <button id="${part}-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="job-extra">
           ${t("Ver más","Show more")}${icon("info")}
         </button>
+      </div>
+      <div class="choices">
+        ${key("skip","pass","close",t("Pasar","Pass"))}
+        ${key("choose","like","heart",t("Guardar","Save"))}
       </div>
       ${next ? "" : `<span aria-hidden="true" data-say="right">${t("Guardar","Save")}</span>
       <span aria-hidden="true" data-say="left">${t("Pasar","Pass")}</span>`}
@@ -748,23 +771,18 @@ function showDeck(filtered,top) {
   const available = filtered.filter(j=>!handedOff.has(j.id));
   const remaining = available.filter(j=>!passed.has(j.id) && !selected.has(j.id));
   const j = remaining[0], count = available.length;
-  const undo = t("Deshacer","Undo");
-  const undoButton = `<button id="undo" aria-label="${undo}" title="${undo}" ${moves.length?"":"disabled"}>${icon("undo")}</button>`;
+  const undoButton = moves.length ? `<button id="undo">${icon("undo")}${t("Deshacer","Undo")}</button>` : "";
   const at = count - remaining.length + 1;
   const progress = j ? `<div class="walk"><span><b>${at}</b> / ${count}</span>
     <progress max="${count}" value="${at}" aria-label="${t("Progreso","Progress")}"></progress></div>` : "";
   const c = j ? `<div class="feed-main"><div class="pack">${drawJob(j)}${remaining[1] ? drawJob(remaining[1],"job-next") : ""}
     ${remaining[2] ? `<div class="third"></div>` : ""}</div></div><dialog id="job-extra" aria-labelledby="job-title"></dialog>
-  <div class="choices">
-    <button id="skip">${icon("close")}${t("Pasar","Pass")}</button>
-    ${undoButton}
-    <button id="choose" class="primary">${icon("bookmark")}${t("Guardar","Save")}</button>
-  </div>` : `<div class="end"><h2>${t("Has terminado esta tanda","You’ve reached the end")}</h2>
+  <div class="below">${undoButton || `<p class="how">${t("El corazón guarda, la cruz pasa y también puedes deslizar.",
+    "The heart saves, the cross passes, and you can swipe too.")}</p>`}</div>` : `<div class="end"><h2>${t("Has terminado esta tanda","You’ve reached the end")}</h2>
     <p>${selected.size?t("Abre tus guardadas para revisar las ofertas.","Open your saved jobs to review your selection."):t("Prueba otros filtros o pide más ofertas en el chat.","Try other filters or ask for more jobs in chat.")}</p>
-    <div class="actions">${moves.length?undoButton:""}${filtered.some(x=>passed.has(x.id))?`<button id="again">${t("Volver a ver las descartadas","Show skipped jobs")}</button>`:""}
+    <div class="actions">${undoButton}${filtered.some(x=>passed.has(x.id))?`<button id="again">${t("Volver a ver las descartadas","Show skipped jobs")}</button>`:""}
     </div></div>`;
-  view.innerHTML = top(progress) + c + (j ?
-    `<p class="how">${t("Desliza a la izquierda para pasar o a la derecha para guardar.","Swipe left to pass or right to save.")}</p>` : "");
+  view.innerHTML = top(progress) + c;
   if (!j) return;
   const el = view.querySelector("#job");
   el.querySelector("a")?.setAttribute("draggable","false");
@@ -788,26 +806,47 @@ function showDeck(filtered,top) {
     if (hadFocus) (view.querySelector(dir>0?"#choose":"#skip") || document.querySelector("#review, #again, #undo"))?.focus({preventScroll:true});
   }});
 }
-function rewind() {
+function rewind(keyboard = false) {
   const record = moves.pop();
   if (!record) return;
   expanded = null;
   if (record.dir>0) { selected.delete(record.id); saveSelection(); }
   else passed.delete(record.id);
-  refresh("#undo:enabled, #skip");
-  gesture?.enter(record.dir);
+  const hadFocus = view.contains(document.activeElement);
+  render();
+  if (hadFocus) (view.querySelector("#undo") || view.querySelector("#skip"))?.focus({preventScroll:true});
+  if (!keyboard) gesture?.enter(record.dir);
 }
-function moveCard(dir) {
+/** With the keyboard the next card is there at once: whoever goes through many does not wait for each flight. */
+function moveCard(dir, keyboard = false) {
   if (!gesture || gesture.flying) return;
-  gesture.throw(dir);
+  gesture.throw(dir,{instant:keyboard});
 }
+// A quick hand presses again while the last card is still leaving. It is for the card behind,
+// whose buttons cannot be pressed yet, so the press is found by where it lands.
+let early = false;
+view.addEventListener("pointerdown",event=>{
+  early = false;
+  if (!gesture?.flying || event.button) return;
+  const button = [...view.querySelectorAll("#job-next .choices button")].find(b=>{
+    const r = b.getBoundingClientRect();
+    return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+  });
+  if (!button) return;
+  event.stopPropagation(); // or it would catch the card that leaves
+  early = true;
+  gesture.finish();
+  moveCard(button.id === "next-choose"?1:-1);
+},true);
 document.addEventListener("keydown",event=>{
+  // Enter held down on a button would go through every card.
+  if (event.repeat && event.target.closest(".choices")) return event.preventDefault();
   if (!gesture || view.querySelector("dialog[open]") || event.defaultPrevented || event.repeat || event.altKey || event.metaKey || event.ctrlKey ||
     event.target.closest("input,select,textarea,a,[contenteditable]")) return;
-  if ((event.key === "z" || event.key === "Z") && !gesture.flying) { event.preventDefault(); rewind(); return; }
+  if ((event.key === "z" || event.key === "Z") && !gesture.flying) { event.preventDefault(); rewind(true); return; }
   if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
     event.preventDefault();
-    moveCard(event.key === "ArrowRight"?1:-1);
+    moveCard(event.key === "ArrowRight"?1:-1,true);
   }
 });
 function betaOffer(n) {
@@ -1161,7 +1200,7 @@ function selectionButton() {
   const count = selected.size;
   if (!count || reviewing || comparing) return "";
   const label = t(`Continuar con las guardadas (${count})`,`Continue with your saved jobs (${count})`);
-  return `<button id="review" class="primary" aria-label="${label}">${icon("bookmark")}
+  return `<button id="review" class="primary" aria-label="${label}">${icon("heart")}
     <span>${t("Continuar","Continue")}</span><strong>${count}</strong></button>`;
 }
 let savedButton = "", savedCount = 0;
@@ -1267,7 +1306,7 @@ function render() {
   const topic = filters.query || filters.company || (filters.role || "").replaceAll("-", " ");
   const title = comparing ? t("Comparar ofertas","Compare jobs") : topic
     ? t("Ofertas de ","Jobs for ") + esc(topic) : t("Ofertas de empleo","Open jobs");
-  const count = jobs.length < output.matches ? t("En esta página, ","On this page, ") + jobs.length + t(" de "," of ") + number(output.matches) :
+  const count = jobs.length < output.matches ? `<span>${t("En esta página, ","On this page, ")}</span>` + jobs.length + t(" de "," of ") + number(output.matches) :
     jobs.length + (jobs.length === 1 ? t(" oferta"," job") : t(" ofertas"," jobs"));
   const shown = comparing ? picks() : jobs;
   const salaries = shown.filter(j => published(j.salary));
@@ -1345,11 +1384,12 @@ document.querySelector("main").addEventListener("click", async event => {
   const { mode:next, detail, remove } = button.dataset;
 
   if (button.id === "choose" || button.id === "skip") {
-    moveCard(button.id === "choose" ? 1 : -1);
+    const keyboard = !event.detail;
+    if (!early || keyboard) moveCard(button.id === "choose" ? 1 : -1, keyboard);
     return;
   }
   gesture?.finish();
-  if (button.id === "undo") { rewind(); return; }
+  if (button.id === "undo") { rewind(!event.detail); return; }
   if (button.id === "again") {
     expanded = null;
     for (const id of currentGroup) passed.delete(id);
@@ -1466,7 +1506,7 @@ if (!standalone && window.parent !== window) {
   window.addEventListener("message", receive);
   window.addEventListener("openai:set_globals", useOpenAI);
   send({ id:1, method:"ui/initialize", params:{
-    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.7.1" },
+    protocolVersion:"2026-01-26", appCapabilities:{}, appInfo:{ name:"job-explorer", version:"1.8.0" },
   } });
   useOpenAI();
 }
