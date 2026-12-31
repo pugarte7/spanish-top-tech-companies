@@ -14,20 +14,20 @@ button:active:enabled, .link:active { transform:scale(.97); }
 #search ~ .deck-mode .heading { margin-top:20px; }
 .empty { min-height:180px; text-wrap:balance; }
 .end .actions { justify-content:center; }
-.end #undo { flex:none; width:44px; min-height:44px; }
 
 .review-list ~ textarea { min-height:168px; line-height:1.45; }
 .review-list ~ .offer { margin-top:14px; }
 
 @media (max-width:620px) {
   #search { gap:6px; margin-top:12px; }
+  #search ~ .deck-mode .heading { margin-top:14px; }
   #search input { padding:0 11px; }
   #search button { width:46px; padding:0; }
   #search button span { display:none; }
 }
 /* A tap leaves :hover on, and the button would stay black. */
 @media (hover:none) {
-  .primary:enabled:hover:not(#choose) { color:var(--paper); background:var(--blue); border-color:var(--blue); }
+  .primary:enabled:hover { color:var(--paper); background:var(--blue); border-color:var(--blue); }
 }
 @media (prefers-reduced-motion:reduce) {
   button, .link { transition:none; }
