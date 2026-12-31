@@ -197,7 +197,8 @@ pauses the refresh until its "Refresh paused" issue is closed.
   `data/remote-boards-none.json` strikes a board off, which is where a
   recruiter's, an aggregator's or a referrals-only board goes, since its
   postings are other employers', and one whose adverts are not jobs (private
-  lessons, founder programmes). Nothing of these employers reaches
+  lessons, founder programmes). `boards.mjs` never guesses a struck board, so
+  a listed company's namesake goes there too. Nothing of these employers reaches
   `data.json` or a median.
 
 ## Site, README and MCP
