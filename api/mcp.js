@@ -35,7 +35,7 @@ import { after, appToken, capture, cut, event, origin, uuidv7 } from "./_track.j
 import { blank, isObject, whole } from "./_values.js";
 import { viterbitApplyUrl } from "./_viterbit.js";
 import { CLASSIFIED, KEYWORD_FORMS, KEYWORD_WORDS, PLACES, QUERY_KEYWORD, SENIORITIES, keywordsOf, levelAndRest, levelOfYears, norm,
-  officeDays, openApplication, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
+  askedCity, officeDays, openApplication, placeNames, plainWords, regionsOf, seniorityOf, titleRoles, townOf, workplaceEvidence, words } from "./_classify.js";
 import { BoardError, FORMS, question, splitId, unread } from "./_forms.js";
 
 export { flatJobs, openingTitle };
@@ -1144,7 +1144,7 @@ const lacked = (terms, { p, matched }) => terms.map((t) => t.term).filter((term)
   !(MAKERS.test(term) && MAKERS.test(p.title)));
 
 // One result as find_jobs returns it.
-function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount, lacks = [] }, also, withTerms) {
+function posting({ p, role, context, match, locationMatch, salaryMatch, matched, viaKeywords, basis, amount, lacks = [] }, also, withTerms, city = null) {
   const job = p.job;
   // Broad searches also include international postings. Label them after
   // ranking so lack of a location filter never changes eligibility or order.
@@ -1168,6 +1168,7 @@ function posting({ p, role, context, match, locationMatch, salaryMatch, matched,
     ...(withTerms ? { matched_terms: matched } : {}),
     ...(withTerms && viaKeywords.length ? { matched_in_keywords: viaKeywords } : {}),
     ...(lacks.length && { missing_terms: lacks }),
+    ...(city && askedCity(job.location, ...city)),
     also_posted_as: also.map((j) => ({ id: j.id, location: j.location ?? null, url: j.url })),
   };
 }
@@ -1509,8 +1510,10 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
   for (const { f } of results) f.lacks = lacked(terms, f);
   const full = results.filter(({ f }) => !f.lacks.length && f.locationMatch !== "region_fallback").length;
   const partly = !near && full < results.length;
+  // Madrid is read as its region, and whoever asks for it means the city.
+  const city = inCity ? [regionRead, inCity] : regionRead === "MD" ? ["MD", "Madrid"] : null;
   const ranked = (from, to) => results.slice(from, to)
-    .map(({ f, also }, i) => ({ rank: from + i + 1, ...posting(f, also, terms.length > 0) }));
+    .map(({ f, also }, i) => ({ rank: from + i + 1, ...posting(f, also, terms.length > 0, city) }));
   const jobs = ranked(start, start + page.length);
   // A query word no result matches: "software architect" under role software-engineer gave 344
   // Software Engineers through "software" alone, architects being solution architects (2026-11-13).

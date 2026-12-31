@@ -878,6 +878,8 @@ function label(key) {
 function locationText(job, full = false) {
   const clean = (job.location || "").replace(/(?:,\s*\d{4,5})?\s*\+(\d+) more(?:&hellip;?|…)/gi, " +$1");
   if (full) return clean;
+  // The city the search asked for, when the posting lists others too.
+  if (job.asked_city) return job.asked_city + " +" + job.other_places;
   const places = clean.split(";").map(s => s.trim()).filter(s => s && !/^remote$/i.test(s));
   if (!places.length) return "";
   const first = places.find(s => /\b(Spain|España|Madrid|Barcelona)\b/i.test(s)) || places[0];

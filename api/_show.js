@@ -53,7 +53,8 @@ const number = (n) => n.toLocaleString("es-ES", { useGrouping: "always" });
 
 const WORKPLACES = { remote: "Remoto", hybrid: "Híbrido", onsite: "Presencial" };
 const PLACES = { Spain: "España", ESP: "España", Europe: "Europa", Poland: "Polonia", Italy: "Italia", Germany: "Alemania", France: "Francia" };
-// The place in Spain when the posting names one, and how many more it lists.
+// The city the search asked for, else the place in Spain when the posting names one, and
+// how many more it lists.
 function place(job) {
   const bare = (s) => s.replace(/^remote[\s,-]+|[\s,-]+remote$/gi, "").replace(/\p{L}+/gu, (w) => PLACES[w] ?? w)
     .split(/,\s*/).filter((part, i, parts) => part !== parts[i - 1]).join(", ");
@@ -61,7 +62,8 @@ function place(job) {
   const first = all.find((s) => /\b(Spain|España|Madrid|Barcelona)\b/i.test(s)) ?? all[0];
   const mode = job.workplace_conflict ? "Modalidad por confirmar" : WORKPLACES[job.workplace];
   const name = first && line(bare(first), 40);
-  const where = name && all.length > 1 ? `${name} y ${all.length - 1} más` : name;
+  const where = job.asked_city ? `${job.asked_city} y ${job.other_places} más`
+    : name && all.length > 1 ? `${name} y ${all.length - 1} más` : name;
   return [mode, where].filter(Boolean).join(", ");
 }
 

@@ -122,6 +122,22 @@ const postalRegion = (text) => POSTAL[Number(/(?:^|[\s,])(\d{2})\d{3}(?=[\s,]|$)
 
 const PLACE_OF = new Map([...PLACES].reverse().map(([name, code, city]) => [name, { code, city: city !== null || TOWNS.has(name) }]));
 const LONGEST = Math.max(...[...TOWNS.keys(), ...PLACE_OF.keys()].map((name) => name.split(" ").length));
+
+// The cities one place lists: "Granada, Reus, Sevilla & Valencia, Spain", "Bilbao, Madrid,
+// Spain". Two cities of one region are a town and its province: "Alcalá de Guadaíra, Sevilla".
+function listed(place) {
+  const parts = place.split(/\s*[,&/|]\s*|\s+(?:y|e|o|u|and|or)\s+/i).filter(Boolean);
+  const cities = parts.map((part) => PLACE_OF.get(plainWords(part))).map((at) => at?.city ? at.code : null);
+  return new Set(cities.filter(Boolean)).size > 1 ? parts.slice(0, cities.findLastIndex(Boolean) + 1) : [place];
+}
+// The city a search asked for, for a posting that lists others too, and how many: a chat
+// shows one place, and it has to be that one. Nothing when the posting names only one.
+export function askedCity(location, code, city) {
+  const names = placeNames(code, city);
+  const all = String(location ?? "").split(";").map((s) => s.trim()).filter((s) => s && !/^remote$/i.test(s)).flatMap(listed);
+  const others = all.filter((place) => !names.some((n) => ` ${plainWords(place)} `.includes(` ${n} `))).length;
+  return others && others < all.length ? { asked_city: city, other_places: others } : {};
+}
 const SPAIN = /^(?:spain|espana|espanya|espagne|spanien|spagna|espanha|esp|es)$/;
 // Every other country in English and Spanish. Granada is Grenada's Spanish name.
 const COUNTRIES = new Set(["uk", "usa", "us", "england", "scotland", "wales", "venezuela", "bolivia", "czech republic", "turkey"]);
