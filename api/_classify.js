@@ -613,7 +613,7 @@ export function workplaceAsked(text) {
 // A figure with no euro sign ("Banda salarial: 20-21k", "retribución inicial de
 // 32.000,00") counts only where its own sentence names the pay in Spanish: an
 // English "salary range: 120k-150k" may be in dollars.
-const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s'’]\d{3})+(?:[.,]\d{2}(?!\d))?|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}|\d{1,4}(?:[.,]\d{1,2})?)`;
+const EUR_AMOUNT = String.raw`(\d{1,3}(?:[.,\s'’]\d{3})+(?:[.,]\d{2}(?!\d))?|\d{2,3}(?:[.,]\d)?\s?k|\d{5,6}(?:[.,]\d{2}(?!\d))?|\d{1,4}(?:[.,]\d{1,2})?)`;
 const EUR_SIGN = String.raw`(?:€|eur\b|euros?\b)`;
 const PAY_WORD = /\b(?:salario|salarial|salary|salaries|sueldo|retribucion|retribuzione|remuneracion|remuneration|compensation|pay|brutos?|bruts?|gross|lorda|ral|ote|banda|range|rango)\b/;
 const NOT_PAY = /\b(?:ingresos|revenue|revenues|facturacion|turnover|proyectos?|projects?|presupuesto|budget|million|millones|billion|inversion|funding|ronda)\b/;
@@ -651,8 +651,8 @@ const PAY_BARE = /(?<![\d.,])(\d{2,3}[.,'’]\d{3}(?:[.,]\d{2})?|\d{2,3}(?:[.,]\
 function euros(raw) {
   const t = raw.toLowerCase().replace(/\s/g, "");
   if (t.endsWith("k")) return Math.round(Number(t.slice(0, -1).replace(",", ".")) * 1000);
-  // "12,50" is cents; "1.500" and "35,000" are thousands, whose cents ("40.000,00") are dropped.
-  if (/^\d+[.,]\d{1,2}$/.test(t)) return Number(t.replace(",", "."));
+  // "12,50" is cents; "1.500" and "35,000" are thousands, whose cents ("40.000,00", "17652,68") are dropped.
+  if (/^\d{1,4}[.,]\d{1,2}$/.test(t)) return Number(t.replace(",", "."));
   return Number(t.replace(/[.,]\d{2}$/, "").replace(/[.,'’]/g, ""));
 }
 export function payAsked(text) {
@@ -680,7 +680,7 @@ export function payAsked(text) {
     const variable = /\b(?:ote|on target)\b/.test(norm(after.slice(0, 30))) || VARIABLE.test(before.slice(-60));
     // "up to 75K€" is a ceiling, "desde 30.000€" a floor.
     const bound = min === max ? (/\b(?:up to|hasta|maximo|max|max of)$/.test(before) ? "max"
-      : /\b(?:from|desde|a partir de|starting at|min|minimo|al menos(?: de)?|at least)$/.test(before) ? "min" : null) : null;
+      : /\b(?:from|desde|a partir de|start(?:s|ing) at|min|minimo|al menos(?: de)?|at least)$/.test(before) ? "min" : null) : null;
     const low = bound === "max" ? null : min, high = bound === "min" ? null : max;
     const key = `${low}-${high}-${period}`, seen = found.get(key);
     found.set(key, { min: low, max: high, period, variable, spain: Boolean(country) || Boolean(seen?.spain),

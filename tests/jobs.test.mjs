@@ -1714,6 +1714,9 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["El rango de salario fijo se sitúa entre 25000.-€ y 39.100.-€", eur(25000, 39100)],
     ["Annual Gross Salary Range : Min. 28,000€ - Max. 37,000€", eur(28000, 37000)],
     ["Between 27.000€ & 40.000€ fixed salary", eur(27000, 40000)],
+    ["Salario: 17652,68€ b/a", eur(17652, 17652)],
+    ["Salario: 17652,68€ b/a por 40H (15.446,10 € b/a por 35 horas)", null],
+    ["The salary range for this role starts at 30,000€ base salary", eur(30000, null)],
     ["Salario SBA: 32.000€ B.A. - 35.000€ B.A. (consultar)", eur(32000, 35000)],
     ["The base salary range for this position is between 47'000 EUR and 78'000 EUR", eur(47000, 78000)],
     // A project or a budget in another sentence says nothing of the figure.
