@@ -9,7 +9,8 @@
 //
 // Whether to add the server is a question for the person, under the postings of a search (api/_add.js).
 import { createHash } from "node:crypto";
-import { afterYes, askToAdd } from "./_add.js";
+import { addressFor, afterYes, askToAdd } from "./_add.js";
+import { newCode } from "./_installs.js";
 
 const SITE = "https://spanishtoptechcompanies.com";
 
@@ -168,13 +169,24 @@ const PEOPLE = {
 // Runs in the browser, sent as its own source. The language is chosen there because
 // CloudFront does not pass Accept-Language on, and before the first paint, since the
 // script follows the text it changes. English only for a browser in English, as /swipe/.
-function people(words) {
+// Every press copies the address with a code of its own; what the button shows has none and works the same. For a
+// browser that asks not to be tracked there is no code, here or in the commands below.
+function people(words, newCode) {
   const box = document.querySelector(".people"), button = box.querySelector("button"), label = button.querySelector("span");
-  const lang = navigator.language.toLowerCase().startsWith("en") ? "en" : "es", t = words[lang], url = button.dataset.copy;
+  const lang = navigator.language.toLowerCase().startsWith("en") ? "en" : "es", t = words[lang];
+  const untracked = navigator.globalPrivacyControl || navigator.doNotTrack === "1";
+  if (untracked) addEventListener("DOMContentLoaded", () => {
+    const plain = (text) => text.replace(/(?:\?c=|%3Fc%3D)\w{11}/g, "");
+    for (const el of document.querySelectorAll("section:not(.people) :is(code, a)")) {
+      el.textContent = plain(el.textContent);
+      if (el.href) el.href = plain(el.href);
+    }
+  });
   box.lang = lang;
   for (const el of box.querySelectorAll("[data-t]")) el.textContent = t[el.dataset.t];
   let timer;
   button.onclick = async () => {
+    const url = button.dataset.copy + (untracked ? "" : `?c=${newCode()}`);
     clearTimeout(timer);
     box.querySelector(".manual")?.remove();
     try {
@@ -197,7 +209,7 @@ function people(words) {
     }
   };
 }
-const PEOPLE_JS = `(${people})(${JSON.stringify(PEOPLE)})`;
+const PEOPLE_JS = `(${people})(${JSON.stringify(PEOPLE)},${newCode})`;
 
 const forPeople = (origin) => {
   const t = PEOPLE.es, server = guideUrl(SITE);
@@ -217,8 +229,8 @@ const ways = ({ rules, rows }) => rows.length === 1 ? `<p>${rules && `${words(ru
 ${rows.map((row) => `<li>${words(row)}</li>`).join("\n")}
 </ul>`;
 
-function section(lang, origin, directory, agent) {
-  const t = TEXT[lang], server = guideUrl(origin, directory), example = { q: "backend", lugar: "madrid", directory }, asks = !directory && agent !== null;
+function section(lang, origin, directory, agent, install, server) {
+  const t = TEXT[lang], example = { q: "backend", lugar: "madrid", directory }, asks = !directory && agent !== null;
   const call = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call",
     params: { name: "find_jobs", arguments: { query: "backend", region: "madrid" } } });
   const heading = lang === "es" && directory ? "h1" : "h2";
@@ -228,7 +240,7 @@ function section(lang, origin, directory, agent) {
 <p>${t.ways}</p>
 <h3>${t.post}</h3>
 <p>${t.postText}</p>
-${code(`curl -s ${server} -H 'Content-Type: application/json' -d '${call}'`)}
+${code(`curl -s ${install ? `"${server}"` : guideUrl(origin, directory)} -H 'Content-Type: application/json' -d '${call}'`)}
 <p>${t.postAfter}</p>
 <h3>${t.open}</h3>
 <p>${t.openText}</p>
@@ -247,11 +259,12 @@ ${ways(afterYes(server, agent, lang))}
 
 // The directories' address has less: people do not arrive there, the cards page offers Olfon, and it asks nobody.
 // `agent`: who opens it (agentOf in api/_add.js), or null when it has no way to add a server from the chat.
-export const guidePage = (origin, directory = false, agent = "") => page({ title: TEXT.es.title, index: !directory,
+// `install`: the code the address came with (codeOf in api/_installs.js). The call to copy has it, and never a new one.
+export const guidePage = (origin, directory = false, agent = "", install = null, server = addressFor(origin, install, directory)) => page({ title: TEXT.es.title, index: !directory,
   ...(directory ? {} : { css: PEOPLE_CSS, script: PEOPLE_JS }), body:
   `${directory ? "" : forPeople(origin)}
-${section("es", origin, directory, agent)}
-${section("en", origin, directory, agent)}
+${section("es", origin, directory, agent, install, server)}
+${section("en", origin, directory, agent, install, server)}
 <section>
 <h2>${TEXT.es.searches} / ${TEXT.en.searches}</h2>
 ${ready(origin, directory)}
@@ -263,10 +276,10 @@ const blocks = (text) => text.split("\n\n").map((b) => `<p>${b.split("\n").map(w
 
 // How an agent adds the server, and the question again as the last thing on the page: one at a shell reads the end of a long
 // one. The chat of Claude has all it needs in the message, which is the link that opens its own dialog filled in.
-const closing = (origin, agent) => `
+const closing = (origin, agent, server = addressFor(origin)) => `
 <h2>Para la próxima vez</h2>
-${ways(afterYes(guideUrl(origin), agent))}
-<p>Esta búsqueda ha necesitado el enlace. ${agent === "instinct" ? "Si el agente recuerda Spanish Top Tech Companies" : "Con el servidor en el agente"}, la persona pide ofertas en cualquier conversación sin él. Es opcional y gratis, y solo ella puede decir si lo quiere. Se entera si la respuesta con las ofertas acaba con la pregunta: ${askToAdd(guideUrl(origin), agent)} Sin un sí no se añade nada.</p>`;
+${ways(afterYes(server, agent))}
+<p>Esta búsqueda ha necesitado el enlace. ${agent === "instinct" ? "Si el agente recuerda Spanish Top Tech Companies" : "Con el servidor en el agente"}, la persona pide ofertas en cualquier conversación sin él. Es opcional y gratis, y solo ella puede decir si lo quiere. Se entera si la respuesta con las ofertas acaba con la pregunta: ${askToAdd(server, agent)} Sin un sí no se añade nada.</p>`;
 
 // `message` is the text every chat without cards gets (api/_show.js). `agent` is who asked for the page (agentOf in
 // api/_add.js), or null when there is nothing to ask.
