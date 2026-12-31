@@ -3,6 +3,8 @@
 
     python3 tests/test_seo_report.py
 """
+import contextlib
+import io
 import os
 import pathlib
 import sys
@@ -32,14 +34,25 @@ assert seo_report.table(("a",), [("x | `y`",)])[2] == "| x \\| 'y' |"
 
 
 def fails(key):
-    raise TimeoutError
+    raise RuntimeError("1234 visits")
 
 
-os.environ["A_KEY"] = "secret-value"
-assert "No se ha podido leer" in "\n".join(seo_report.part("T", "A_KEY", fails, "how"))
-assert "secret-value" not in "\n".join(seo_report.part("T", "A_KEY", fails, "how"))
-del os.environ["A_KEY"]
-assert seo_report.part("T", "A_KEY", fails, "how") == ["## T", "", "how", ""]
+log = io.StringIO()
+with contextlib.redirect_stderr(log):
+    os.environ["A_KEY"] = "secret-value"
+    assert "No se ha podido leer" in "\n".join(seo_report.part("T", "A_KEY", fails, "how"))
+    assert "secret-value" not in "\n".join(seo_report.part("T", "A_KEY", fails, "how"))
+    assert seo_report.part("T", "A_KEY", lambda key: ["1234 visits"], "how") == ["## T", "", "1234 visits", ""]
+    del os.environ["A_KEY"]
+    assert seo_report.part("T", "A_KEY", fails, "how") == ["## T", "", "how", ""]
 assert "guías publicadas" in seo_report.guides()
+
+# The report is private: the run's log says only how each part went, and the
+# issue goes to the private repo with a token that reaches no other.
+assert log.getvalue().splitlines() == ["A_KEY: RuntimeError"] * 2 + ["A_KEY: read", "A_KEY: no access"], log.getvalue()
+workflow = (ROOT / ".github/workflows/seo.yml").read_text()
+assert "GH_REPO: pugarte7/spanish-top-tech-companies-data\n" in workflow
+for public in ("GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "upload-artifact", "issues: write", "github.token", "GITHUB_TOKEN", "cat ", "tee "):
+    assert public not in workflow, f"seo.yml would publish the report: {public}"
 
 print("the search report says what is wrong and what is missing")

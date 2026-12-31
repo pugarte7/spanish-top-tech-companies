@@ -338,11 +338,12 @@ pauses the refresh until its "Refresh paused" issue is closed.
   one guide's two files, passes the rules and CI, and is not a draft. Two a
   week at most. Anything else stays open with a comment that says why. A
   draft is never published.
-- `seo.yml` (Mondays) opens an issue with the week's search report
-  (`scripts/seo_report.py`): whether search engines and assistants can read
-  the site, visits and copies of the MCP's address by page (secret
-  `POSTHOG_PERSONAL_API_KEY`, `query:read`) and Google searches with no page
-  of their own (`ops/search-console.sh`). The issue is public: counts only.
+- `seo.yml` (Mondays) opens an issue in the private repo with the week's
+  search report (`scripts/seo_report.py`): whether search engines and
+  assistants can read the site, visits and copies of the MCP's address by page
+  (secret `POSTHOG_PERSONAL_API_KEY`, `query:read`) and Google searches with
+  no page of their own (`ops/search-console.sh`). Nothing of it goes in this
+  repo, nor in the run's log or summary, which are public.
 - `visibility.yml` (Mondays) asks NiubiGEO, a paid outside service, how often AI
   assistants name the site, and keeps the report as an artifact. It does
   nothing without the secret `NIUBIGEO_API_KEY`.
