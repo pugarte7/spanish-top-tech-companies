@@ -1736,11 +1736,9 @@ report("rippling: standard fields, the employer's questions with their text, AI 
   byLabel(rippling, /used AI/).category === "bot-check" && byLabel(rippling, /self-identification/).who === "person" &&
   /Keep the servers up/.test(rippling.description.text) &&
   rippling.apply_url === `https://ats.rippling.com/chess/jobs/${RP_UUID}/apply`, rippling.questions);
-BOARDS["https://api.smartrecruiters.com/v1/companies/Mirantis/postings/744000159424229"] = json({
-  id: "744000159424229", name: "Platform Engineer", active: true,
-  applyUrl: "https://jobs.smartrecruiters.com/Mirantis/744000159424229-platform-engineer?oga=true",
-  location: { city: "Madrid", country: "es", fullLocation: "Madrid, Spain" },
-  jobAd: { sections: { jobDescription: { title: "Job Description", text: "<p>Run Kubernetes for customers.</p>" } } } });
+BOARDS["https://jobs.smartrecruiters.com/Mirantis/744000159424229"] = () => new Response('<h1 itemprop="title">Platform Engineer</h1>' +
+  '<spl-job-location formattedAddress="Madrid, Spain" workplaceType="remote"></spl-job-location>' +
+  '<div class="job-sections"><div><h2>Job Description</h2><p>Run Kubernetes for customers.</p></div></div><a id="st-apply">');
 const smart = await formOf("smartrecruiters:Mirantis:744000159424229");
 report("smartrecruiters: the posting, its apply URL, the board's standard steps and what agents found there",
   /not public/.test(smart.form_source) && smart.standard_steps === true && !smart.account_required &&
@@ -1748,7 +1746,7 @@ report("smartrecruiters: the posting, its apply URL, the board's standard steps 
   byLabel(smart, /Privacy/).who === "person" && smart.board_notes.notes.some((n) => /shadow/.test(n)) &&
   formAccess(smart).form_access === "standard" && formAccess(smart).form_read === false &&
   /Run Kubernetes/.test(smart.description.text) &&
-  smart.apply_url === "https://jobs.smartrecruiters.com/Mirantis/744000159424229-platform-engineer?oga=true", smart);
+  smart.apply_url === "https://jobs.smartrecruiters.com/Mirantis/744000159424229?oga=true", smart);
 const viaPhenom =await formIn("phenom:careers.roche.com/ROCHGLOBAL/global/en:202602-104409");
 report("phenom: a posting applied to on Workday reads as Workday, through the Phenom page",
   viaPhenom.account_required === true && /Phenom/.test(viaPhenom.form_source) &&
@@ -2027,7 +2025,7 @@ report("cornerstone: the requisition found through the site's own search, with t
   /Fly satellites at GMV/.test(gmv.description.text) && gmv.form_source.startsWith("Cornerstone"), gmv);
 const boardCalls = requests.filter((r) => !r.url.includes("/api/v1/"));
 report("boards are read on allow-listed HTTPS hosts only, without following redirects", boardCalls.length > 0 &&
-  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|opportunities\.bendingspoons\.com|api\.rippling\.com|api\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
+  boardCalls.every((r) => /^https:\/\/(boards-api\.greenhouse\.io|jobs(\.eu)?\.lever\.co|api(\.eu)?\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com|wd\d+\.myworkdaysite\.com|careers\.(roche|allianz|vueling|verisure)\.com|[a-z0-9-]+\.bamboohr\.com|opportunities\.bendingspoons\.com|api\.rippling\.com|jobs\.smartrecruiters\.com|[a-z0-9-]+\.pinpointhq\.com|careers\.infor\.com|careerhub\.qlik\.com|jobs\.nvidia\.com|[a-z]+\.eightfold\.ai|careers\.ey\.com|www\.amazon\.jobs|careers\.capgemini\.com|adevinta\.com|www\.porsche\.digital|careers\.factorial\.com|careers\.example\.com|careers\.ing\.com|careers\.axa\.com|jpmc\.fa\.oraclecloud\.com|gmv\.csod\.com|eu-fra\.api\.csod\.com)\//.test(r.url) &&
     // The exceptions: asking a Pinpoint, Eightfold or SuccessFactors board where it sends a page, without following it.
     (r.init.redirect === "error" || (r.init.redirect === "manual" && /\.pinpointhq\.com\/|\.eightfold\.ai\/|careers\.ey\.com\/|www\.porsche\.digital\/|careers\.axa\.com\//.test(r.url))) &&
     r.init.signal instanceof AbortSignal));
