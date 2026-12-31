@@ -753,6 +753,8 @@
   "smartrecruiters:unit44": {"name": "Unit44", "ats": "smartrecruiters", "board": "unit44", "via": "pay", "seen": "2026-12-19"},
   "smartrecruiters:wabtec": {"name": "Wabtec", "ats": "smartrecruiters", "board": "wabtec", "via": "pay", "seen": "2026-12-19"},
   "successfactors:career.idom.com": {"name": "IDOM", "ats": "successfactors", "board": "career.idom.com", "web": "https://www.idom.com", "via": "tech", "seen": "2026-12-22"},
+  "successfactors:empleo.navantia.es": {"name": "Navantia", "ats": "successfactors", "board": "empleo.navantia.es", "web": "https://www.navantia.es", "via": "hand", "seen": "2026-12-31"},
+  "successfactors:jobsearch.alstom.com": {"name": "Alstom", "ats": "successfactors", "board": "jobsearch.alstom.com", "web": "https://www.alstom.com", "via": "hand", "seen": "2026-12-31"},
   "talentclue:adamo/0d0be617a5b0578671c03ce5cae63a88": {"name": "Adamo", "ats": "talentclue", "board": "adamo/0d0be617a5b0578671c03ce5cae63a88", "web": "https://adamo.es", "via": "tech", "seen": "2026-12-22"},
   "talentclue:api/edec0fa84f82f1339c3f03f0674a9209": {"name": "Eurecat", "ats": "talentclue", "board": "api/edec0fa84f82f1339c3f03f0674a9209", "web": "https://www.eurecat.org", "via": "tech", "seen": "2026-12-22"},
   "talentclue:careers/a2c21c4c4ceb8925ac7898fa8496790d": {"name": "Orbik Cybersecurity", "ats": "talentclue", "board": "careers/a2c21c4c4ceb8925ac7898fa8496790d", "via": "tech", "seen": "2026-12-22"},
