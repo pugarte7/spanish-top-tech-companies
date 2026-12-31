@@ -699,9 +699,9 @@ export function payAsked(text) {
     if (country && country !== "spain" && country !== "espana") return;
     // After the figure only "OTE" itself: a total named there is the next figure's.
     const variable = /\b(?:ote|on target)\b/.test(norm(after.slice(0, 30))) || VARIABLE.test(before.slice(-60));
-    // "up to 75K€" is a ceiling, "desde 30.000€" a floor.
+    // "up to 75K€" is a ceiling, "desde 30.000€" a floor, and "55.000€ gross per year represents the starting point of the salary band".
     const bound = min === max ? (/\b(?:up to|hasta|maximo|max|max of)$/.test(before) ? "max"
-      : /\b(?:from|desde|a partir de|start(?:s|ing) at|min|minimo|al menos(?: de)?|at least)$/.test(before) ? "min" : null) : null;
+      : /\b(?:from|desde|a partir de|start(?:s|ing) at|min|minimo|al menos(?: de)?|at least)$/.test(before) || /\bstarting point of\b/.test(next) ? "min" : null) : null;
     const low = bound === "max" ? null : min, high = bound === "min" ? null : max;
     const key = `${low}-${high}-${period}`, seen = found.get(key);
     found.set(key, { min: low, max: high, period, variable, small, spain: Boolean(country) || Boolean(seen?.spain),

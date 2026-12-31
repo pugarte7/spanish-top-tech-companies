@@ -1726,6 +1726,7 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
     ["Salario: 17652,68€ b/a", eur(17652, 17652)],
     ["Salario: 17652,68€ b/a por 40H (15.446,10 € b/a por 35 horas)", null],
     ["The salary range for this role starts at 30,000€ base salary", eur(30000, null)],
+    ["The advertised salary for Madrid, Spain: 45,800 € gross per year represents the starting point of the salary band for this role", eur(45800, null)],
     ["Salario SBA: 32.000€ B.A. - 35.000€ B.A. (consultar)", eur(32000, 35000)],
     ["The base salary range for this position is between 47'000 EUR and 78'000 EUR", eur(47000, 78000)],
     ["Rango salarial: de 40.000 €/BA a 50.000€/BA", eur(40000, 50000)],
