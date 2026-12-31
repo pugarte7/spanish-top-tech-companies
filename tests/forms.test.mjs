@@ -150,6 +150,61 @@ function stateOf(form) {
   const typed = (out) => out.questions.every((q) => TYPES.test(q.type));
 
 
+  // Careers pages with no JobPosting (2026-12-31): open while the page names the posting, and how one applies there.
+  {
+    const host = "inventada.example", list = `https://${host}/careers`, own = `${list}/backend-engineer`;
+    const plain = async (html, { url = own, title = "Backend Engineer", ...job } = {}, more = {}) =>
+      FORMS.jsonld(site({ [url]: html, ...more }), `${host}/careers`, "0123456789ab", { url, title, company: "Inventada", ats: "jsonld", ...job });
+    const gone = /may have closed/;
+    const file = `<form><input type="text" name="q"></form><form><label for="n">Nombre *</label><input id="n" name="name">
+      <label>CV <input type="file" name="cv" required></label><input name="url"></form>`;
+    const withForm = await plain(`<h1>Backend Engineer</h1><p>Texto inventado.</p>${file}`);
+    assert.deepEqual([keys(withForm), withForm.apply_url, withForm.description, typed(withForm)],
+      [["name", "cv"], own, "Backend Engineer\nTexto inventado.", true], "the form with a file, without its honeypot");
+    const nameless = await plain(`<h1>Backend Engineer</h1><form><h3>Apply for this role.</h3><div><label>First Name<span>*</span></label>
+      <input type="text" placeholder="First Name"></div><div><label>Email<span>*</span></label><input type="email"></div></form>`);
+    assert.deepEqual(nameless.questions.map((q) => [q.key, q.type, q.required]), [["first_name", "text", true], ["email", "email", true]]);
+    const shared = await plain(`<script>const ROLES = [{ title: 'Backend Engineer' }]; /* Archived: { title: 'Data Analyst' } */</script>
+      <form><select name="position"><option>Open application</option></select><input type="file" name="cv"></form>`, { url: list });
+    assert.deepEqual([shared.questions[0].options, shared.questions[0].detail, shared.description],
+      [[], "Choose this posting: Backend Engineer", null], "a listing's shared form says which posting it is for");
+    await assert.rejects(plain(`<script>/* no */ const ROLES = []; /* Archived: { title: 'Data Analyst' } */</script>${file}`,
+      { url: list, title: "Data Analyst" }), gone, "named only in what the page comments out");
+    const sf = "https://career55.sapsf.eu/career?career_ns=job_listing&company=inventada&career_job_req_id=9";
+    const account = await plain(`<h1>Backend Engineer</h1><a href="${sf.replaceAll("&", "&amp;")}">Learn more</a>`, {},
+      { [sf]: '<div class="joqReqDescription">Texto en SAP.</div>' });
+    assert.deepEqual([account.account_required, account.apply_url, account.description], [true, sf, "Texto en SAP."]);
+    const mail = (to) => plain(`<h1>Backend Engineer</h1><p>Texto.</p><a href="mailto:${to}?subject=Candidatura%20a%20Backend%20Engineer">Escribe</a>`);
+    assert.match((await mail("talento@inventada.example")).questions[0].label, /by email to talento@inventada\.example with the subject "Candidatura a Backend Engineer"/);
+    const none = await mail("talento@otra.example");
+    assert.deepEqual([none.questions[0].type, /otra\.example/.test(JSON.stringify(none)), /open url in the browser/.test(none.source)], ["unread", false, true],
+      "another domain's address is not the company's");
+    for (const [why, html, job] of [["the page names another posting", `<h1>Frontend Engineer</h1>${file}`],
+      ["the page says it closed", `<h1>Backend Engineer</h1><p>Esta oferta ya no está disponible.</p>${file}`],
+      ["the form is closed", "<h1>Backend Engineer</h1><p>Sorry… This form is closed to new submissions.</p>"],
+      ["a page that carried a JobPosting when it was crawled", `<h1>Backend Engineer</h1>${file}`, { posted_at: "2026-12-01" }]])
+      await assert.rejects(plain(html, job), gone, why);
+    await assert.rejects(plain(404), gone);
+    ok("jsonld pages with no JobPosting: their form, SuccessFactors, an email or the browser; closed when the page no longer names the posting");
+  }
+
+  // hiberus: its button links the Talent Clue offer, with or without the language, or the form itself, or nothing.
+  {
+    const url = "https://www.hiberus.com/unete/ofertas-de-empleo/x", tc = "https://hiberus.talentclue.com";
+    const form = "/es/node/add/cv/job/7/company/8/9?clicked_button=apply_manually";
+    const apply = '<form id="cv-node-form"><label for="edit-name">Nombre</label><input type="text" id="edit-name" name="field_cv_name[und][0][value]"></form>';
+    const button = (href) => `<a class="c-button"${href ? ` href="${href}"` : ""}> <span>Inscribirse a la oferta</span> </a>`;
+    const hiberus = (html) => read("jsonapi", "jsonapi:hiberus-es:1", url, site({ [url]: html, [`${tc}/es/node/7/9`]: `<a href="${form}">Aplicar</a>`, [tc + form]: apply }), "Hiberus");
+    for (const href of [`${tc}/node/7/9`, `${tc}/es/node/7/9`, tc + form]) {
+      const out = await hiberus(button(href));
+      assert.deepEqual([out.apply_url, keys(out)], [tc + form, ["name"]], href);
+    }
+    const bare = await hiberus(button(null));
+    assert.deepEqual([bare.apply_url, bare.questions[0].type], [url, "unread"]);
+    await assert.rejects(hiberus("<h1>Oferta</h1>"), /may have closed/);
+    ok("hiberus: the three links of its button; one with no link goes to the browser, a page with no button is closed");
+  }
+
   // Taleo: the posting's text from initialHistory; the account first.
   const turl = "https://eulen.taleo.net/careersection/eul_career_site/jobdetail.ftl?job=260006XU&lang=es";
   const taleo = await read("taleo", "taleo:eulen.taleo.net/eul_career_site/8170431885:260006XU", turl, site({ [turl]: page("taleo-eulen.html") }));

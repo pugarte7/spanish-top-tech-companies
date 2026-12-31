@@ -22,8 +22,9 @@ export function formAround(html, marker) {
  * without for= since the previous field, the placeholder, or the name. Required:
  * the attribute, aria-required, `requiredClass` (TalentForJobs' "obl"), or a
  * trailing asterisk in the label, the placeholder or a select's first option.
+ * A field with neither name nor id is left out, or with `unnamed` keyed by its label (Sapira's).
  */
-export function formFields(K, form, { requiredClass = null } = {}) {
+export function formFields(K, form, { requiredClass = null, unnamed = false } = {}) {
   const text = (html) => K.htmlText(String(html ?? "").replace(/<(input|select|textarea)\b[\s\S]*?(<\/\1>|>)/gi, " "));
   const forLabels = new Map();
   for (const m of form.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/gi)) {
@@ -40,8 +41,9 @@ export function formFields(K, form, { requiredClass = null } = {}) {
     last = m.index + tag.length;
     const inputType = kind === "input" ? (attr(tag, "type") ?? "text").toLowerCase() : kind;
     if (FIELD_SKIP.test(inputType)) continue;
-    const id = attr(tag, "id"), key = (attr(tag, "name") ?? id ?? "").replace(/\[\]$/, "");
-    if (!key) continue;
+    const id = attr(tag, "id");
+    let key = (attr(tag, "name") ?? id ?? "").replace(/\[\]$/, "");
+    if (!key && !unnamed) continue;
     let options = [], required = has(tag, "required") || attr(tag, "aria-required") === "true" ||
       Boolean(requiredClass && (attr(tag, "class") ?? "").split(/\s+/).includes(requiredClass));
     if (kind === "select") {
@@ -61,6 +63,8 @@ export function formFields(K, form, { requiredClass = null } = {}) {
     let label = (id && forLabels.get(id)) || around || before || placeholder || attr(tag, "aria-label") || key.replace(/[-_]+/g, " ");
     if (/\*\s*:?\s*$/.test(label) || /\*\s*$/.test(placeholder)) required = true;
     label = label.replace(/\s*\*?\s*:?\s*\*?\s*$/, "").trim() || key;
+    key ||= label.toLowerCase().replace(/[^\p{L}\d]+/gu, "_").replace(/^_|_$/g, "");
+    if (!key) continue;
     const type = kind === "textarea" ? "textarea" : kind === "select" ? (has(tag, "multiple") ? "multiselect" : "select") : INPUT_TYPES[inputType] ?? "text";
     const prev = out.get(key);
     if (prev && (type === "select" || type === "checkbox")) {      // a radio group, or a checkbox group sent as name[]
