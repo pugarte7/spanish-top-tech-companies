@@ -1,8 +1,19 @@
+<p align="right"><b>useful? <a href="https://github.com/pugarte7/spanish-top-tech-companies">give it a star</a></b> &nbsp;<a href="https://github.com/pugarte7/spanish-top-tech-companies"><picture><source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/img/star-up-dark.svg"><source media="(max-width: 767px)" srcset="docs/img/star-up-light.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/img/star-corner-dark.svg"><img alt="star with an arrow pointing up" height="42" src="docs/img/star-corner-light.svg"></picture></a><br><sub>the ☆ button, top right of the repo, next to fork.</sub></p>
+
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/header-stc-dark.png"><img alt="spanish top tech companies" width="100%" src="docs/img/header-stc-light.png"></picture></p>
 
 <p align="center">find tech jobs in spain with your agent.</p>
 
 <p align="center"><a href="https://spanishtoptechcompanies.com/en/">spanishtoptechcompanies.com</a> &nbsp;·&nbsp; <a href="./README.md">es</a> / <b>en</b></p>
+
+<p align="center">
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies"><img alt="github stars" src="https://img.shields.io/github/stars/pugarte7/spanish-top-tech-companies?style=flat&amp;logo=github&amp;label=stars&amp;color=0000f2"></a>
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="number of commits" src="https://img.shields.io/github/commit-activity/t/pugarte7/spanish-top-tech-companies?style=flat&amp;label=commits&amp;color=0000f2"></a>
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies/commits/main"><img alt="last commit" src="https://img.shields.io/github/last-commit/pugarte7/spanish-top-tech-companies?style=flat&amp;color=0000f2"></a>
+  <a href="https://github.com/pugarte7/spanish-top-tech-companies/actions/workflows/ci.yml?query=branch%3Amain"><img alt="test status" src="https://img.shields.io/github/actions/workflow/status/pugarte7/spanish-top-tech-companies/ci.yml?style=flat&amp;branch=main&amp;label=tests"></a>
+  <a href="LICENSE"><img alt="mit licence" src="https://img.shields.io/badge/license-MIT-0000f2?style=flat"></a>
+  <a href="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies"><img alt="glama score" src="https://glama.ai/mcp/servers/pugarte7/spanish-top-tech-companies/badges/score.svg"></a>
+</p>
 
 ## connect
 
