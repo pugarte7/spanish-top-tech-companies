@@ -2417,14 +2417,6 @@ const JSONAPI = {
     if (/AwsWafIntegration|awsWafCookieDomainList/.test(page)) return refusedBy("careers.ibm.com", 202, job.url);
     return avatureForm(env, "careers.ibm.com", external, { ...job, url });
   } },
-  "plexus-tech-es": { hosts: ["www.plexus.es"], read: async (env, external, job) => {
-    const { page, refused } = await ownPage(env, job.url);
-    if (refused) return refused;
-    const form = formAround(page, /<form\b[^>]*class="wpcf7-form/);
-    if (!form) throw new BoardError("the board no longer takes applications for this posting; it may have closed");
-    return { apply_url: job.url, captcha: pageCaptcha(form), description: null, questions: htmlFormQuestions(form),
-             source: "Plexus Tech's posting page and its own form, read now" };
-  } },
   automattic: { hosts: ["automattic.com"], read: async (env, external, job) => {
     const { page, refused } = await ownPage(env, job.url);
     if (refused) return refused;
