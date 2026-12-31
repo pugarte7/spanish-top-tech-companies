@@ -436,7 +436,10 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   names a technology and no job ("Kubernetes Specialist", "SOC L2") is read
   by the last rules, only when no other rule read it. Engineering that is not
   software (`HARDWARE_ONLY`: railways, chassis, radar, commissioning) is never
-  `software-engineer` unless the title names code too. A region is read per
+  `software-engineer` unless the title names code too. The last rule takes any
+  other "engineer" for a software one, so a field that builds none (painting,
+  procurement, traffic, "Applications Engineer") goes in `OTHER_FIELD`, and a
+  title with no field in it ("Product Engineer") keeps the label. A region is read per
   office: the town from INE's list, then the city or region named, then a code
   such as "B" or "MD", only where the office says Spain. A country after the
   city wins ("Córdoba, Argentina"), and a town whose name is also a city abroad
