@@ -107,8 +107,9 @@ function warnings(job, median) {
 // api/_add.js), for whoever has only the link, and `ad` closes it with Olfon's line.
 // The directories' address passes none: they allow no advertising, and the cards'
 // page carries it too.
-// `full` is how many of the matches meet everything asked, when some only come close.
-export function textMessage(jobs, matches, { full = matches, ad = false, cards = null, ask = null, filters = null } = {}) {
+// `full` is how many of the matches meet everything asked, when some only come close, and
+// `needAccount` how many a person who wants no accounts is not shown.
+export function textMessage(jobs, matches, { full = matches, needAccount = 0, ad = false, cards = null, ask = null, filters = null } = {}) {
   const shown = [...jobs].sort((a, b) => a.rank - b.rank).slice(0, PER_MESSAGE);
   const [first, last] = [shown[0].rank, shown.at(-1).rank];
   const total = number(matches);
@@ -131,7 +132,9 @@ export function textMessage(jobs, matches, { full = matches, ad = false, cards =
     return [`${job.rank}. ${line(job.company, 60)}: ${line(job.title, 110)}`,
       place(job), own || median, warnings(job, median), job.url].filter(Boolean).join("\n");
   });
+  const left = needAccount > 0 && first === 1 && (needAccount === 1 ? "He dejado fuera 1 que pide una cuenta en su portal."
+    : `He dejado fuera ${number(needAccount)} que piden una cuenta en su portal.`);
   const closing = matches === 1 ? "¿Te interesa? Responde 1."
     : "Responde con el número de las que te interesen." + (last < matches ? " Si quieres ver más, pídemelas." : "");
-  return [instead, ...opening, ...postings, closing, ask, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
+  return [instead, ...opening, ...postings, left, closing, ask, ad && offer(shown.length).es].filter(Boolean).join("\n\n");
 }

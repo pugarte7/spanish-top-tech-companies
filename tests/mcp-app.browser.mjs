@@ -302,6 +302,10 @@ try {
   await show({ matches:1, companies:[{ company:"Example", postings:[{ id:"ashby:example:2", rank:1, title:"Developer",
     location:"A Coruña, Bilbao, Madrid, Sevilla & Valencia, Spain", asked_city:"Sevilla", other_places:4 }] }] });
   await app.getByText("Sevilla +4").waitFor();
+  await show({ matches:78, left_out_needing_account:23, companies:[cmo] });
+  await app.getByText(/ · 23 left out for needing an account$/).waitFor();
+  await noJobs({ retry_with:{ no_account:false } });
+  await app.getByText(/needs an account on its site/).waitFor();
   await show({ matches:1, companies:[{ company:"Example", postings:[{ id:"bad id", title:"Invalid" }] }] });
   await app.getByText(/Unable to show jobs/).waitFor();
   assert.equal(await app.locator("#job, .row, #prepare, #layout").count(),0);
