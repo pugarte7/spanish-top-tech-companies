@@ -23,6 +23,7 @@
 // ChatGPT, only in Business, Enterprise and Edu: https://help.openai.com/en/articles/12584461
 // The Gemini app, only on the web, in English and in the US: https://support.google.com/gemini/answer/17209137
 // The chat of Grok, with a form that no link opens filled in: https://grok.com/connectors
+import { newCode } from "./_installs.js";
 import { META, paramsOf } from "./_protocol.js";
 
 const NAME = "tech-pay-spain";
@@ -31,18 +32,18 @@ const CLIENT_INFO = `${META}clientInfo`;
 const code = (text) => `\`${text}\``;
 const say = (lang) => (spanish, english) => (lang === "en" ? english : spanish);
 
-// Who it is and what it does after a yes.
+// Who it is and what it does after a yes. The address goes between quotes in a command: zsh takes its "?" for a file name.
 const WAYS = {
-  "claude-code": (url) => ["Claude Code", code(`claude mcp add --transport http --scope user ${NAME} ${url}`)],
-  codex: (url) => ["Codex", code(`codex mcp add ${NAME} --url ${url}`)],
-  opencode: (url) => ["opencode", code(`opencode mcp add ${NAME} --global --url ${url}`)],
+  "claude-code": (url) => ["Claude Code", code(`claude mcp add --transport http --scope user ${NAME} "${url}"`)],
+  codex: (url) => ["Codex", code(`codex mcp add ${NAME} --url "${url}"`)],
+  opencode: (url) => ["opencode", code(`opencode mcp add ${NAME} --global --url "${url}"`)],
   cursor: (url, t) => ["Cursor", `${code(`"${NAME}": {"url": "${url}"}`)} ${t("en", "in")} ${code("mcpServers")}, ${code("~/.cursor/mcp.json")}`],
-  "gemini-cli": (url) => ["Gemini CLI", code(`gemini mcp add --scope user --transport http ${NAME} ${url}`)],
-  antigravity: (url, t) => ["Antigravity", `${code(`agy mcp add ${NAME} ${url}`)}, ${t("o", "or")} ${code(`"${NAME}": {"serverUrl": "${url}"}`)} ${t("en", "in")} ${code("mcpServers")}, ${code("~/.gemini/config/mcp_config.json")}`],
-  copilot: (url) => ["Copilot CLI", code(`copilot mcp add --transport http ${NAME} ${url}`)],
+  "gemini-cli": (url) => ["Gemini CLI", code(`gemini mcp add --scope user --transport http ${NAME} "${url}"`)],
+  antigravity: (url, t) => ["Antigravity", `${code(`agy mcp add ${NAME} "${url}"`)}, ${t("o", "or")} ${code(`"${NAME}": {"serverUrl": "${url}"}`)} ${t("en", "in")} ${code("mcpServers")}, ${code("~/.gemini/config/mcp_config.json")}`],
+  copilot: (url) => ["Copilot CLI", code(`copilot mcp add --transport http ${NAME} "${url}"`)],
   vscode: (url, t) => ["VS Code", `${code(`code --add-mcp '{"name":"${NAME}","type":"http","url":"${url}"}'`)}${t(", y la persona acepta su aviso de confianza", ", and the person accepts its trust notice")}`],
   hermes: (url, t) => ["Hermes", `${t("su herramienta", "its tool")} ${code("manage_connections")}, ${t("con", "with")} ${code("install")} ${t("y", "and")} ${code(`{"name":"${NAME}","mcp":true,"url":"${url}"}`)}, ${t("o", "or")} ${code(`${NAME}: {url: "${url}"}`)} ${t("en", "in")} ${code("mcp_servers")}, ${code("~/.hermes/config.yaml")}, ${t("y", "and")} ${code("/reload mcp")}`],
-  grok: (url) => ["Grok Build", code(`grok mcp add --transport http ${NAME} ${url}`)],
+  grok: (url) => ["Grok Build", code(`grok mcp add --transport http ${NAME} "${url}"`)],
   muse: (url, t) => ["Muse", t(`un conector personalizado para ${url}, sin clave`, `a custom connector for ${url}, with no key`)],
 };
 
@@ -76,6 +77,9 @@ export function askedThrough(headers, session, msg) {
   return byHand ? agentOf(headers["user-agent"]) : null;
 }
 
+/** The address to add: with the code it came with, or a new one. The directories' has none, as every address written down. */
+export const addressFor = (origin, install, directory) => directory ? `${origin}/api/mcp/directory` : `${origin}/mcp?c=${install ?? newCode()}`;
+
 // Claude's own dialog to add a server, filled in. The person reads it and confirms, or not.
 export const connectUrl = (server) =>
   `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=${encodeURIComponent(TITLE)}&connectorUrl=${encodeURIComponent(server)}`;
@@ -95,14 +99,16 @@ export function askToAdd(server, agent, lang) {
 /** What the agent does after a yes: `rules` for all, and `rows` with one line for each, or only its own when the request says
  * who it is. `server` is the address to add. */
 export function afterYes(server, agent, lang) {
-  const t = say(lang), { origin } = new URL(server), search = `${origin}/api/jobs?q=backend&lugar=madrid`;
+  const t = say(lang), { origin, pathname, search: coded } = new URL(server), plain = origin + pathname, search = `${origin}/api/jobs?q=backend&lugar=madrid`;
   const memory = t(`guarda en su memoria que las ofertas tech de España se buscan en ${search}, con el puesto en q y el sitio en lugar. No instala nada, y no dice que lo haya hecho.`,
     `it saves in its memory that tech jobs in Spain are searched at ${search}, with the role in q and the place in lugar. It installs nothing, and does not say it has.`);
   const chat = t(`este enlace abre su ventana ya rellena, y la persona confirma: ${connectUrl(server)}`, `this link opens its dialog filled in, and the person confirms: ${connectUrl(server)}`);
   if (agent === "instinct") return { rules: "", rows: [`Instinct: ${memory}`] };
-  if (agent === "claude") return { rules: "", rows: [`Claude: ${chat}`] };
-  const rules = t(`Tras un sí, lo hace el agente, sin que la persona copie, edite ni busque nada. Vale para todas sus carpetas, y los demás servidores se quedan como están. Su lista de servidores, como ${code("claude mcp list")}, dice si está. Después cuenta en una línea si ya funciona o si será desde la próxima sesión, que es lo normal. Si ${server} ya está en la lista, no hay nada que preguntar ni que cambiar. Tras un no, no se vuelve a preguntar.`,
-    `After a yes, the agent does it, with nothing for the person to copy, edit or look for. It is for all their folders, and the other servers stay as they are. Its list of servers, such as ${code("claude mcp list")}, says whether it is there. Then it tells them in one line whether it works now or from the next session, which is the usual. With ${server} already in the list, there is nothing to ask and nothing to change. After a no, it is not asked again.`);
+  const counts = coded && t(" Lo que la dirección lleva detrás de «?» es la fecha y un código al azar, solo para contar cuántas instalaciones se usan. Sin eso funciona igual.",
+    ` What the address has after "?" is the date and a random code, only to count how many installs are in use. Without it, it works the same.`);
+  if (agent === "claude") return { rules: "", rows: [`Claude: ${chat}.${counts}`] };
+  const rules = t(`Tras un sí, lo hace el agente, sin que la persona copie, edite ni busque nada. Vale para todas sus carpetas, y los demás servidores se quedan como están. Su lista de servidores, como ${code("claude mcp list")}, dice si está. Después cuenta en una línea si ya funciona o si será desde la próxima sesión, que es lo normal. Si ${plain} ya está en la lista, con algo detrás o sin nada, no hay nada que preguntar ni que cambiar. Tras un no, no se vuelve a preguntar.${counts}`,
+    `After a yes, the agent does it, with nothing for the person to copy, edit or look for. It is for all their folders, and the other servers stay as they are. Its list of servers, such as ${code("claude mcp list")}, says whether it is there. Then it tells them in one line whether it works now or from the next session, which is the usual. With ${plain} already in the list, with something after it or nothing, there is nothing to ask and nothing to change. After a no, it is not asked again.${counts}`);
   const row = (key) => WAYS[key](server, t).join(": ");
   if (WAYS[agent]) return { rules, rows: [row(agent)] };
   return { rules, rows: [...Object.keys(WAYS).map(row),
@@ -114,8 +120,8 @@ export function afterYes(server, agent, lang) {
 
 /** The same for an agent that reads JSON: `ask` goes in the message, `offer` in show_as, since some write their own message and
  * read only that, and `add_server` has how it is done. */
-export function addServer(origin, agent) {
-  const server = `${origin}/mcp`, { rules, rows } = afterYes(server, agent, "en");
+export function addServer(origin, agent, install) {
+  const server = addressFor(origin, install), { rules, rows } = afterYes(server, agent, "en");
   const what = agent === "instinct" ? `If the agent remembers ${TITLE}, the person asks for jobs next time without it. That is optional and free.`
     : "With the server in the agent, the person asks for jobs in any conversation without it. That is optional, free and takes no key.";
   return { ask: askToAdd(server, agent),

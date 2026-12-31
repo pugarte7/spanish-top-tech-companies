@@ -7,11 +7,19 @@ import assert from "node:assert/strict";
 const endpoint = "https://spanishtoptechcompanies.com/mcp";
 const root = "https://stc.test";
 const browser = await (process.argv[2] === "webkit" ? webkit : chromium).launch();
-const errors = [];
+const errors = [], seen = new Set();
+// Every press gives the address a code of its own (api/_installs.js), never the same one twice.
+function coded(url, address) {
+  const { searchParams } = new URL(url), code = searchParams.get("c");
+  assert.match(code, /^[a-km-np-z2-9]{11}$/);
+  assert(!seen.has(code), "the same code twice");
+  seen.add(code);
+  assert.equal(url, address + (address.includes("?") ? "&" : "?") + "c=" + code);
+}
 async function selected(page, url) {
   const field = page.locator("#conectar .manual textarea");
   assert(await field.isVisible());
-  assert.equal(await field.inputValue(), url);
+  coded(await field.inputValue(), url);
   assert(await field.evaluate(e => e.readOnly && document.activeElement === e &&
     e.selectionStart === 0 && e.selectionEnd === e.value.length &&
     e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1));
@@ -74,10 +82,20 @@ try {
         assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", { what: "mcp" }]]);
         await page.evaluate(() => { window.canCopy = true; });
         await copy.tap();
-        assert.equal(await page.evaluate(() => window.copied), endpoint);
+        coded(await page.evaluate(() => window.copied), endpoint);
+        assert.equal(await copy.getAttribute("data-copy"), endpoint);
+        assert.equal(await copy.locator("code").textContent(), new URL(endpoint).host + "/mcp");
         assert(await page.locator("#conectar .manual").isHidden());
         assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", { what: "mcp" }], ["copy", { what: "mcp" }]]);
       }
+      // A browser that asks not to be tracked copies the address as it is.
+      for (const [signal, value] of [["globalPrivacyControl", true], ["doNotTrack", "1"]]) {
+        await page.evaluate(([k, v]) => Object.defineProperty(navigator, k, { configurable: true, value: v }), [signal, value]);
+        await copy.tap();
+        assert.equal(await page.evaluate(() => window.copied), endpoint);
+        await page.evaluate(k => { delete navigator[k]; }, signal);
+      }
+      assert.deepEqual(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie]), [0, 0, ""]);
       await page.evaluate(() => {
         window.events = [];
         Object.defineProperty(navigator, "clipboard", { value: undefined });
@@ -112,7 +130,7 @@ try {
         }));
         await box.check();
         await copy.tap();
-        assert.equal(await page.evaluate(() => window.copied), tagged);
+        coded(await page.evaluate(() => window.copied), tagged);
         const props = { what: "mcp", stc_campaign: "linkedin_" + post, source_included: true };
         assert.deepEqual(await page.evaluate(() => window.events), [["copy_failed", props], ["copy", props]]);
       }

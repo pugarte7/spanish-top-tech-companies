@@ -1,13 +1,20 @@
-// How many people use the MCP, without knowing who: each tool call goes to
-// PostHog with a code that is the same for the same person for four weeks and
-// means nothing afterwards (docs/CONTEXT.md, Counting users).
+// How many people use the MCP, without knowing who (docs/CONTEXT.md, Counting users).
 //
-// The code is a digest of the caller's address, or of the anonymous user id
+// A call whose address carries a code (api/_installs.js) is an install in use. Its
+// first call of the day sends PostHog one event of its own, with the code's age in four
+// steps and nothing that tells it from another. The code stays here, as two marks that
+// say "seen today" and "seen this week" and expire by themselves.
+//
+// Any other call goes to PostHog with a digest that is the same for the same person
+// for four weeks and means nothing afterwards.
+//
+// The digest is made of the caller's address, or of the anonymous user id
 // ChatGPT sends, under a random key. The key is made here every four weeks and
 // the first call of the next four weeks deletes it: from then on nobody, us
 // included, can work out which address gave which code. Until then, whoever holds
 // the key could, so it stays in the store and is never sent, logged or shown.
-import { createHmac, randomBytes } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { codeOf, madeOn } from "./_installs.js";
 import { paramsOf } from "./_protocol.js";
 import { getCache, ipAddress } from "./_runtime.js";
 import { isObject } from "./_values.js";
@@ -18,9 +25,13 @@ const FIRST = Date.UTC(2026, 11, 28) / DAY;
 const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" });
 const cache = getCache({ namespace: "mcp-callers-v1" });
 
+// Days since 1970, by Spain's clock.
+const dayOf = now => Date.parse(madrid.format(now)) / DAY;
+const mondayOf = day => FIRST + Math.floor((day - FIRST) / 7) * 7;
+
 // The Monday the four weeks of `now` started on, `back` periods before.
 export function periodOf(now, back = 0) {
-  const today = Date.parse(madrid.format(now)) / DAY;
+  const today = dayOf(now);
   const start = FIRST + (Math.floor((today - FIRST) / WEEKS_4) - back) * WEEKS_4;
   return new Date(start * DAY).toISOString().slice(0, 10);
 }
@@ -70,29 +81,56 @@ async function keyOf(now, storage) {
   return held.key;
 }
 
-// The properties a call's event carries. It runs after the reply, so a slow store
-// delays nobody; without a key the call goes uncounted, never with an address.
-export async function caller(request, msg, storage = cache, now = Date.now()) {
-  const { by, id } = identity(request, msg);
-  if (!id) return { stc_caller_by: by };
+// It runs after the reply, so a slow store delays nobody. Without the store a call goes
+// uncounted, never with an address or a code.
+async function soon(work) {
   let timer;
   try {
-    const key = await Promise.race([keyOf(now, storage), new Promise((_, reject) => {
+    return await Promise.race([work, new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error("timeout")), 1000);
     })]);
-    return { stc_caller_by: by, stc_caller: createHmac("sha256", key).update(`${by}\n${id}`).digest("hex").slice(0, 16) };
   } catch {
     console.error("caller key unavailable");
-    return { stc_caller_by: by };
   } finally {
     clearTimeout(timer);
   }
 }
+const digest = (key, ...parts) => createHmac("sha256", key).update(parts.join("\n")).digest("hex");
 
-// Only an agent's calls carry it: not our own, a connection or a search on the site.
+// The properties a call's event carries.
+export async function caller(request, msg, storage = cache, now = Date.now()) {
+  const { by, id } = identity(request, msg);
+  const key = id && await soon(keyOf(now, storage));
+  return { stc_caller_by: by, ...(key && { stc_caller: digest(key, by, id).slice(0, 16) }) };
+}
+
+// The event of an install's first call of the day, or nothing for the rest. A mark has
+// the day or the week in its digest, so those of one install cannot be put together.
+// Its date is the day and its id says no time, so it matches no call beside it. The age
+// goes in steps because with few installs the exact week would point at one.
+export async function installEvent(code, storage = cache, now = Date.now()) {
+  const today = dayOf(now), week = mondayOf(today), made = madeOn(code);
+  const first = await soon(keyOf(now, storage).then(async key => {
+    const fresh = async (span, since, days) =>
+      (await storage.add(`${span}:${digest(key, "install", span, since, code)}`, 1, { ttl: days * 86_400 })).added;
+    return await fresh("day", today, 1) && { week: await fresh("week", week, 7) };
+  }));
+  if (!first) return [];
+  return [{ event: "mcp_install_day", distinct_id: randomUUID(), timestamp: new Date(today * DAY).toISOString(), properties: {
+    $process_person_profile: false, $geoip_disable: true, $mcp_server_name: "tech-pay-spain", // Spain Tech Events shares the project
+    made: made >= today ? "today" : made >= week ? "this_week" : made > today - 30 ? "this_month" : "older",
+    first_this_week: first.week,
+  } }];
+}
+
+// Only an agent's calls count: not our own, a connection or a search on the site. The
+// report of an application is never what counts an install.
 const counts = e => e.event === "$mcp_tool_call" && !e.properties.internal;
+const uses = e => counts(e) && e.properties.$mcp_tool_name !== "report_application";
 export async function withCaller(events, request, msg, storage, now) {
   if (!events.some(counts)) return events;
-  const who = await caller(request, msg, storage, now);
-  return events.map(e => counts(e) ? { ...e, properties: { ...e.properties, ...who } } : e);
+  const code = codeOf(new URL(request.url), now);
+  const [who, more] = code ? [{ stc_caller_by: "install" }, events.some(uses) ? await installEvent(code, storage, now) : []]
+    : [await caller(request, msg, storage, now), []];
+  return [...events.map(e => counts(e) ? { ...e, properties: { ...e.properties, ...who } } : e), ...more];
 }
