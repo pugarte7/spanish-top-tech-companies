@@ -686,7 +686,7 @@
   "smartrecruiters:accor": {"name": "Accor", "ats": "smartrecruiters", "board": "accor", "via": "pay", "seen": "2026-12-19"},
   "smartrecruiters:accorcorpo": {"name": "Accorcorpo", "ats": "smartrecruiters", "board": "accorcorpo", "via": "pay", "seen": "2026-12-19"},
   "smartrecruiters:accorhotel": {"name": "Accorhotel", "ats": "smartrecruiters", "board": "accorhotel", "via": "pay", "seen": "2026-12-19"},
-  "smartrecruiters:advens": {"name": "Advens", "ats": "smartrecruiters", "board": "advens", "via": "pay", "seen": "2026-12-19"},
+  "smartrecruiters:advens": {"name": "Advens", "ats": "smartrecruiters", "board": "advens", "query": "site=advens-english&site=advens", "via": "pay", "seen": "2026-12-19"},
   "smartrecruiters:aecom2": {"name": "AECOM", "ats": "smartrecruiters", "board": "aecom2", "via": "tech", "seen": "2026-12-12"},
   "smartrecruiters:alpadialanguageschoolssa": {"name": "Alpadialanguageschoolssa", "ats": "smartrecruiters", "board": "alpadialanguageschoolssa", "via": "pay", "seen": "2026-12-19"},
   "smartrecruiters:altersolutions": {"name": "Alter Solutions", "ats": "smartrecruiters", "board": "altersolutions", "via": "tech", "seen": "2026-12-19"},

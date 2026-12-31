@@ -223,12 +223,11 @@ assert.equal(summary(oldShared).postings, 1);
 assert.equal(summary(oldShared).remote, 0);
 // SmartRecruiters takes a request per posting for its text: one its list
 // already places outside Spain is not asked for.
-const SR = "https://api.smartrecruiters.com/v1/companies/Globex/postings";
-const srItem = (id, name, city, country) => ({ id, name, location: { city, country, fullLocation: `${city}, ${country}` } });
-BOARDS[SR] = { totalFound: 3, offset: 0, limit: 100, content: [srItem("1", "Backend Engineer", "Madrid", "es"),
-  srItem("2", "Backend Engineer", "Berlin", "de"), srItem("3", "Backend Engineer", "Chicago", "us")] };
-BOARDS[`${SR}/1`] = { ...srItem("1", "Backend Engineer", "Madrid", "es"), releasedDate: "2026-11-20T10:00:00Z",
-  jobAd: { sections: { jobDescription: { title: "Job", text: "<p>We build things in Go.</p>" } } } };
+const SR = "https://jobs.smartrecruiters.com/Globex";
+const srGroup = (id, place) => `<section data-qty="1"><h3>${place}</h3><ul><li class="opening-job"><a href="${SR}/${id}-x"><h4>Backend Engineer</h4></a></li></ul></section>`;
+BOARDS["https://www.smartrecruiters.com/robots.txt"] = "User-agent: *\nDisallow: /Initech/*";
+BOARDS["https://careers.smartrecruiters.com/Globex/api/groups"] = srGroup(1, "Madrid, Spain") + srGroup(2, "Berlin, Germany") + srGroup(3, "Chicago, IL, United States");
+BOARDS[`${SR}/1`] = '<h1 itemprop="title">Backend Engineer</h1><meta itemprop="datePosted" content="2026-11-20T10:00:00Z"><div class="job-sections"><p>We build things in Go.</p></div>';
 requested = [];
 const sr = await crawl({ companies: [{ name: "Globex", ats: "smartrecruiters", board: "Globex", tier: "B", tags: ["spain"] }] },
                        data, await loadAts(), { minutes: 1 });

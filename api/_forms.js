@@ -16,7 +16,7 @@ const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const ATS_HOSTS = new Set(["boards-api.greenhouse.io", "boards-api.eu.greenhouse.io",
   "jobs.deel.com", "jobs.jobvite.com", "api.gem.com",
   "api.lever.co", "api.eu.lever.co", "jobs.lever.co", "jobs.eu.lever.co", "jobs.ashbyhq.com",
-  "apply.workable.com", "opportunities.bendingspoons.com", "api.rippling.com", "api.smartrecruiters.com", "www.amazon.jobs"]);
+  "apply.workable.com", "opportunities.bendingspoons.com", "api.rippling.com", "jobs.smartrecruiters.com", "www.amazon.jobs"]);
 
 // Workday and Recruitee give each employer its own subdomain.
 const ATS_HOST_PATTERNS = [/^[a-z0-9-]+\.wd\d+\.myworkdayjobs\.com$/, /^wd\d+\.myworkdaysite\.com$/,
@@ -944,19 +944,21 @@ const smartrecruitersSteps = (company) => [
   question("privacy", "Privacy notice consent", true, "consent", [], "screening", { who: "person", category: "consent" }),
 ];
 
-// SmartRecruiters publishes the posting but not its form.
+// SmartRecruiters publishes the posting but not its form. The posting is read off
+// its page: robots.txt closes the API to everyone but LinkedIn.
 async function smartrecruitersForm(env, board, external, job) {
-  const p = await fetchBoard(env, `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(board)}/postings/` +
-                                  encodeURIComponent(external));
-  if (isObject(p) && p.active === false) throw closedByBoard();
-  if (!isObject(p)) throw new BoardError(GONE);
-  const sections = isObject(p.jobAd?.sections) ? Object.values(p.jobAd.sections).filter(isObject) : [];
-  const apply = typeof p.applyUrl === "string" && hostOf(p.applyUrl) === "jobs.smartrecruiters.com" ? p.applyUrl : job.url;
-  return { apply_url: apply, captcha: null, standard_steps: true, board_notes: BOARD_NOTES.smartrecruiters,
-           description: sections.map((s) => [s.title, htmlText(s.text)].filter(Boolean).join("\n")).filter(Boolean).join("\n\n"),
-           location: [p.location?.fullLocation, [p.location?.city, p.location?.country].filter(Boolean).join(", ")],
+  const at = `https://jobs.smartrecruiters.com/${encodeURIComponent(board)}/${encodeURIComponent(external)}`;
+  const page = await fetchBoard(env, at, { text: true });
+  // A closed posting keeps its page, with its Apply button off.
+  if (/\bdisabled\b/.test(/<\w+\b[^>]*\bid="st-apply"[^>]*>/.exec(page)?.[0] ?? "")) throw closedByBoard();
+  if (!/itemprop="title"/.test(page)) throw new BoardError(GONE);
+  const sections = page.indexOf('<div class="job-sections"');
+  const place = decode(/<spl-job-location\b[^>]*\bformattedAddress="([^"]*)"/i.exec(page)?.[1] ?? "").trim();
+  return { apply_url: `${at}?oga=true`, captcha: null, standard_steps: true, board_notes: BOARD_NOTES.smartrecruiters,
+           description: sections < 0 ? null : htmlText(elementAt(page, sections)),
+           location: [place].filter(Boolean),
            questions: smartrecruitersSteps(job.company),
-           source: "SmartRecruiters public posting API, read now; the application form is not public, so the " +
+           source: "SmartRecruiters posting page, read now; the application form is not public, so the " +
                    "questions are the steps every SmartRecruiters application has" };
 }
 

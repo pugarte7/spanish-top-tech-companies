@@ -183,8 +183,6 @@ def pretty(board: str) -> str:
 NAME_APIS = {
     "greenhouse": ("https://boards-api.greenhouse.io/v1/boards/{}", lambda d: d.get("name")),
     "workable": ("https://apply.workable.com/api/v1/widget/accounts/{}", lambda d: d.get("name")),
-    "smartrecruiters": ("https://api.smartrecruiters.com/v1/companies/{}/postings?limit=1",
-                        lambda d: d["content"][0]["company"]["name"]),
 }
 # What a board wraps its employer's name in: "Jobs at Alpaca", "Call Center
 # Jobs bei Avedo", "Trabajos en Kaleidos", "Join the Kevel Team!", "Trading212
