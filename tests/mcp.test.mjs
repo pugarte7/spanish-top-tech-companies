@@ -1116,6 +1116,10 @@ report("no_account leaves out the sites that ask for an account and says how man
 report("without no_account nothing is left out or counted", all5.matches === 5 && asBefore.matches === 5 &&
   [all5, asBefore].every((out) => !("left_out_needing_account" in out) && !/He dejado fuera/.test(out.message)) &&
   flatJobs(all5).map((j) => j.id).join() === flatJobs(asBefore).map((j) => j.id).join(), all5.matches);
+const etlAccounts = (await run("find_jobs", { role: "etl developer", no_account: true }, { jobs: { ...withAccounts,
+  jobs: [kw(45, "ETL Developer", [], { id: "workday:kw:45", ats: "workday" }), kw(46, "Data Engineer", [])] } })).structuredContent;
+report("a role found only behind an account is not swapped for another role", etlAccounts.matches === 0 &&
+  etlAccounts.left_out_needing_account === 1 && !etlAccounts.filters.role_instead_of, JSON.stringify(etlAccounts.filters));
 const onlyAccounts = await accounts({ no_account: true }, { ...withAccounts, jobs: withAccounts.jobs.slice(1, 4) });
 report("when every match needs an account it says so and asks before including them", onlyAccounts.matches === 0 &&
   onlyAccounts.left_out_needing_account === 3 && onlyAccounts.no_match.retry_with.no_account === false &&

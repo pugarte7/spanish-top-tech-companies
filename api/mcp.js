@@ -1497,7 +1497,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
   // those, there is nothing new, which is not a filter to loosen (it was answered as one).
   const seen = !results.length && exclude.size ? pass({ ...filtersSet, everyId: true }).results.length : 0;
   if (near && !results.length) return null;
-  const nearest = near || results.length || seen ? null : nearRole(role);
+  const nearest = near || results.length || seen || needAccount ? null : nearRole(role);
   const instead = nearest && nearest !== special && await findJobs(data, input, env, profile, nearest);
   if (instead) return instead;
   // The same search can be repeated with explicit defaults or a different
