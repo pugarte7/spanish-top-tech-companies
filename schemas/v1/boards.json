@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spanishtoptechcompanies.com/api/v1/schema/boards.json",
+  "title": "Job boards",
+  "description": "/api/v1/boards.json: the job boards read every day.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "data_as_of": {
+      "type": "string"
+    },
+    "companies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ats": {
+            "type": "string"
+          },
+          "board": {
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              null
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "remote": {
+            "type": "boolean"
+          },
+          "region": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "country": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ats",
+          "board"
+        ]
+      }
+    }
+  },
+  "required": [
+    "version",
+    "data_as_of",
+    "companies"
+  ]
+}

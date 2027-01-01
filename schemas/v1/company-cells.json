@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spanishtoptechcompanies.com/api/v1/schema/company-cells.json",
+  "title": "Company salaries",
+  "description": "/api/v1/company-cells.json: one row per company in each selection, down to one salary.",
+  "type": "object",
+  "properties": {
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "years": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "roles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      }
+    },
+    "cells": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "minItems": 7,
+          "maxItems": 7
+        }
+      },
+      "description": "Keyed role|region|years. A row's values are in the order of fields, and c is a place in data.json's companies."
+    }
+  },
+  "required": [
+    "fields",
+    "years",
+    "roles",
+    "cells"
+  ]
+}

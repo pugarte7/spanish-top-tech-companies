@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://spanishtoptechcompanies.com/api/v1/schema/jobs-summary.json",
+  "title": "Posting counts",
+  "description": "/api/v1/jobs-summary.json: the counts of jobs.json, without the postings.",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "postings": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "companies": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "boards": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "remote": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "index_quality": {
+      "type": "object"
+    },
+    "roles": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  },
+  "required": [
+    "version",
+    "generated_at",
+    "postings",
+    "companies",
+    "boards",
+    "remote",
+    "index_quality",
+    "roles"
+  ]
+}
