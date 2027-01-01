@@ -56,7 +56,7 @@ test("a file of /api/v1/ is the copy the reader takes, and only there", () => {
 });
 
 test("the function's addresses pass untouched, with the name and the viewer's address", () => {
-  for (const address of ["/mcp", "/mcp/", "/api/mcp", "/api/swipe", "/api/calls", "/api/stars", "/star", "/star/mcp-search", "/api/moved"]) {
+  for (const address of ["/mcp", "/mcp/", "/api/mcp", "/api/mcp/hermes", "/api/swipe", "/api/calls", "/api/stars", "/star", "/star/mcp-search", "/api/moved"]) {
     const out = ask(address);
     assert.equal(out.uri, address);
     assert.equal(out.headers["x-stc-edge"].value, `${HOST} 192.0.2.7`);
@@ -124,7 +124,7 @@ test("/mcp answers a POST, compressed for a client that takes it, and says 405 t
   t.mock.method(globalThis, "fetch", async url => { asked.push(String(url)); return new Response(data); });
   const post = (path, headers = {}) => answer(event("POST", path, { headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), env);
-  for (const path of ["/mcp", "/mcp/", "/api/mcp", "/api/mcp/directory", "/api/mcp/directory/"]) {
+  for (const path of ["/mcp", "/mcp/", "/api/mcp", "/api/mcp/directory", "/api/mcp/directory/", "/api/mcp/hermes", "/api/mcp/hermes/"]) {
     const out = await post(path);
     assert.equal(out.statusCode, 200, path);
     assert.equal(out.headers["content-encoding"], undefined);
@@ -277,6 +277,7 @@ test("4xx counters group a minute, never paths, request IDs, query strings or er
   const c = counter("POST", "/mcp/", 400, bad, 123_000);
   assert.deepEqual(c, { key: "http4:v1:2", field: "400:POST:mcp_headers", expires: 180 + 7 * 86400 });
   assert.deepEqual(counter("POST", "/api/mcp", 400, bad, 179_999), c);
+  assert.deepEqual(counter("POST", "/api/mcp/hermes", 400, bad, 179_999), c);
   assert.notEqual(counter("POST", "/mcp", 400, bad, 180_000).key, c.key);
   for (const [path, name] of [
     ["/api/swipe", "swipe"], ["/.well-known/oauth-protected-resource/mcp", "oauth_discovery"],

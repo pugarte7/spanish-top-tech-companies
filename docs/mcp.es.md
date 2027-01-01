@@ -32,7 +32,7 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 - `company_hiring` y `market_insights` muestran hasta 90 días de evolución de las ofertas por empresa y del mercado. Los recuentos miden ofertas abiertas.
 - `job_questions` lee en directo el formulario de una oferta: cada pregunta, si es obligatoria y si la respondes tú o el agente.
 - `application_guide` da el procedimiento para aplicar por alguien y la plantilla de notas que guarda el agente.
-- `report_application` registra el resultado declarado y los pasos del envío. Guarda las notas libres con tu agente.
+- `report_application` registra el resultado declarado y los pasos del envío. Guarda las notas libres con tu agente. En Hermes, el resultado se queda en tus notas y esta herramienta no está disponible.
 - `salary_stats` da el sueldo base mediano, la horquilla y el total para un rol, región y experiencia.
 - `top_companies` lista las empresas que más pagan para un rol, región y experiencia. Las que tienen un solo salario en esa selección aparecen al final por orden alfabético.
 - `company_salaries` da lo que paga una empresa, en total y por rol, región o experiencia.
@@ -41,6 +41,7 @@ El servidor se llama `tech-pay-spain`. Tu agente elige la herramienta, no tienes
 ## Servidor, datos y código
 
 - Streamable HTTP en `https://spanishtoptechcompanies.com/mcp`, sin autenticación y con CORS abierto.
+- Para [Hermes](../hermes-catalog/README.md), usa `https://spanishtoptechcompanies.com/api/mcp/hermes`. Esta dirección excluye la analítica de uso y el seguimiento entre sesiones incluso si la petición no identifica al cliente.
 - El mismo servidor por stdio, con Node 22 o posterior y sin dependencias: `node scripts/mcp-stdio.mjs`.
 - Las ofertas en [jobs.json](https://spanishtoptechcompanies.com/api/v1/jobs.json), los sueldos agregados en [data.json](https://spanishtoptechcompanies.com/api/v1/data.json) y un resumen en [llms.txt](https://spanishtoptechcompanies.com/llms.txt).
 - Una [skill para agentes](../skills/tech-pay-spain/SKILL.md) con cómo buscar, aplicar y leer las cifras.

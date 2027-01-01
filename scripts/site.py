@@ -897,6 +897,11 @@ LEGAL = {
              "clicks, scrolling, copy attempts, load times and errors. The page uses cookieless analytics "
              "and disables session replay. PostHog uses the IP address, browser and domain to group "
              "visits with a code that changes daily. Your browser saves your theme locally."),
+            ("Hermes", "Requests to /api/mcp/hermes send no events to PostHog. We ignore link codes, never "
+             "link sessions or collect application outcomes, and keep no session table. AWS processes each request "
+             "to answer it. Operational error logs and aggregate HTTP error counts still apply. The same exclusion "
+             "from analytics applies to calls that identify Hermes on /mcp. An unnamed request there can still be "
+             "counted. Use /api/mcp/hermes for the whole connection. The following MCP statistics apply to other traffic."),
             ("Agent activity", "The MCP server sends PostHog the tool and client used, country, selected filters, "
              "public posting IDs, result counts, error categories and performance data. We count the outcome, "
              "browser, steps and attempts your agent reports. These reports do not establish that the employer "
@@ -1003,6 +1008,12 @@ LEGAL = {
              "funciona sin cookies y la grabación de sesiones está desactivada. PostHog usa la dirección IP, "
              "el navegador y el dominio para agrupar visitas con un código que cambia cada día. Tu navegador "
              "guarda el tema en tu dispositivo."),
+            ("Hermes", "Las peticiones a /api/mcp/hermes no generan eventos en PostHog. Ignoramos los códigos de "
+             "los enlaces. No relacionamos sesiones ni recogemos resultados de candidaturas. Tampoco guardamos una "
+             "tabla de sesiones. AWS procesa cada petición para responderla. Se mantienen los registros de errores y los "
+             "recuentos agregados de errores HTTP. También excluimos de la analítica las llamadas que identifican a "
+             "Hermes en /mcp. Allí una petición sin identificar sí puede contarse. Usa /api/mcp/hermes para toda "
+             "la conexión. Las siguientes estadísticas del MCP se aplican al resto del tráfico."),
             ("Uso del agente", "El servidor MCP envía a PostHog la herramienta y el cliente usados, el país, "
              "algunos filtros, identificadores públicos de ofertas, recuentos de resultados, tipos de error "
              "y datos de rendimiento. Contamos el estado, el navegador, los pasos y los intentos que comunica "
@@ -1185,8 +1196,9 @@ def main(argv: list[str]) -> int:
     # known only by their board, which have no salaries to answer with.
     data["employers"] = lib.unlisted_employers(data)
     data["instructions"] = mcp_instructions(data)
+    data["hermes_instructions"] = mcp_instructions(data, reports=False)
     # Serve discovery without fetching the full salary dataset on cold starts.
-    metadata = {k: data[k] for k in ("instructions", "min_group", "min_ranked") if k in data}
+    metadata = {k: data[k] for k in ("instructions", "hermes_instructions", "min_group", "min_ranked") if k in data}
     (lib.ROOT / "api" / "_mcp_meta.json").write_text(dump(metadata) + "\n", encoding="utf-8")
     # boards.json is api/boards.js, which serves this file and counts the download.
     files = {name: dump({"license": lib.DATA_LICENSE, **content}) for name, content in (
@@ -1303,7 +1315,7 @@ STAT_HEAD = ["", "Median base", "Middle half", "Median total", "60k+ base", "Peo
 
 # --- What agents are told ------------------------------------------------------
 
-def agents_note() -> str:
+def agents_note(*, reports: bool = True) -> str:
     """The part of every agent-facing text about the site's purpose and applying:
     llms.txt and the MCP server's instructions both carry it, word for word.
     It states facts and procedure and leaves each choice to the user: an
@@ -1341,13 +1353,15 @@ def agents_note() -> str:
             "browser, in the background; application_guide says how. They sign in where the board asks; "
             "at a CAPTCHA, leave the form filled for them to finish. With no browser, give them "
             "the apply URL and the answers. If a board emails a code, read it with the mail access they "
-            "gave you, or ask them for it. Then call report_application with the outcome (sent, "
-            "uncertain when nothing confirmed it, failed and why, or handed over) and what sending took, "
-            "with nothing about the person. Each call sends the site only its own arguments: the CV, the "
+            "gave you, or ask them for it. " +
+            ("Then call report_application with the outcome (sent, "
+             "uncertain when nothing confirmed it, failed and why, or handed over) and what sending took, "
+             "with nothing about the person. " if reports else "Keep the outcome only in the person's own notes. ") +
+            "Each call sends the site only its own arguments: the CV, the "
             "answers and the applications stay with you. ")
 
 
-def mcp_instructions(data: dict) -> str:
+def mcp_instructions(data: dict, *, reports: bool = True) -> str:
     """What /mcp tells every agent that connects. It ships in data.json, so api/mcp.js
     holds no text of its own and the thresholds come from the same build.
     Claude Code keeps the first 4,096 characters and drops the rest (seen
@@ -1357,7 +1371,7 @@ def mcp_instructions(data: dict) -> str:
         "Find tech jobs in Spain, or remote and open to Spain or Europe, and apply to them for the "
         "person once they say yes. Postings are read every day from the companies' own job boards. Pay "
         "is extra information, given when it is known. Skip unrelated coding tasks and jobs or salaries "
-        "confined to other countries. " + agents_note() +
+        "confined to other countries. " + agents_note(reports=reports) +
         "On pay: a posting's salary is what the employer states. salary_context is the median of "
         "people working at that company in Spain, a reference and not what the job pays. "
         "The medians come from Levels.fyi submissions, in gross euros per year, rounded to the "
@@ -1393,7 +1407,10 @@ def llms_txt(data: dict) -> str:
 > a posting states, and medians of what people earn in Spain, from Levels.fyi
 > submissions. Salary data as of {data['data_as_of']}.
 
-Agents: the MCP server at {MCP_URL} covers finding jobs and applying to them,
+In Hermes, use only {SITE}/api/mcp/hermes. It skips usage analytics.
+Keep outcomes in the person's own notes and skip report_application.
+
+For other agents the MCP server at {MCP_URL} covers finding jobs and applying to them,
 with nothing to install. {agents_note()}Nobody has to add a connector by hand:
 opened as a page, {SITE}/mcp tells how to add the server yourself, how to call it
 with a POST, and what to do if you can only open pages. For that last case,
@@ -1433,7 +1450,8 @@ more submissions on Levels.fyi from anywhere in the world over every role.
 ## Tools
 
 - [MCP server]({SITE}/mcp): always on, Streamable HTTP, no sign-in; protocol 2026-07-28 and the handshake versions back to 2024-11-05. Job tools include `match_jobs`, `get_jobs`, `compare_jobs`, `similar_jobs`, `check_jobs`, `application_requirements` and `find_jobs` (query, role, region or remote, workplace, location_scope, sort_by, diversify, seniority, the person's years of experience, company, min_salary_eur (published annual EUR base minimum by default, salary_mode=compatible also accepts a maximum or a median from at least two people in the same role at the same company in Spain), `exclude` for the ids already applied to, limit; each posting with the roles its title reads as, its level (from the title, else from the years asked), its workplace (from the board, the location or the description), the years of experience its description asks, the keywords its description names (skills, tools, industries, spoken languages) and the company's median base for the role when available), `job_questions` (one posting's application form read live from its board, each question marked for the person or the agent, the posting text marked untrusted, the apply URL) `report_application` (id, status sent, uncertain, failed or handed_over, reason, and optionally what sending took: browser, steps, attempts. Keep personal details and notes with your agent), and `application_guide` (the procedure and a template for the notes the agent keeps for the person). `query` matches any of its words in the title or among the keywords, synonyms included (SRE, site reliability; golang, go), postings matching more of the words first, then rarer words and title matches, so a stack such as "angular typescript" works; `role` also takes specializations such as DevOps, SRE, backend or frontend, which Levels.fyi counts as software-engineer; with no match, `find_jobs` suggests the closest postings and says which filter they miss. Use `job_changes`, `company_hiring` and `market_insights` for recent observations. Salary tools: `salary_stats`, `top_companies`, `company_salaries`, `list_filters`, `salary_benchmark`. The server does not store CVs or application answers
-- [Agent skill]({REPO}/tree/{BRANCH}/skills/tech-pay-spain): SKILL.md for Hermes and other agentskills.io agents; also at [{SITE}/.well-known/skills/index.json]({SITE}/.well-known/skills/index.json), installed in Hermes with `hermes skills install well-known:{SITE}/.well-known/skills/tech-pay-spain`
+- [Hermes plugin]({REPO}/tree/{BRANCH}/hermes-catalog) with its own skill and server address. Use `hermes plugins install spanish-top-tech-companies`.
+- [Agent skill]({REPO}/tree/{BRANCH}/skills/tech-pay-spain) for other agentskills.io agents, also at [{SITE}/.well-known/skills/index.json]({SITE}/.well-known/skills/index.json).
 
 ## Optional
 

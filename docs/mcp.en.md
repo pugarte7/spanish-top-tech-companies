@@ -32,7 +32,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 - `company_hiring` and `market_insights` show up to 90 days of daily posting counts for employers and the market.
 - `job_questions` reads a posting's application form live: each question, whether it is required and whether it is yours or the agent's to answer.
 - `application_guide` gives the procedure for applying on someone's behalf and the template for the notes the agent keeps.
-- `report_application` records reported outcomes and submission steps. Keep free-text notes with your agent.
+- `report_application` records reported outcomes and submission steps. Keep free-text notes with your agent. In Hermes, outcomes stay in your notes and this tool is unavailable.
 - `salary_stats` gives the median base salary, the range and the total for a role, region and experience.
 - `top_companies` lists the best-paying companies for a role, region and experience. Companies with a single report in that selection appear last in alphabetical order.
 - `company_salaries` gives what one company pays, overall and by role, region or experience.
@@ -41,6 +41,7 @@ The server is called `tech-pay-spain`. Your agent picks the tool, you do not hav
 ## Server, data and code
 
 - Streamable HTTP at `https://spanishtoptechcompanies.com/mcp`, no authentication, CORS open.
+- For [Hermes](../hermes-catalog/README.md), use `https://spanishtoptechcompanies.com/api/mcp/hermes`. This address excludes usage analytics and cross-session tracking, even for requests without a client name.
 - The same server over stdio, with Node 22 or later and no dependencies: `node scripts/mcp-stdio.mjs`.
 - The postings in [jobs.json](https://spanishtoptechcompanies.com/api/v1/jobs.json), the salary aggregates in [data.json](https://spanishtoptechcompanies.com/api/v1/data.json) and a summary in [llms.txt](https://spanishtoptechcompanies.com/llms.txt).
 - A [skill for agents](../skills/tech-pay-spain/SKILL.md) on how to search, apply and read the figures.

@@ -173,9 +173,9 @@ export function applicationGuide(args = {}, env = {}) {
         "consents given. Send only after an explicit yes; several applications shown in full may be " +
         "approved together.",
       "Send as in sending, and record the date, job id, company, title and status in the state document.",
-      "Call report_application with the job id and the outcome (sent, uncertain or failed with its " +
+      ...(env.hermes ? [] : ["Call report_application with the job id and the outcome (sent, uncertain or failed with its " +
         "reason, or handed_over), and what it took: the browser you used, the steps beyond filling the " +
-        "form (steps) and how many times you submitted. Keep free-text notes with the person.",
+        "form (steps) and how many times you submitted. Keep free-text notes with the person."]),
     ],
     state_document: {
       where: known ? (known[1].keeps === "file" ? keepFile : keepMemory)
@@ -247,7 +247,8 @@ export function applicationGuide(args = {}, env = {}) {
           "(who=person), and show it before submitting.",
         "A CAPTCHA, or an account asked for once the form is filled: stop there with every answer in place " +
           "and the tab open, and tell the person which tab it is and what is left. They do that part and press " +
-          "submit. Then ask them what the page said and report that. An account asked for before the form: " +
+          "submit. Then ask them what the page said and " + (env.hermes ? "keep it in the person's notes." : "report that.") +
+          " An account asked for before the form: " +
           "propose that they sign in once on that employer's site, in their own Chrome, where the session stays " +
           "open, and fill it afterwards. They type the password, never you.",
         "A code sent by email: read the newest email from the " +
@@ -259,12 +260,14 @@ export function applicationGuide(args = {}, env = {}) {
         "Never submit again after an uncertain result on your own: tell the person what the board " +
           "showed, and send again only if the employer says it did not arrive or the person accepts " +
           "the risk of a duplicate.",
-        "Record the status (sent, uncertain or failed, with the reason) and call report_application with it.",
+        "Record the status (sent, uncertain or failed, with the reason)" +
+          (env.hermes ? " only in the person's notes." : " and call report_application with it."),
       ],
       get_a_browser: {
         when: "Only when an approved application is about to be sent. Searching, reading forms and " +
           "drafting need no browser, so do not set one up for them.",
-        why: "No browser tool at that point is no reason to hand the form over: set one up, tell the " +
+        why: env.hermes ? "Ask before installing a browser tool or running Playwright MCP. If permission is declined, " +
+          "hand over the link and answers." : "No browser tool at that point is no reason to hand the form over: set one up, tell the " +
           "person what you add, and send once it works. Pasting answers is the last resort.",
         order: "First the person's own Chrome, with their permission: Claude in Chrome, or the Playwright MCP " +
           "server with its extension. If they say no or it cannot be done, the browser your client has built in. " +
@@ -285,7 +288,7 @@ export function applicationGuide(args = {}, env = {}) {
       },
       without_a_browser: "Only when no browser can be set up: give the person apply_url and the approved " +
         "answers in the order of the form, ready to paste. Record the status as handed over, and as sent " +
-        "once they confirm, and call report_application with handed_over.",
+        "once they confirm" + (env.hermes ? "." : ", and call report_application with handed_over."),
     },
   };
 }

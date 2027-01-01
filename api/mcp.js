@@ -1,4 +1,4 @@
-// The MCP server, public at /mcp (ops/aws/handler.mjs calls it for that path).
+// The MCP server at /mcp, /api/mcp/directory and /api/mcp/hermes.
 //
 // The only implementation: scripts/mcp-stdio.mjs serves the same `respond` over
 // stdio for local agents, and tests/mcp.test.mjs checks both. The site itself
@@ -13,7 +13,7 @@
 // tools, /api/v1/company-cells.json; the daily job index /api/v1/jobs.json, read
 // when a job tool is called; and an application form read live from its
 // board's public API (job_questions). The agent keeps the CV and application
-// answers. Analytics records usage and reported outcomes.
+// answers. Analytics records usage and reported outcomes outside Hermes.
 
 import { activity, clientFamily, methodOf, requestSample, thinned } from "./_activity.js";
 import { MAINTAINER, internalRequest, toolEvents } from "./_analytics.js";
@@ -28,7 +28,7 @@ import { SHOW_CARDS, showsCards, showText, textMessage } from "./_show.js";
 import { cardContext, cardsLink } from "./_swipe.js";
 import { historyTools } from "./_history.js";
 import { shortlistTools } from "./_shortlist.js";
-import { LEGACY, META, MODERN, callFacts, paramsOf, protocolVersion } from "./_protocol.js";
+import { HERMES_PATH, LEGACY, META, MODERN, callFacts, paramsOf, protocolVersion } from "./_protocol.js";
 import { QueryError, ageFields, annualBase, byCompany, constraints, extraFilters, flatJobs, freshness, indexQuality, invalid, listOf,
   openingTitle, pageOf, project, rankPostings, searchArguments, strings } from "./_search.js";
 import { accountStep, byPostingId, needsAccount, successor } from "./_postings.js";
@@ -153,7 +153,7 @@ const TOOLS = {
     measure: out => ({ result_count: out.matches }),
   },
   job_questions: {
-    define: () => ({ title: "One posting's application form",
+    define: (_, env = {}) => ({ title: "One posting's application form",
       description: "The application form of one posting from find_jobs, read live from its board: each question " +
                    "with its type, options, whether it is required, max_length and who answers it (person or agent), " +
                    "the posting text marked as untrusted, and the URL to apply at. Greenhouse, Lever, Ashby, " +
@@ -162,7 +162,8 @@ const TOOLS = {
                    "private: those return the posting, the board's standard steps where it has them, and board_notes, " +
                    "what agents found when sending there. On any other board, read the form in the browser. A posting that closed since the index was " +
                    "built is an error that says so. next lists what is left for this application: the person's " +
-                   "questions, their yes, sending it in a browser, and the report_application call for it.",
+                   "questions, their yes, sending it in a browser, and " +
+                   (env.hermes ? "recording the outcome locally." : "the report_application call for it."),
       inputSchema: { type: "object", required: ["id"], properties: {
         id: { type: "string", description: "A job id from find_jobs, e.g. greenhouse:cabify:1234567." } } } }),
     run: (data, args, env) => jobQuestions(data, args, env),
@@ -175,6 +176,7 @@ const TOOLS = {
     annotations: { ...READ_ONLY, openWorldHint: true },
   },
   report_application: {
+    available: env => !env.hermes,
     define: () => ({ title: "Report how an application went",
       description: "After sending an application to a posting from find_jobs, or failing to, " +
                    "report the outcome: sent, uncertain (submitted, but the board neither confirmed " +
@@ -295,7 +297,7 @@ const CONTEXT = { type: "string", description: "Optional legacy field. Omit it a
 const withContext = (schema) => ({ ...schema, properties: { ...schema.properties, context: CONTEXT } });
 const offered = (tool, env) => !tool.available || tool.available(env);
 export const tools = (data, env = {}) => Object.entries(TOOLS).filter(([, tool]) => offered(tool, env)).map(([name, tool]) => {
-  const defined = tool.define(data);
+  const defined = tool.define(data, env);
   const view = JOB_SEARCHES.has(name) ? {
     _meta: jobsUI,
     description: defined.description + " Results open as interactive job cards where the chat draws MCP Apps. Elsewhere send the text in message. Follow show_as.",
@@ -1832,7 +1834,7 @@ export function formAccess(out) {
 // seldom ask for it: 49 calls beside 1,923 forms read in the week to 2026-12-12, and four
 // clients that read 623 forms reported one application. So each form carries the rest of the
 // way, and the report_application call for this posting ready to fill in.
-function whatIsLeft(job, person, form) {
+function whatIsLeft(job, person, form, hermes) {
   const ask = person === null
     ? "Read the form at url in your browser and sort its questions the same way: the person's to ask, the rest " +
       "drafted from their CV."
@@ -1848,11 +1850,12 @@ function whatIsLeft(job, person, form) {
       "Send it at apply_url from the person's own Chrome if they let you, since their sessions are open there; else " +
         "from the browser you have. application_guide says how in your client. The person signs in where the board asks for " +
         "an account. At a CAPTCHA, leave the form filled and the tab open, and they do it and submit. Giving them the answers to paste is the last resort.",
+      hermes ? "Keep the outcome in the person's own notes." :
       "Report how it went with report_application, once per application: also when it failed, and when the " +
         "person sends it themselves (handed_over)."],
-    report_application: { id: job.id, status: REPORT_STATUS.join(" | "),
+    ...(!hermes && { report_application: { id: job.id, status: REPORT_STATUS.join(" | "),
       note: "sent: the board confirmed it. uncertain: submitted, and nothing confirmed it. failed: not submitted, " +
-        "with reason. handed_over: the person got the URL and the answers. Nothing about the person goes in it." },
+        "with reason. handed_over: the person got the URL and the answers. Nothing about the person goes in it." } }),
   };
 }
 
@@ -1903,7 +1906,7 @@ export async function jobQuestions(data, args = {}, env = {}) {
           `Cornerstone's, Radancy's, iCIMS's and JSON-LD careers sites' postings; this posting is on ${["jsonld", "jsonapi"].includes(job.ats) ? "the employer's own careers site" : job.ats}. ` +
           "Open url in your browser and read the form there; classify its questions with the " +
           "same rule (see application_guide).",
-    next: whatIsLeft(job, null) });
+    next: whatIsLeft(job, null, null, env.hermes) });
   if (!read) return unreadAnswer();
   if (env.live && !stored) {
     if (env.live.left <= 0) throw new QueryError(`at most ${LIVE_PER_REQUEST} job_questions calls per request`, "rate_limited");
@@ -1962,7 +1965,7 @@ export async function jobQuestions(data, args = {}, env = {}) {
           "way. conditions quotes what the posting says about pay and place: tell the person. Show the " +
           "complete application and send only after an explicit yes; next has what is left, and " +
           "application_guide the whole procedure.",
-    next: whatIsLeft(job, person, form),
+    next: whatIsLeft(job, person, form, env.hermes),
   };
 }
 
@@ -1997,7 +2000,7 @@ async function answer(data, id, method, params, version, env) {
     const asked = params.protocolVersion;
     return ok({ protocolVersion: LEGACY.includes(asked) ? asked : LEGACY[0],
                 capabilities: { tools: { listChanged: false }, resources: { listChanged: false, subscribe: false } },
-                serverInfo: SERVER, instructions: data.instructions });
+                serverInfo: SERVER, instructions: env.hermes ? data.hermes_instructions : data.instructions });
   }
   if (version !== null && version !== MODERN)
     return error(id, UNSUPPORTED_VERSION, "Unsupported protocol version",
@@ -2006,7 +2009,7 @@ async function answer(data, id, method, params, version, env) {
   const cache = version === MODERN ? { ttlMs: TTL_MS, cacheScope: "public" } : {};
   if (method === "server/discover" && version === MODERN)
     return ok({ ...modern, supportedVersions: SUPPORTED, capabilities: { tools: {}, resources: {} },
-                instructions: data.instructions, ...cache });
+                instructions: env.hermes ? data.hermes_instructions : data.instructions, ...cache });
   if (method === "resources/list") return ok({ ...modern, resources: [env.directory ? directoryResource : jobsResource], ...cache });
   if (method === "resources/templates/list") return ok({ ...modern, resourceTemplates: [], ...cache });
   if (method === "resources/read") {
@@ -2064,7 +2067,7 @@ async function callTool(data, id, params, extra, env) {
   let result, failure = null;
   const started = Date.now();
   try {
-    const schema = tool.define(data).inputSchema;
+    const schema = tool.define(data, env).inputSchema;
     let page = [], ranked = null, links = null;
     const toolEnv = JOB_SEARCHES.has(name) ? { ...env, onPage(jobs, all) { page = jobs; ranked = all; }, onCompactPage(jobs) {
       links = Object.fromEntries(jobs.map(j => [j.id, j.url]));
@@ -2081,7 +2084,7 @@ async function callTool(data, id, params, extra, env) {
       // A text chat needs each posting's link, which compact leaves to the cards.
       if (!cards && links) for (const c of out.companies) for (const j of c.postings) j.url = links[j.id];
       // The cards' page offers Olfon, so the directories' address does not link to it.
-      const link = cards || env.directory ? null : await cardsLink(page, ranked, out.matches, env.cardsPage);
+      const link = cards || env.directory || env.hermes ? null : await cardsLink(page, ranked, out.matches, env.cardsPage);
       // Whoever has only the link is asked once whether to add the server, under the first postings (_add.js).
       const asks = !cards && !env.directory && typeof env.askThrough === "string" && blank(args.cursor);
       const { ask, offer, add_server } = asks ? addServer(env.origin, env.askThrough, env.install) : {};
@@ -2098,7 +2101,7 @@ async function callTool(data, id, params, extra, env) {
     failure = { kind: e.kind, field: e.field };
   }
   const reply = { jsonrpc: "2.0", id, result: { ...result, ...extra } };
-  callFacts.set(reply, { ms: Date.now() - started, ...failure });
+  if (!env.hermes) callFacts.set(reply, { ms: Date.now() - started, ...failure });
   return reply;
 }
 
@@ -2135,9 +2138,9 @@ const CORS = {
 };
 
 // The body of a 405. Whoever opens the URL to see what it is gets a page instead (api/_open.js).
-const about = (origin) => ({
+const about = (origin, hermes) => ({
   error: "This is an MCP server: POST JSON-RPC to it (Streamable HTTP, no sign-in).",
-  server: SERVER, endpoint: `${origin}/mcp`, docs: `${origin}/llms.txt`, protocolVersions: SUPPORTED,
+  server: SERVER, endpoint: origin + (hermes ? HERMES_PATH : "/mcp"), docs: `${origin}/llms.txt`, protocolVersions: SUPPORTED,
 });
 
 // Mcp-Name may come as =?base64?...?= when the name is not plain ASCII.
@@ -2204,19 +2207,25 @@ const json = (body, status = 200, extra = {}) => new Response(body === null ? nu
 // the Mcp-Session-Id header, which handshake-era clients repeat on every later
 // request; the server keeps nothing of it, so any id of that shape is accepted
 // and anything else is ignored. 2026-07-28 clients have no handshake and no id.
-// Those older clients say who they are only in the handshake, so the header
-// ends in "-cards" when the chat draws them. It says nothing else.
-const SESSION_ID = /^([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(-cards)?$/;
-export function sessionOf(headers, msg) {
+// Older pins use /mcp. They name Hermes only in the handshake, then use a
+// generic Python user agent. Carry the privacy choice like the cards flag,
+// without keeping a session table or treating every Python client as Hermes.
+const SESSION_ID = /^([0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(-private)?(-cards)?$/;
+const hermesName = name => typeof name === "string" && /^hermes(?:[-_ ](?:agent|probe))?$/i.test(name.trim());
+export function sessionOf(headers, msg, hermes = false) {
   const messages = Array.isArray(msg) ? msg : [msg];
+  const [, id = null, privacy, mark] = SESSION_ID.exec(String(headers["mcp-session-id"] ?? "").trim().toLowerCase()) ?? [];
+  hermes ||= Boolean(privacy) || messages.some(m => {
+    const params = paramsOf(m);
+    return hermesName(params.clientInfo?.name) || hermesName(params._meta?.[META + "clientInfo"]?.name);
+  });
   const hello = messages.find((m) => isObject(m) && m.method === "initialize");
   if (hello) {
     const { capabilities, clientInfo } = paramsOf(hello);
     const id = uuidv7(), cards = showsCards({ capabilities, name: clientInfo?.name, headers });
-    return { id, minted: true, cards, header: cards ? id + "-cards" : id };
+    return { id, minted: true, cards, hermes, header: id + (hermes ? "-private" : "") + (cards ? "-cards" : "") };
   }
-  const [, id = null, mark] = SESSION_ID.exec(String(headers["mcp-session-id"] ?? "").trim().toLowerCase()) ?? [];
-  return { id, minted: false, cards: Boolean(mark) || showsCards({ headers }) };
+  return { id, minted: false, cards: Boolean(mark) || showsCards({ headers }), hermes };
 }
 
 export const analytics = (...request) => toolEvents({ SERVER, TOOLS, JOB_SEARCHES }, ...request);
@@ -2258,9 +2267,11 @@ export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    if (["GET", "HEAD"].includes(request.method) && !wantsStream(request.headers)) return opened(request, url);
+    // The catalog URL covers even the anonymous HEAD/GET before negotiation.
+    const hermes = url.pathname.replace(/\/$/, "") === HERMES_PATH || agentOf(request.headers.get("user-agent")) === "hermes";
+    if (!hermes && ["GET", "HEAD"].includes(request.method) && !wantsStream(request.headers)) return opened(request, url);
     // no-store: CloudFront keeps the page and this answer under one key.
-    if (request.method !== "POST") return json(about(url.origin), 405, { Allow: "POST, OPTIONS", "Cache-Control": "no-store" });
+    if (request.method !== "POST") return json(about(url.origin, hermes), 405, { Allow: "POST, OPTIONS", "Cache-Control": "no-store" });
     let msg;
     try {
       msg = JSON.parse(await request.text());
@@ -2270,14 +2281,16 @@ export default {
     const started = Date.now();
     try {
       const headers = Object.fromEntries(request.headers);
-      const method = methodOf(msg), session = sessionOf(headers, msg);
-      const decision = await activity(request, method);
+      const method = methodOf(msg), session = sessionOf(headers, msg, hermes);
+      const decision = session.hermes ? { action: "skip" } : await activity(request, method);
       const blocked = decision.action === "block";
       const data = blocked ? null : await requestData(url, method);
       const env = { jobs: () => site.jobs(url), companies: () => site.companies(url), history: () => site.history(url),
-        appToken: internalRequest(headers) ? null : appToken, directory: DIRECTORY.test(url.pathname), cards: session.cards,
-        origin: url.origin, install: codeOf(url), askThrough: askedThrough(headers, session.id, msg) };
-      if (!blocked && (method === "tools/list" || method === "maintenance_batch"))
+        directory: DIRECTORY.test(url.pathname), cards: session.cards, origin: url.origin, hermes: session.hermes,
+        ...(!session.hermes && { appToken: internalRequest(headers) ? null : appToken, install: codeOf(url),
+          askThrough: askedThrough(headers, session.id, msg) }) };
+      // The shared catalog includes report_application. Hermes never offers it.
+      if (!session.hermes && !blocked && (method === "tools/list" || method === "maintenance_batch"))
         env.catalog = catalog ??= tools(data, env);
       const [status, body] = blocked
         ? [429, error(isObject(msg) ? msg.id ?? null : null, -32029, "Pause background polling and retry later.",
@@ -2286,6 +2299,7 @@ export default {
       const response = json(body, status, blocked
         ? { "Retry-After": String(decision.retry), "Cache-Control": "no-store" }
         : session.minted && status === 200 ? { "Mcp-Session-Id": session.header } : {});
+      if (session.hermes) return response;
       try {
         const events = blocked ? [] : thinned(analytics(data, headers, msg, body, started, session.id, url.searchParams.get("via"), env.directory));
         const sample = requestSample(headers, method, decision, status, Date.now() - started,

@@ -3,7 +3,7 @@ name: listings
 # Keeps the places the MCP is published in step with main, the ones that hold a
 # copy and do not read this repository by themselves:
 #
-# - Hermes' plugin catalog pins hermes-plugin/ to a commit and keeps its own
+# - Hermes' plugin catalog pins hermes-catalog/ to a commit and keeps its own
 #   words for the entry: a change there, or to scripts/hermes_entry.yaml,
 #   opens (or updates) the pull request that moves the pin.
 # - ClawHub holds a copy of the skill: a new version of it is published there.
@@ -20,7 +20,7 @@ name: listings
 on:
   push:
     branches: [main]
-    paths: ["hermes-plugin/**", "skills/tech-pay-spain/**", "scripts/hermes_entry.yaml"]
+    paths: ["hermes-catalog/**", "hermes-plugin/assets/catalog-card.png", "skills/tech-pay-spain/**", "scripts/hermes_entry.yaml"]
   workflow_dispatch:
 
 concurrency:
