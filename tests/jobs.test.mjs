@@ -1915,4 +1915,64 @@ console.log(`jobs: crawl ${index.jobs.length} kept of 10, fixture ${fixture.jobs
   assert.deepEqual(again.jobs[1].regions, ["MD"]);
   assert.deepEqual({ ...again, jobs: [] }, { ...index, jobs: [] });
   assert.deepEqual(relabel(again, roleSlugs, endsOverseas), again, "reading them twice changes nothing");
+
+  const wd = { ...stored, id: "workday:acme/wd3/Careers:1", ats: "workday", title: "Beca de Ingeniería Aeronáutica",
+    url: "https://acme.wd3.myworkdayjobs.com/Careers/job/Barcelona/R-1",
+    location: "Germany - Remote; Barcelona; Madrid, Spain", workplace: "remote", workplace_source: "location",
+    conditions: { schedule: "full_time" } };
+  const jobs = [wd, { ...wd, id: wd.id + "b", title: "Especialista con C1 de inglés (Algete)", location: "101 - Central España" },
+    { ...wd, id: wd.id + "c", title: "Oficinas BBVA en C.Madrid y CLM", location: "España" },
+    { ...wd, id: wd.id + "d", title: "Ingeniero (Temporal)", conditions: { contract_type: "permanent" } }];
+  const labelled = relabel({ jobs }, roleSlugs, endsOverseas);
+  const [trainee, specialist, offices, permanent] = labelled.jobs;
+  assert.deepEqual([trainee.id, trainee.url, trainee.years, trainee.salary], [wd.id, wd.url, wd.years, wd.salary]);
+  assert.deepEqual(trainee.conditions, { schedule: "full_time", contract_type: "internship" });
+  assert.deepEqual(trainee.keywords, ["python", "aerospace"]);
+  assert.equal(trainee.location, "Barcelona; Madrid, Spain; Germany - Remote");
+  assert.equal(trainee.workplace, null);
+  assert.equal(specialist.conditions.language_levels.english, "C1");
+  assert.deepEqual(specialist.regions, ["MD"]);
+  assert.deepEqual(offices.regions, ["MD", "CM"]);
+  assert.equal(permanent.conditions.contract_type, "permanent");
+  assert.deepEqual(relabel(labelled, roleSlugs, endsOverseas), labelled);
+  const arrangement = fields => workplaceEvidence({ ...wd, ...fields }).workplace;
+  assert.equal(arrangement({ workplace_source: "board" }), "remote");
+  assert.equal(arrangement({ location: "Barcelona; Remote, Europe" }), "remote");
+  assert.equal(arrangement({ location: "Remote Spain; Onsite France" }), "remote");
+  assert.equal(arrangement({ title: "Manager (Remote, DEU)", workplace_source: "title" }), null);
+  assert.equal(arrangement({ title: "Programmer (Homebased from Spain)" }), "remote");
+  assert.equal(arrangement({ title: "Remote Access Specialist" }), null);
+  assert.equal(arrangement({ ats: "other" }), "remote");
+}
+
+{
+  const { workdayPosting, workdayConditions } = await import("../api/_workday.js");
+  const { normalizeJob } = await import("../lib/ats/sources/normalize.js");
+  const company = { name: "Acme", ats: "workday", board: "acme/wd3/Careers" };
+  const job = normalizeJob({ company, externalId: "R1", title: "Data Engineer",
+    url: "https://acme.wd3.myworkdayjobs.com/Careers/job/Madrid/R1",
+    locations: ["Germany - Remote", "Madrid, Spain"], employmentType: "Tiempo parcial",
+    descriptionHtml: "<p>Not for storage. Python.</p><p>Annual base salary range</p><p>Minimum: 40000 EUR</p>" +
+      "<p>Maximum: 65000 EUR</p><p>Experience required: 3 to 5 years. English C1.</p>",
+  }, "2026-12-01T04:30:00Z");
+  const row = entry(job, company, "acme", (await loadAts()).location);
+  assert.deepEqual([row.id, row.url, row.location, row.workplace], ["workday:acme/wd3/Careers:R1", job.url, "Madrid, Spain; Germany - Remote", null]);
+  assert.deepEqual([row.salary.min, row.salary.max, row.years], [40000, 65000, [3, 5]]);
+  assert.deepEqual(row.conditions, { schedule: "part_time", language_levels: { english: "C1" } });
+  assert.ok(row.keywords.includes("python"));
+  assert.doesNotMatch(JSON.stringify(row), /Not for storage|jobDescription|descriptionText/);
+  const read = text => workdayPosting({ location: "Madrid", title: "Clinical Trial Manager" }, text);
+  assert.deepEqual(read("Years of experience: 2-5").years_asked, [2, 5]);
+  assert.equal(read("Company with 45 years of experience.").years_asked, null);
+  assert.equal(read("Salary in France: €65,000.").salary, undefined);
+  assert.equal(read("Referral bonus: €25,000.").salary, undefined);
+  assert.equal(read("Annual salary: minimum: 40.000 &euro; maximum: 55.000 &euro;").salary.max, 55000);
+  assert.deepEqual(read("El Corte Inglés. ICH-GCP and Good Clinical Practice (GCP).").keywords, ["biotech"]);
+  assert.ok(read("ICH-GCP. Pipelines on Google Cloud").keywords.includes("gcp"));
+  assert.equal(read("English B1/B2.").conditions?.language_levels, undefined);
+  assert.deepEqual(read("Spanish C2 and English B2.").conditions.language_levels, { spanish: "C2", english: "B2" });
+  assert.deepEqual(workdayConditions("Aircraft Maintenance Technician B1/B2"), {});
+  assert.deepEqual(workdayConditions("Responsable de becas"), {});
+  assert.equal(workdayConditions("Agente a tiempo parcial (sustitución maternidad)").schedule, "part_time");
+  assert.equal(workdayConditions("Payroll Specialist (Temporary)").contract_type, "temporary");
 }

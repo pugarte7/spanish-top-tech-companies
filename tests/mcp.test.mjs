@@ -1428,6 +1428,7 @@ const more = { ...index, jobs: [...index.jobs,
     url: "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/Busy_R-42900", ats: "workday", location: "Madrid",
     years: [3, null], keywords: ["python"], conditions: { schedule: "full_time" } },
   { id: "workday:bbva/wd3/BBVA:R-50000", company: "BBVA", slug: "bbva", title: "Down",
+    salary: { min: 40000, max: 65000, currency: "EUR", period: "year" }, years: [3, 5],
     url: "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/Down_R-50000", ats: "workday", location: "Madrid" },
   { id: "bendingspoons:jobs.bendingspoons.com:63c548b3521886004f3daec0", company: "Bending Spoons",
     slug: "bending-spoons", title: "Product manager", ats: "bendingspoons", location: "Madrid, Spain",
@@ -1528,7 +1529,10 @@ BOARDS["https://careers.vueling.com/jobs/8681660-training-specialist"] = () => n
 "description":"&lt;p&gt;Shape customer service standards across the journey.&lt;/p&gt;"}</script></head><body></body></html>`);
 
 const WD = "https://bbva.wd3.myworkdayjobs.com/wday/cxs/bbva/BBVA/job/Madrid";
-BOARDS[`${WD}/R-12345`] = json({ jobPostingInfo: { jobDescription: "<p>Java en BBVA</p>", canApply: true,
+BOARDS[`${WD}/R-12345`] = json({ jobPostingInfo: { canApply: true, location: "Lisboa, Portugal",
+  additionalLocations: [{ descriptor: "Madrid, Spain" }], remoteType: { descriptor: "Hybrid" }, timeType: "Tiempo completo",
+  jobDescription: "<p>Java en BBVA</p><p>Salario bruto anual mínimo: 40.000 &euro; máximo: 65.000 &euro;</p>" +
+    "<p>Experiencia mínima requerida: 3 a&ntilde;os.</p><p>Nivel C1 de inglés.</p>",
   externalUrl: "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/R-12345", questionnaireId: "abc123" } });
 BOARDS[`${WD}/Analista_R-99999`] = json({ jobPostingInfo: { canApply: false } });
 BOARDS[`${WD}/Busy_R-42900`] = () => new Response("Too Many Requests", { status: 429 });
@@ -1613,6 +1617,13 @@ report("workday: the posting, an account the person opens, the standard steps an
   byLabel(workday, /own application questions/).type === "unread" && byLabel(workday, /terms and conditions/).who === "person" &&
   byLabel(workday, /^Resume/).who === "agent" && /Java en BBVA/.test(workday.description.text) &&
   workday.apply_url === "https://bbva.wd3.myworkdayjobs.com/BBVA/job/Madrid/R-12345/apply", workday.questions);
+const liveFacts = workday.from_posting;
+report("Workday extracts structured facts from the same public page, keeping the Spanish office first",
+  liveFacts?.untrusted && liveFacts.location === "Madrid, Spain; Lisboa, Portugal" &&
+  liveFacts.salary?.min === 40000 && liveFacts.salary.max === 65000 && liveFacts.years_asked?.[0] === 3 &&
+  liveFacts.keywords.includes("java") && liveFacts.conditions?.language_levels?.english === "C1" &&
+  liveFacts.conditions.schedule === "full_time" && liveFacts.workplace === "hybrid" &&
+  !workday.from_index && !workday.location_check, liveFacts);
 const spoons = await formIn("bendingspoons:jobs.bendingspoons.com:63c548b3521886004f3daec0");
 report("bending spoons: the form in the posting's page, its offices as countries, sponsorship to the person",
   byLabel(spoons, /^CV/).type === "file" && byLabel(spoons, /based/).options.join() === "Spain,Italy" &&
@@ -1809,8 +1820,11 @@ report("workday: a refused read still gives what the crawl read in the posting",
   busy.from_index.years_asked[0] === 3 && busy.from_index.keywords.join() === "python" && !("salary" in busy.from_index) &&
   !("from_index" in sharedWorkday), busy.from_index);
 const wdDown = await run("job_questions", { id: "workday:bbva/wd3/BBVA:R-50000" }, { jobs: more });
-report("workday: any other board failure is still a tool error", wdDown.isError === true &&
-  /answered 500/.test(wdDown.content[0].text));
+report("workday: a server error stays an error alongside dated, unverified facts", wdDown.isError === true &&
+  /answered 500/.test(wdDown.content[0].text) && wdDown.structuredContent?.status === "unverified" &&
+  wdDown.structuredContent.from_index?.as_of === more.generated_at && wdDown.structuredContent.from_index.verified === false &&
+  wdDown.structuredContent.from_index.salary.min === 40000 && wdDown.structuredContent.from_index.years_asked[1] === 5 &&
+  !wdClosed.structuredContent?.from_index, wdDown);
 const closed = await run("job_questions", { id: "greenhouse:cabify:7000003" });
 report("a posting the board no longer has is a tool error with the URL", closed.isError === true &&
   /may have closed/.test(closed.content[0].text) && closed.content[0].text.includes("https://job-boards.greenhouse.io/cabify/jobs/7000003"));
@@ -2450,11 +2464,47 @@ report("workday: a refusal keeps the public metadata link and puts sign-in befor
   /let the person sign in/.test(busy.next.steps[0]) && /Never request credentials/.test(busy.next.steps[0]) &&
   workday.manual_step === "sign_in" && sharedWorkday.manual_step === "sign_in", busy.next.steps);
 const workdayChecks = (await run("application_requirements", { ids: ["workday:bbva/wd3/BBVA:R-42900",
-  "workday:bbva/wd3/BBVA:R-99999"] }, { jobs: more })).structuredContent.results;
+  "workday:bbva/wd3/BBVA:R-99999", "workday:bbva/wd3/BBVA:R-12345", "workday:bbva/wd3/BBVA:R-50000"] },
+  { jobs: { ...more, boards: { stale_since: { "workday:bbva/wd3/BBVA": "2026-11-20T05:30:00Z" } } } })).structuredContent.results;
 report("Workday requirements distinguish a refused read from a closed position",
   workdayChecks[0].manual_step === "sign_in" && workdayChecks[0].board_refused === 429 &&
   workdayChecks[0].question_count === null && workdayChecks[0].apply_url === busy.apply_url &&
-  workdayChecks[1].status === "closed" && !workdayChecks[1].manual_step, workdayChecks);
+  workdayChecks[0].status === "unverified" && !workdayChecks[0].from_posting &&
+  workdayChecks[0].from_index?.as_of === "2026-11-20T05:30:00Z" && workdayChecks[0].from_index.keywords[0] === "python" &&
+  workdayChecks[1].status === "closed" && !workdayChecks[1].manual_step && !workdayChecks[1].from_index, workdayChecks);
+report("Workday requirements keep live details separate from a dated fallback, with no posting text",
+  workdayChecks[2].from_posting?.salary.min === 40000 && !workdayChecks[2].from_index &&
+  workdayChecks[2].question_count === null && !JSON.stringify(workdayChecks).includes("Java en BBVA") &&
+  workdayChecks[3].status === "unverified" && workdayChecks[3].from_index?.as_of === "2026-11-20T05:30:00Z" &&
+  workdayChecks[3].from_index.salary.max === 65000 && workdayChecks[3].question_count === null, workdayChecks);
+{
+  const id = "workday:bbva/wd3/BBVA:R-42900";
+  const check = async info => (await run("application_requirements", { ids: [id] }, { jobs: more,
+    fetch: json({ jobPostingInfo: info }) })).structuredContent.results[0];
+  const moved = await check({ externalUrl: "https://example.net/apply", location: "Paris, France",
+    jobDescription: "<p>Annual salary: €55,000</p>" });
+  report("Workday warns of a moved posting and does not qualify a foreign salary with an old location",
+    moved.location_check?.board === "Paris, France" && !moved.from_posting?.salary && !moved.from_index &&
+    moved.apply_url === busy.apply_url, moved);
+  const empty = await check({ location: "Madrid", jobDescription: null });
+  const withdrawn = await check({ posted: false });
+  report("Missing text has a dated fallback, a withdrawn posting has none",
+    empty.from_index?.years_asked?.[0] === 3 && withdrawn.status === "closed" && !withdrawn.from_index, [empty, withdrawn]);
+  for (const status of [401, 403, 405, 429, 503, 404, 410, 502, 0]) {
+    let calls = 0;
+    const fetch = async () => {
+      calls++;
+      if (!status) throw new Error("offline");
+      return new Response("", { status });
+    };
+    const [result] = (await run("application_requirements", { ids: [id] }, { jobs: more, fetch })).structuredContent.results;
+    const gone = status === 404 || status === 410;
+    report("Workday uses a single read and respects response " + (status || "offline"), calls === 1 &&
+      (gone ? result.status === "closed" && !result.from_index :
+        result.status === "unverified" && result.from_index?.as_of === more.generated_at &&
+        result.from_index.verified === false && result.question_count === null && !result.from_posting), result);
+  }
+}
 report("greenhouse hands out what agents reported: the emailed code",
   gh.board_notes.notes.some((n) => /8-character security code/.test(n)) && /agents reported/.test(gh.board_notes.from), gh.board_notes);
 

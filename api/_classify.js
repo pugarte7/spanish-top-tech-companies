@@ -202,6 +202,12 @@ export function regionsOf(location, classes = []) {
   return Object.keys(REGION_NAMES).filter((code) => found.has(code));
 }
 
+// Workday lists offices worldwide, often with a different arrangement at each.
+export function spanishOffice(place) {
+  const name = plainWords(place);
+  return !/\bport of spain\b/.test(name) && (/\b(?:spain|espana|esp|es)\b/.test(name) || regionsOf(place).length > 0);
+}
+
 // --- Roles ---------------------------------------------------------------------------
 
 // Engineering that is not software: a bare "engineer" in a title with one of
@@ -478,6 +484,21 @@ const MODE_NAMED = /remot|teletrab|anywhere|h.{1,2}brid|presencial|on[\s-]*site|
 // checkbox must not erase a stated attendance requirement. Keep both
 // signals when they differ, including on repeated index normalization.
 export function workplaceEvidence(job, description, crawling = false) {
+  if (job.ats === "workday" && job.location?.includes(";") && MODE_NAMED.test(job.location)) {
+    // "Barcelona; Germany - Remote" is not remote from Barcelona. Recheck
+    // that old inference on reuse too, without erasing a board's own field.
+    const all = job.location.split(";");
+    const offices = all.filter(p => spanishOffice(p) ||
+      /^(?:remote(?: (?:europe|emea|eu|worldwide))?|(?:europe|emea|eu) remote)$/.test(words(p)));
+    if (offices.length && offices.length < all.length) {
+      const location = offices.join(";");
+      const title = job.title?.replace(/\(remote,\s*(?:DEU|FRA|GBR|USA|IND)\)/ig, "");
+      const inferred = !job.workplace_conflict && ((job.workplace_source === "location" && !MODE_NAMED.test(location)) ||
+        (job.workplace_source === "title" && title !== job.title));
+      job = { ...job, title, location,
+        ...(inferred && { workplace: null, workplace_source: null }) };
+    }
+  }
   // "Engineering Director (100% Remote within Spain)" is remote, whatever box
   // the board has ticked. What it says stays as a conflict to confirm.
   if (FULLY_REMOTE.test(norm(job.title))) {
@@ -503,7 +524,8 @@ function readWorkplace(job, description, crawling) {
     ...(job.workplace_conflict && { workplace_conflict: job.workplace_conflict }) };
   if (!attendance && !description && !MODE_NAMED.test(`${job.title ?? ""} ${job.location ?? ""}`))
     return { workplace: job.workplace || null, ...(crawling && job.workplace && { workplace_source: "board" }) };
-  const title = titleWorkplace(job.title);
+  const title = titleWorkplace(job.title) ?? (job.ats === "workday" &&
+    /(?:^|[-(] *)(?:fsp *- *)?(?:permanent )?home[ -]?based(?: from spain)?(?:\)|$)/i.test(job.title) ? "remote" : null);
   // Separate offices can have different modes. An on-site office abroad
   // says nothing about a "Remote Spain" entry on the same board.
   const places = String(job.location ?? "").split(";").map(words);
@@ -1030,10 +1052,10 @@ export function keywordsOf(title, description = "") {
 
 // Everything above for one posting, as jobs.mjs stores it. The description is
 // read and left behind.
-export function classify(job, description, known) {
+export function classify(job, description, known, readKeywords = keywordsOf) {
   const years = yearsAsked(description);
   return { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(years),
            years, regions: regionsOf(job.location, job.location_classes),
            ...workplaceEvidence(job, description, true),
-           keywords: keywordsOf(job.title, description) };
+           keywords: readKeywords(job.title, description) };
 }
