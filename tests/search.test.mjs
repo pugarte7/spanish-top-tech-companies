@@ -420,6 +420,73 @@ assert.equal((await call("find_jobs", { limit: 4, nice_to_have: ["aws"] }, mixed
 assert.equal((await call("match_jobs", { limit: 4, skills: ["python", "aws"] }, mixed(preferred))).companies.length, 1);
 assert((await respond(data, request("find_jobs", { sort_by: "newest", diversify: true }), env)).result.isError);
 assert((await respond(data, request("find_jobs", { diversify: 1 }), env)).result.isError);
+
+// An employer, department or a distant word in the title can match a term.
+// Only the job title itself can break a tie ahead of pay.
+{
+  const opening = (n, title, min, extra = {}) => job(n, [], {
+    title, company: "Employer " + n, salary: { ...a.salary, min, max: min }, ...extra,
+  });
+  const order = async (rows, query, args = {}) =>
+    ranked(await call("find_jobs", { query, ...args }, mixed(rows))).map(j => j.id);
+  const exact = opening(1, "Senior Data Engineer", 60000);
+  const spanish = opening(2, "Ingeniero/a de Datos", 70000);
+  const scattered = opening(3, "Lead Workplace Engineer - focus Workplace AI and Data", 110000, { keywords: ["aws"] });
+  const rows = [scattered, exact, spanish, opening(4, "Engineer", 90000, { company: "Data" }),
+    opening(5, "Engineer - Data", 80000), opening(6, "Engineer", 85000, { department: "Data Engineer" })];
+  for (const q of ["data engineer", "Ingeniera de datos", "DATA-ENGINEER"]) {
+    assert.deepEqual(await order(rows, q), [2, 1, 3, 4, 6, 5].map(n => "fixture:public:" + n), q);
+  }
+  for (const args of [{ nice_to_have: ["aws"] }, { sort_by: "salary" }, { sort_by: "newest" }])
+    assert.deepEqual(await order(rows.slice(0, 3), "data engineer", args), [scattered.id, spanish.id, exact.id]);
+  assert.deepEqual(await order(rows, "data engineer", { min_salary_eur: 90000 }), [scattered.id, rows[3].id]);
+  assert.deepEqual(await order([scattered, { ...exact, posted_at: "2026-07-01" }], "data engineer", { include_older: true }),
+    [scattered.id, exact.id]);
+  assert.deepEqual(await order([scattered, { ...exact, salary: scattered.salary }], "data engineer", { sort_by: "salary" }),
+    [scattered.id, exact.id]);
+  assert.deepEqual(await order([exact, spanish, { ...scattered, title: "Data Engineer II" }], "data engineer"),
+    [scattered.id, spanish.id, exact.id]);
+  for (const [q, title, other] of [
+    ["C developer", "C Developer", "C++ Developer (C)"],
+    ["C++ developer", "C++ Developer", "C# Developer (C++)"],
+    ["C# developer", "C# Developer", "C++ Developer (C#)"],
+    ["Node.js developer", "NodeJS Developer", "Node.js Backend Developer"],
+    ["Go developer", "Golang Developer", "Go Backend Developer"],
+    ["front-end developer", "Desarrolladora Frontend", "Frontend Web Developer"],
+    ["java developer", "Java Developer", "JavaScript Developer (Java)"],
+    ["python developer", "Python Developer", "Pandas Developer"],
+    ["data engineer", "Data Engineer", "Data Engineering / ML Engineer"],
+    ["chief of staff", "Chief of Staff", "Chief Staff"],
+    ["jefe de proyecto", "Jefe/a Proyecto", "Jefe de Equipo del Proyecto"],
+    ["customer success manager", "Customer Success Manager", "Manager, Customer Success"],
+  ]) {
+    const yes = opening(1, title, 50000), no = opening(2, other, 90000);
+    assert.deepEqual(await order([no, yes], q), [yes.id, no.id], q);
+  }
+
+  // Keep the other fields in the results without promoting them as IT.
+  const systems = job(1, ["linux"], { title: "Systems Engineer, Managed Operations" });
+  const control = opening(2, "Control Systems Engineer", 95000, { roles: [] });
+  const aircraft = opening(3, "Aircraft Systems Engineer", 90000, { roles: ["aerospace-engineer"] });
+  const other = opening(4, "Senior AI Engineer", 100000, { company: "Example Systems" });
+  assert.deepEqual(await order([control, aircraft, systems, other], "systems engineer"),
+    [systems.id, other.id, control.id, aircraft.id]);
+  const manager = job(1, ["aws"], { title: "Engineering Manager, Data & AI", roles: ["software-engineering-manager"] });
+  const operations = opening(2, "Graduate Engineering Manager", 95000,
+    { keywords: ["english", "spanish"], roles: ["software-engineering-manager"] });
+  assert.deepEqual(await order([operations, manager], "engineering manager"), [manager.id, operations.id]);
+
+  const same = [1, 2, 3, 4].map(n => opening(n, "Data Engineer " + n, 90000 - n, { company: "First" }));
+  const more = opening(5, "Data Platform Engineer", 100000);
+  const pool = mixed([...same, more]);
+  const page = args => call("find_jobs", { query: "data engineer", ...args }, pool);
+  const first = await page({ limit: 1 });
+  const rest = await page({ cursor: first.next_cursor, limit: 4, compact: true });
+  const all = ranked(await page({})).map(j => j.id);
+  assert.deepEqual(all, [same[0].id, same[1].id, more.id, same[2].id, same[3].id]);
+  assert.deepEqual([...ranked(first), ...ranked(rest)].map(j => j.id), all);
+  assert.deepEqual(ranked(await page({ diversify: false })).map(j => j.id), [...same, more].map(j => j.id));
+}
 const bilingual = mixed([
   { ...a, title: "Senior Data Engineer", seniority: "senior" },
   { ...b, title: "Ingeniero de Datos" }, { ...c, title: "Data Scientist", roles: ["data-scientist"] },
