@@ -49,7 +49,8 @@ After any data change: `python3 scripts/validate.py && python3 scripts/site.py
 - Outside contributions come in under MIT (CONTRIBUTING.md), so the maintainer
   can sell what includes them. Their notice stays in `NOTICE` and
   `lib/ats/LICENSE`.
-- `skills/tech-pay-spain` and its copy in `hermes-plugin/skills` are MIT-0:
+- `skills/tech-pay-spain`, its copy in `hermes-plugin/skills` and the
+  Hermes variant in `hermes-catalog/skills` are MIT-0:
   ClawHub publishes every skill under it and takes no other. Nothing else is,
   so keep the product out of the skill.
 - `license` in `package.json` is what Glama reads: a licence GitHub does not
@@ -309,17 +310,18 @@ pauses the refresh until its "Refresh paused" issue is closed.
   repo (`private_data.sh history`): how it ended, how long, and the counts
   each run prints with `scripts/run_summary.py`. Counts only, since the run's
   page is public; the refresh adds none.
-- `listings.yml` keeps outside copies in step: a change under
-  `hermes-plugin/` needs a version bump in `hermes-plugin/plugin.json`; the
+- `listings.yml` keeps outside copies in step. A change under
+  `hermes-catalog/` needs a version bump in `hermes-catalog/plugin.json`. The
   words of Hermes' catalog entry (title, category, description) are
   `scripts/hermes_entry.yaml`, changed there when a tool is added or dropped,
   with the words people search in the description's first 280 characters; a new
   `version:` in `skills/tech-pay-spain/SKILL.md` is published to ClawHub;
   `server.json` goes to the MCP Registry through `registry.yml`. A new place
   that keeps a copy gets a job there.
-- `hermes-plugin/` is also the plugin Claude's directory reads from `main`
-  (`.claude-plugin/plugin.json`, same version as `plugin.json`, and
-  `.mcp.json`, whose type must be `http`) and the ZIP ChatGPT's portal takes
+- `hermes-plugin/` is the package for Codex and Claude. Keep its own
+  `plugin.json` version in step with changes to that package. Claude reads
+  it from `main` (`.claude-plugin/plugin.json`, same version as `plugin.json`,
+  and `.mcp.json`, whose type must be `http`). It is also the ZIP ChatGPT's portal takes
   (`extensions.com.openai` in `plugin.json`). That ZIP is uploaded by hand
   after a change to `plugin.json` or the skill: `scripts/openai_zip.sh`.
 - Both directories review the server's texts: every tool keeps a title and

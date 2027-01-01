@@ -4,6 +4,9 @@ import { isObject } from "./_values.js";
 export const MODERN = "2026-07-28";
 export const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 export const META = "io.modelcontextprotocol/";
+export const HERMES_PATH = "/api/mcp/hermes";
+export const mcpPath = path => /^\/(?:(?:api\/)?mcp|api\/mcp\/directory)\/?$/.test(path) ||
+  path === HERMES_PATH || path === HERMES_PATH + "/";
 
 export const paramsOf = (msg) => isObject(msg) && isObject(msg.params) ? msg.params : {};
 

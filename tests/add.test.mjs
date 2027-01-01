@@ -83,6 +83,14 @@ test("every way is for the person and not for one folder, and says what follows 
   assert.match(all.rules, /After a yes, the agent does it[^]*other servers stay as they are[^]*After a no, it is not asked again/);
   assert.equal(afterYes(SERVER, "codex", "es").rows.length, 1);
   assert.match(afterYes(SERVER, "instinct", "es").rows[0], /No instala nada/);
+  const coded = addressFor(`https://${HOST}`, newCode());
+  for (const agent of ["", "hermes"]) {
+    const instructions = afterYes(coded, agent, "en");
+    const row = instructions.rows.find(line => line.startsWith("Hermes:"));
+    assert(row.includes(`https://${HOST}/api/mcp/hermes`));
+    assert.doesNotMatch(row, /\?c=/);
+    if (agent) assert.doesNotMatch(instructions.rules, /random code/);
+  }
 });
 
 test("the command carries the code the link came with, or a new one, and always one in quotes", async t => {
@@ -104,6 +112,7 @@ test("the addresses of the listings, the plugin, the READMEs and the docs carry 
   site(t);
   const files = ["server.json", "gemini-extension.json", "glama.json", "hermes-plugin/.mcp.json", "hermes-plugin/mcp.json", "hermes-plugin/plugin.json",
     "hermes-plugin/.claude-plugin/plugin.json", "hermes-plugin/README.md", "hermes-plugin/skills/tech-pay-spain/SKILL.md", "skills/tech-pay-spain/SKILL.md",
+    "hermes-catalog/mcp.json", "hermes-catalog/README.md", "hermes-catalog/skills/tech-pay-spain/SKILL.md",
     "scripts/hermes_entry.yaml", "scripts/openai_zip.sh", "README.md", "README.en.md", "docs/mcp.es.md", "docs/mcp.en.md"];
   for (const file of files) assert.doesNotMatch(readFileSync(file, "utf8"), /[?&]c=/, file);
   assert.equal(JSON.parse(readFileSync("server.json", "utf8")).remotes[0].url, SERVER);

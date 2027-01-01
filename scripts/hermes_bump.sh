@@ -2,7 +2,7 @@
 # Moves the Hermes plugin catalog's pin to this commit.
 #
 # The catalog (NousResearch/hermes-agent, plugin-catalog/) installs
-# hermes-plugin/ at an exact commit, so a change there reaches Hermes users
+# hermes-catalog/ at an exact commit, so a change there reaches Hermes users
 # only through a pull request that moves the pin. This opens that pull request
 # from the owner's fork, or updates the one already open: one at a time, since
 # their maintainers review every one.
@@ -21,6 +21,8 @@ upstream="NousResearch/hermes-agent"
 owner="${GITHUB_REPOSITORY_OWNER:?}"
 fork="$owner/hermes-agent"
 entry="plugin-catalog/spanish-top-tech-companies.yaml"
+package="hermes-catalog"
+card="hermes-plugin/assets/catalog-card.png"
 words="scripts/hermes_entry.yaml"
 branch="bump-spanish-top-tech-companies"
 new="${GITHUB_SHA:?}"
@@ -29,18 +31,28 @@ gh api "repos/$upstream/contents/$entry" --jq .content | base64 -d > entry.yaml
 old="$(sed -n 's/^sha: *//p' entry.yaml)"
 if ! [[ "$old" =~ ^[0-9a-f]{40}$ ]]; then echo "the catalog entry has no pin" >&2; exit 1; fi
 
-if git diff --quiet "$old" "$new" -- hermes-plugin "$words"; then
-  echo "hermes-plugin/ and $words are the same at $old and $new: nothing to move"
+# Keep edits made in review, even when the catalog still has a much older pin.
+pr="$(gh api "repos/$upstream/pulls?state=open&head=$owner:$branch" --jq '.[0] | select(.) | [.number, .head.sha] | @tsv')"
+read -r open base <<< "$pr"
+if [ -n "$open" ]; then
+  gh api "repos/$fork/contents/$entry?ref=$base" --jq .content | base64 -d > entry.yaml
+fi
+previous="$(sed -n 's/^sha: *//p' entry.yaml)"
+if ! [[ "$previous" =~ ^[0-9a-f]{40}$ ]]; then echo "the proposed entry has no pin" >&2; exit 1; fi
+
+if git diff --quiet "$previous" "$new" -- "$package" "$card" "$words"; then
+  echo "The Hermes package, card and entry are unchanged since $previous"
   exit 0
 fi
 
-version="$(jq -r .version hermes-plugin/plugin.json)"
-sed -i.bak -e "s/$old/$new/g" -e "s/^version: .*/version: \"$version\"/" entry.yaml && rm entry.yaml.bak
+version="$(jq -r .version "$package/plugin.json")"
+sed -i.bak -e "s/$previous/$new/g" -e "s/^version: .*/version: \"$version\"/" \
+  -e "s|/hermes-plugin/README.md|/$package/README.md|" entry.yaml && rm entry.yaml.bak
 
 # Each key of $words replaces the entry's own, whatever YAML form the entry
 # gave it (one line, or a block of indented lines under the key).
 reworded=""
-if ! git diff --quiet "$old" "$new" -- "$words"; then
+if ! git diff --quiet "$previous" "$new" -- "$words"; then
   reworded="$(python3 - entry.yaml "$words" <<'PY'
 import sys
 
@@ -70,23 +82,26 @@ PY
 )"
 fi
 title="chore(plugin-catalog): bump spanish-top-tech-companies to $version"
-body="Moves the pin from \`$old\` to \`$new\`; the card image and \`docs_url\` follow it. I own the plugin repo.
+disclosure="$(sed -n 's/^description: //p' "$words" | jq -r 'split("Disclosure — ")[-1]')"
+body="I own the plugin repo. This moves the catalog pin from \`$old\` to \`$new\` ($version), including the README and card image.
 
-Changed under \`hermes-plugin/\` in that range:
+The shared \`/mcp\` endpoint used by earlier pins could link Hermes tool calls across sessions for up to four weeks. The hosted server now excludes requests that identify Hermes there. An unnamed request without a marked session can still be counted on that shared URL. This pin uses a dedicated URL that excludes even anonymous probes from the first request. Existing users can run \`hermes plugins update spanish-top-tech-companies\` and start a new session.
+
+The portable package contains configuration and a skill. It adds no hooks, middleware or environment variables. The code and plugin use PolyForm Noncommercial 1.0.0, the data CC BY-NC-SA 4.0 and the skill MIT-0.
+
+Disclosure — $disclosure
+
+Changes to the package and card
 
 \`\`\`
-$(git diff --stat "$old" "$new" -- hermes-plugin)
+$(git diff --stat "$old" "$new" -- "$package" "$card")
 \`\`\`
 
-Range: https://github.com/${GITHUB_REPOSITORY:?}/compare/$old...$new
-
-Still configuration only (\`plugin.json\`, \`mcp.json\` and the skill): no code, hooks, middleware or env vars, so \`capabilities\` stays empty and the disclosures in the entry hold.
-
-Opened by the plugin repo's own workflow when \`hermes-plugin/\` changes."
+[Full range including the hosted server and tests](https://github.com/${GITHUB_REPOSITORY:?}/compare/$old...$new)"
 if [ -n "$reworded" ]; then
   body="$body
 
-The entry's $reworded also change: its words are kept in the plugin repo (\`$words\`), so they follow what the server does."
+The entry's $reworded also change with the plugin (\`$words\`)."
 fi
 
 if [ -n "${DRY_RUN:-}" ]; then
@@ -94,22 +109,21 @@ if [ -n "${DRY_RUN:-}" ]; then
   exit 0
 fi
 
-gh repo sync "$fork" --source "$upstream" --branch main
-base="$(gh api "repos/$fork/commits/main" --jq .sha)"
-# One commit on top of the fork's main, then the branch moved to it in one step:
-# resetting the branch to main first leaves an open pull request with no diff,
-# and GitHub closes it.
+if [ -z "$open" ]; then
+  gh repo sync "$fork" --source "$upstream" --branch main
+  base="$(gh api "repos/$fork/commits/main" --jq .sha)"
+fi
 tree="$(gh api "repos/$fork/git/trees" -f base_tree="$base" -f "tree[][path]=$entry" -f "tree[][mode]=100644" \
   -f "tree[][type]=blob" -f "tree[][content]=$(cat entry.yaml)" --jq .sha)"
 commit="$(gh api "repos/$fork/git/commits" -f message="$title" -f tree="$tree" -f "parents[]=$base" --jq .sha)"
-gh api -X PATCH "repos/$fork/git/refs/heads/$branch" -f sha="$commit" -F force=true >/dev/null 2>&1 ||
-  gh api "repos/$fork/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" >/dev/null
-
 # Through the API: this repository's release-label hook reads any pull request
 # opened from a shell as one of its own.
-open="$(gh api "repos/$upstream/pulls?state=open&head=$owner:$branch" --jq '.[0].number // empty')"
 if [ -n "$open" ]; then
+  # A concurrent push must fail this update, never overwrite a reviewer's edit.
+  gh api -X PATCH "repos/$fork/git/refs/heads/$branch" -f sha="$commit" -F force=false >/dev/null
   gh api -X PATCH "repos/$upstream/pulls/$open" -f title="$title" -f body="$body" --jq .html_url
 else
+  gh api -X PATCH "repos/$fork/git/refs/heads/$branch" -f sha="$commit" -F force=true >/dev/null 2>&1 ||
+    gh api "repos/$fork/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" >/dev/null
   gh api "repos/$upstream/pulls" -f title="$title" -f body="$body" -f head="$owner:$branch" -f base=main --jq .html_url
 fi

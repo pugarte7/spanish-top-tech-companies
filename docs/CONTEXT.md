@@ -216,6 +216,14 @@ landed.
   value put in by the owner. Terraform never holds it.
 - PostHog is cookieless, in the EU, through `/ingest` (`edge.tf`); the
   project must have cookieless tracking on or it drops every event.
+- Hermes' catalog pins `hermes-catalog/`. Its `/api/mcp/hermes` connection
+  skips analytics from the anonymous preflight onwards. Older pins use
+  `/mcp`, where the same rule applies to a Hermes user agent, client name
+  or a session marked at initialization. A request without any of these
+  on the shared URL can still be counted. Neither the per-address activity
+  store nor the caller and install counters run for Hermes. It gets no view
+  token or swipe link and keeps application outcomes locally. The aggregate
+  HTTP error counters below still apply. The other clients keep their URLs.
 
 ### Investigating HTTP 4xx
 

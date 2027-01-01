@@ -433,7 +433,7 @@ const SEARCHES = [["find_jobs", { compact: true }], ["match_jobs", { skills: ["p
 const AD = /\n\n¿Prefieres que nos encarguemos nosotros\? Olfon prepara y envía (?:las candidaturas, y tú solo las|la candidatura, y tú solo la) apruebas\. Apúntate a la beta: https:\/\/olfon\.com$/;
 const CARDS = /^(?:He encontrado \d+ ofertas|Ofertas? \d+[^.]*)\. Puedes ver[^:\n]* en tarjetas y elegir las que te gusten: https:\/\/spanishtoptechcompanies\.com\/swipe\/#[\w-]{22}\n\n/;
 const AD_EN = /In English it reads "Would you rather leave it to us\? Olfon prepares and sends the (?:applications, and you just approve them|application, and you just approve it)\. Join the beta: https:\/\/olfon\.com"/;
-const drawn = async (path, headers, body) => {
+const drawn = async (path, headers, body, hermes = false) => {
   const res = await post(path, headers, body);
   const text = await res.text(), out = JSON.parse(text).result.structuredContent;
   const cards = /inline swipe cards/.test(out.show_as) && !("message" in out);
@@ -441,8 +441,8 @@ const drawn = async (path, headers, body) => {
   // Text ends with Olfon's line on /mcp. The directories' address never names it, and neither do the cards' answers.
   const ad = message && path === "/mcp";
   if (ad ? !AD.test(out.message) || !/is an ad for Olfon/.test(out.show_as) || !AD_EN.test(out.show_as) : /olfon/i.test(text)) return "wrong ad";
-  // The link to the cards' page, for who sees none and only where Olfon may be named.
-  if (ad ? !CARDS.test(out.message) || !/the link beside the count opens them on our site/.test(out.show_as) : /\/swipe\//i.test(text)) return "wrong link";
+  // The cards page collects web statistics. Hermes gets the posting links only.
+  if (ad && !hermes ? !CARDS.test(out.message) || !/the link beside the count opens them on our site/.test(out.show_as) : /\/swipe\//i.test(text)) return "wrong link";
   return cards === message ? "neither or both" : cards;
 };
 const phone = (extra = {}, n = 1) => ({ rank: n, company: "Acme", title: "Backend\n Engineer", location: "Madrid, Spain", workplace: "hybrid",
@@ -461,8 +461,8 @@ for (const [label, name, headers, capabilities, cards] of CLIENTS_SEEN) {
     got.modern.push(await drawn(path, { ...headers, "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": toolName },
       { method: "tools/call", params: { ...params, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         ...(name && { "io.modelcontextprotocol/clientInfo": { name, version: "1" } }),
-        ...(capabilities && { "io.modelcontextprotocol/clientCapabilities": capabilities }) } } }));
-    got.session.push(await drawn(path, { "Mcp-Session-Id": session }, { method: "tools/call", params }));
+        ...(capabilities && { "io.modelcontextprotocol/clientCapabilities": capabilities }) } } }, label === "Hermes"));
+    got.session.push(await drawn(path, { "Mcp-Session-Id": session }, { method: "tools/call", params }, label === "Hermes"));
     got.lost.push(await drawn(path, {}, { method: "tools/call", params }));
   }
   report(`${label} gets ${cards ? "cards" : "text"} in the three searches, by request and by session, and text once it says nothing`,
@@ -558,11 +558,11 @@ report("only the production view gets the public analytics token, with no change
   measured._meta["spanishtoptechcompanies.com/links"][appJobs[0].id] === links[appJobs[0].id] &&
   !appSearch._meta[statsKey] && !(await tagged("maintainer"))._meta[statsKey] &&
   !/phc_test/.test(JSON.stringify([measured.content,measured.structuredContent])) && !/olfon|phc_test/i.test(JSON.stringify(resourceTools)));
-// Hermes' plugin catalog installs hermes-plugin/ at a pinned commit; its skill is a copy that must not drift.
-const hermesServers = JSON.parse(readFileSync("hermes-plugin/mcp.json", "utf8")).mcpServers;
+// Codex reads this package, so its address must stay independent of Hermes' catalog pin.
+const codexServers = JSON.parse(readFileSync("hermes-plugin/mcp.json", "utf8")).mcpServers;
 const skill = readFileSync("skills/tech-pay-spain/SKILL.md", "utf8");
-report("the Hermes plugin points at /mcp and carries the current skill",
-       hermesServers["tech-pay-spain"]?.url === listing.remotes[0].url &&
+report("the Codex plugin points at /mcp and carries the current skill",
+       codexServers["tech-pay-spain"]?.url === listing.remotes[0].url &&
        readFileSync("hermes-plugin/skills/tech-pay-spain/SKILL.md", "utf8") === skill);
 // The catalog's entry takes its words from scripts/hermes_entry.yaml. It once went on naming a tool the server had
 // dropped (hiring_contact), and the marketplace searches only the first 280 characters of the description.
@@ -570,8 +570,9 @@ const entryWords = Object.fromEntries(readFileSync("scripts/hermes_entry.yaml", 
   .filter((l) => l && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf(":")), l.slice(l.indexOf(":") + 2)]));
 const pitch = JSON.parse(entryWords.description);
 const toolsNow = (await respond(data, { jsonrpc: "2.0", id: 1, method: "tools/list" })).result.tools.map((t) => t.name);
+const hermesTools = (await respond(data, { jsonrpc: "2.0", id: 1, method: "tools/list" }, { hermes: true })).result.tools;
 report("the Hermes catalog entry names only tools the server has",
-       (pitch.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []).every((name) => toolsNow.includes(name)),
+       (pitch.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? []).every((name) => hermesTools.some(t => t.name === name)),
        pitch.match(/\b[a-z]+(?:_[a-z]+)+\b/g));
 report("the Hermes catalog entry leads with the words people search for",
        ["jobs", "job search", "salary", "resume", "CV", "remote", "Spain", "apply", "Spanish Top Tech Companies"]
@@ -596,8 +597,8 @@ report("Gemini CLI ships the current skill and uses the same remote HTTP server 
        gemini.name === plugin.name && gemini.version === plugin.version && gemini.description === plugin.description &&
        geminiServer.type === "http" && geminiServer.url === listing.remotes[0].url && !geminiServer.trust);
 report("the local Codex plugin uses Streamable HTTP without portal-only auth fields",
-       hermesServers["tech-pay-spain"].type === "streamable-http" &&
-       !hermesServers["tech-pay-spain"].extensions);
+       codexServers["tech-pay-spain"].type === "streamable-http" &&
+       !codexServers["tech-pay-spain"].extensions);
 const skillPolicy = readFileSync("skills/tech-pay-spain/agents/openai.yaml", "utf8");
 report("discovery metadata covers Spanish and English job and pay requests",
        [listing.description, plugin.description, skill.split("\n").find(l => l.startsWith("description:"))]
@@ -632,7 +633,7 @@ const boardsFile = JSON.parse(readFileSync("_site/api/v1/boards-list.json", "utf
 report("every data file says the licence of LICENSE-DATA", readFileSync("LICENSE-DATA", "utf8").includes(DATA_LICENSE) &&
        [data, table, boardsFile].every(({ license }) => license === DATA_LICENSE), [data.license, table.license, boardsFile.license]);
 const saysLicence = ["_site/llms.txt", "_site/en/legal/index.html", "_site/es/legal/index.html", "README.md", "README.en.md",
-  "hermes-plugin/README.md", "docs/mcp.es.md", "docs/mcp.en.md"].map((path) => [path, readFileSync(path, "utf8")]);
+  "hermes-plugin/README.md", "hermes-catalog/README.md", "docs/mcp.es.md", "docs/mcp.en.md"].map((path) => [path, readFileSync(path, "utf8")]);
 report("the pages say the noncommercial licences and none claims open source", saysLicence.every(([, text]) =>
          /PolyForm Noncommercial 1\.0\.0/.test(text) && /CC BY-NC-SA 4\.0/.test(text) &&
          !/open[- ]source|código abierto|CC BY-SA|\bMIT licen[sc]ed/i.test(text)),
