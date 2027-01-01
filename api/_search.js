@@ -340,7 +340,9 @@ export function rankPostings(found, { sort, diversify, includeFirstSeen }) {
     (publicationTime(a.p, includeFirstSeen) ?? -1);
   const explicit = sort === "newest" ? compareTime : sort === "salary" ? (a, b) =>
     (pay[b.basis] ?? -1) - (pay[a.basis] ?? -1) || (b.amount ?? -1) - (a.amount ?? -1) : () => 0;
-  found.sort((a, b) => explicit(a, b) || compareFit(a, b) ||
+  // Like pay, a title phrase breaks ties within an employer round. Putting
+  // it in compareFit would give one employer every turn for some searches.
+  found.sort((a, b) => explicit(a, b) || compareFit(a, b) || b.phrase - a.phrase ||
     (b.figure ?? -1) - (a.figure ?? -1) || compareTime(a, b) || a.p.job.id.localeCompare(b.p.job.id));
 
   // Group first. Additional locations must not consume a company's turns.

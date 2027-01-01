@@ -825,9 +825,51 @@ export function queryTerms(query) {
 
 // Whole words only, a plural allowed: "engineer" finds "engineers", not "engineering".
 const escapeRe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const termPattern = (alternatives) =>
-  new RegExp(`(?:^| )(?:${alternatives.map(escapeRe).join("|")})(?:s|es)?(?= |$)`);
+const termSource = (alternatives) => `(?:${alternatives.map(escapeRe).join("|")})(?:s|es)?`;
+const termPattern = (alternatives) => new RegExp(`(?:^| )${termSource(alternatives)}(?= |$)`);
 const hasPhrase = (haystack, phrase) => ` ${haystack} `.includes(` ${phrase} `);
+
+// Aircraft systems and warehouse operations use these titles too. Before
+// promoting one as IT, look for evidence beyond the inferred role.
+const AMBIGUOUS_ENGINEERING = /^(systems? engineer|engineering manager)$/;
+const IT_ROLES = new Set(["software-engineer", "software-engineering-manager", "information-technologist"]);
+const IT_WORK = /\b(software|developer|backend|frontend|distributed|infrastructure|linux|networking|cybersecurity|devops|sre|aws|gcp|azure|kubernetes|docker|terraform|dynamics|python|java|javascript|typescript|golang|php|ruby|rust|dotnet|csharp|sql)\b/;
+const itWork = p => p.roles.some(r => IT_ROLES.has(r)) &&
+  (IT_WORK.test(p.title) || [...p.keywords].some(k => IT_WORK.test(k)));
+
+// For ranking only. A keyword can find related tools (Pandas for Python), but
+// only the same words or their synonyms count as a title phrase.
+const ENGLISH_NOUNS = new Set(["engineer", "developer", "programmer", "scientist", "analyst", "architect",
+  "designer", "consultant", "administrator"]);
+const TITLE_SPELLINGS = new Set(["golang", "cpp", "csharp", "nodejs", "nestjs", "nextjs"]);
+function titlePhrase(query, asked) {
+  if (!asked.length) return null;
+  const name = words(query);
+  if (!name.includes(" ")) return null;
+  const terms = asked.map(t => t.term);
+  const parts = asked.map(({ term, keyword, alternatives }) =>
+    termSource(SYNONYM_OF.get(term) ?? (TITLE_SPELLINGS.has(keyword) ? alternatives : [term])));
+  // Keep the connecting words in "Chief of Staff". Spanish titles often
+  // omit "de", as in "Jefe de proyecto" and "Jefe proyecto".
+  const de = terms.length === 2 && name === terms.join(" de ");
+  const plain = name === terms.join(" ");
+  let source = de ? parts.join(" (?:de )?") : plain ? parts.join(" ") : escapeRe(name);
+  // "Data Engineer" and "Ingeniera de Datos" in either direction. Only
+  // Spanish puts the occupation first. Don't reverse arbitrary pairs.
+  if (terms.length === 2 && (plain || de)) {
+    const nounLast = ENGLISH_NOUNS.has(terms[1]);
+    const nouns = SYNONYM_OF.get(nounLast ? terms[1] : terms[0]) ?? [];
+    const en = nouns.filter(w => ENGLISH_NOUNS.has(w));
+    const es = nouns.filter(w => !ENGLISH_NOUNS.has(w));
+    if (en.length && (nounLast || es.includes(terms[0]))) {
+      const field = parts[nounLast ? 0 : 1];
+      source = `${field} ${termSource(en)}|${termSource(es)} (?:de )?${field}`;
+    }
+  }
+  const pattern = new RegExp(`(?:^| )(?:${source})(?= |$)`);
+  const ambiguous = AMBIGUOUS_ENGINEERING.test(name);
+  return p => pattern.test(p.title) && (!ambiguous || itWork(p));
+}
 
 // The roles data.json has, as a Set, for titleRoles.
 const KNOWN = new WeakMap();
@@ -1041,8 +1083,9 @@ export const rolePay = (data, table) => (job) => {
 };
 
 const ORDER = "Skill coverage, query terms and preferences matched, experience, salary evidence and location; then " +
-  "openings seen recently before those over 90 days old or carried over after a failed read, then annual EUR base pay " +
-  "(midpoint or minimum) or the employer's role median from at least two people, then newer dates.";
+  "openings seen recently before those over 90 days old or carried over after a failed read, then the query phrase " +
+  "in the title, then annual EUR base pay (midpoint or minimum) or the employer's role median from at least " +
+  "two people, then newer dates.";
 
 const CLASSIFICATION_NOTE = "roles (from the title, best first; salary_context looks up the first), seniority (from the " +
   "title, else from years_asked), years_asked ([min, max] from the description, max null when open-ended) and keywords " +
@@ -1182,7 +1225,7 @@ const NEUTRAL = {
   min_salary_eur: { minSalary: null }, years: { years: null }, seniority: { seniority: null },
   workplace: { workplace: null }, region: { inRegion: () => true, inCity: null },
   company: { employer: null }, role: { roleTest: () => true, special: null, classified: false },
-  query: { terms: [], tellingTerms: false },
+  query: { terms: [], tellingTerms: false, phrase: null },
 };
 // What the person is looking for; a suggestion must keep at least one, or it
 // is any posting at all (a Django search suggested a sales job without it).
@@ -1392,6 +1435,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
   // One pass over the index with a set of filters; the no-match advice runs
   // it again with one filter dropped at a time.
   const filtersSet = { employer: employer?.match ?? null,
+                       phrase: advanced.sort === "relevance" ? titlePhrase(args.query, asked) : null,
                        terms, tellingTerms: terms.some((t) => t.telling || t.tellingInTitle), roleTest, inRegion, inCity, workplace, seniority, years, minSalary,
                        special, classified, roleSlug };
   const pass = (g) => {
@@ -1479,7 +1523,7 @@ export async function findJobs(data, input = {}, env = {}, profile = false, near
       const fit = !preferred ? 0 : p.seniority === preferred ? 2 : p.years ? 1 : 0;
       const match = advanced.evidence(p);
       (policy.noAccount && needsAccount(job) ? needAccount : found).push({ match, locationMatch, salaryMatch, figure, basis,
-        amount, fit, p, role: jobRole, context, matched, viaKeywords, score, distinct });
+        amount, fit, p, role: jobRole, context, matched, viaKeywords, score, distinct, phrase: g.phrase?.(p) ?? false });
     }
     // A city keeps the postings that name it; when none does, the whole region stays.
     const named = g.inCity && found.some(f => f.locationMatch === "city")
