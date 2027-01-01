@@ -7,6 +7,7 @@
 // request goes through env.fetch (globalThis.fetch when unset).
 import { words } from "./_classify.js";
 import { asQuestion, formAround, formFields } from "./_fields.js";
+import { workdayPosting } from "./_workday.js";
 
 export const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -730,6 +731,9 @@ export function workdayBoard(url) {
 }
 
 async function workdayForm(env, board, external, job) {
+  // Other readers also call this for the last step of an application.
+  // Only a Workday posting has a matching Workday row in our index.
+  const direct = job.ats === "workday";
   const [tenant, , site] = board.split("/");
   const u = new URL(job.url);
   const path = /\/job\/(.+)$/.exec(u.pathname)?.[1];
@@ -738,30 +742,41 @@ async function workdayForm(env, board, external, job) {
   const own = u.hostname.startsWith(`${tenant}.`);
   const shared = WORKDAY_SHARED.test(u.hostname) && u.pathname.includes(`/recruiting/${tenant}/${site}/job/`);
   if (!path || !(own || shared)) throw new BoardError("the posting's URL is not a Workday job page");
+  const apply = url => {
+    const target = new URL(url);
+    target.pathname = target.pathname.replace(/(?:\/apply)?\/*$/, "/apply");
+    return target.href;
+  };
   const api = `https://${u.hostname}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/job/${path}`;
   let p;
   try {
     p = await fetchBoard(env, api);
   } catch (e) {
-    if (!(e instanceof BoardError) || !WORKDAY_REFUSED.has(e.status)) throw e;
+    if (!(e instanceof BoardError) || !(WORKDAY_REFUSED.has(e.status) || (direct && [401, 405].includes(e.status)))) throw e;
     // Workday turns the server's address away: 429 to every one of twelve employers'
     // postings from Vercel on 2026-12-12, at once, while each answered from Spain. The
-    // steps are the same on every Workday form, so the answer goes on without the
-    // posting, and gives the address of its public data for the agent to read itself.
-    return { apply_url: `${job.url.replace(/\/+$/, "")}/apply`, questions: workdaySteps(job.company, true),
+    // steps are the same on every Workday form. Keep the public address for
+    // provenance and leave the employer's actual questions unknown.
+    return { apply_url: direct ? apply(job.url) : job.url.replace(/\/+$/, "") + "/apply", questions: workdaySteps(job.company, true),
              description: null, captcha: null, account_required: true, employer_questions: "unknown",
              refused: e.status, standard_steps: true, same_unread: true, posting_data: api,
              source: `Workday's standard steps; Workday refused this server (${e.status}), so the posting ` +
                      "was not read. Open the posting in the browser and let the person sign in to confirm the employer's questions." };
   }
   const info = p?.jobPostingInfo;
-  if (!isObject(info) || info.canApply === false) {
+  const closed = info?.canApply === false || (direct && info?.posted === false);
+  if (!isObject(info) || closed) {
     const message = "the board no longer takes applications for this posting; it may have closed";
-    throw info?.canApply === false ? closedByBoard(message) : new BoardError(message);
+    throw closed ? closedByBoard(message) : new BoardError(message);
   }
   const ownQuestions = typeof info.questionnaireId === "string" && info.questionnaireId !== "";
-  return { apply_url: String(info.externalUrl || job.url).replace(/\/?$/, "/apply"),
-           questions: workdaySteps(job.company, ownQuestions), description: htmlText(info.jobDescription), captcha: null,
+  const description = htmlText(info.jobDescription);
+  const facts = direct ? workdayPosting(info, description) : null;
+  const apply_url = direct
+    ? apply(workdayBoard(info.externalUrl)?.toLowerCase() === board.toLowerCase() ? info.externalUrl : job.url)
+    : String(info.externalUrl || job.url).replace(/\/?$/, "/apply");
+  return { apply_url, ...(facts && { location: facts.location?.split("; "), from_posting: facts }),
+           questions: workdaySteps(job.company, ownQuestions), description, captcha: null,
            account_required: true, employer_questions: ownQuestions ? "after sign-in" : "none announced",
            standard_steps: true,
            source: "Workday public API for the posting; the questions are the steps every Workday " +

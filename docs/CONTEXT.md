@@ -489,6 +489,11 @@ tool results separately in PostHog, since those can travel over HTTP 200.
   returns the description and an unread marker. Those are by design, not
   failures (`form_access` in PostHog tells them apart). A posting whose form
   cannot be read stays in `find_jobs`.
+- On Workday, `job_questions` and `application_requirements` label the
+  public details read on that call `from_posting`. If Workday refuses,
+  `from_index.as_of` dates the last known facts. A closed posting gets no
+  fallback. Keywords and language levels are mentions. The person still
+  has to sign in to see the employer's actual questions.
 - Subsidiaries with their own Levels.fyi page are not merged into the
   parent: `company_salaries` returns `related_companies` with a note not to
   add them up. `UNRELATED` keeps out pairs that only share a word.

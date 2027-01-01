@@ -57,6 +57,7 @@ import { indexQuality, jobConditions } from "../api/_search.js";
 import { uniqueIndex } from "../api/_postings.js";
 import { classify, frontline, levelOfYears, payAsked, regionsOf, seniorityOf, titleRoles, workplaceEvidence } from "../api/_classify.js";
 import { isViterbit, viterbitApplyUrl, viterbitFields } from "../api/_viterbit.js";
+import { workdayConditions, workdayJobConditions, workdayKeywords, workdayPlace, workdayRegions, workdayText, workdayTitleKeywords } from "../api/_workday.js";
 
 export const VERSION = 1;
 /** lib/ats location classes for an office in Spain, or remote from it.
@@ -247,6 +248,8 @@ export function entry(job, board, slug, location, known = new Set()) {
   // bare "Remote" there is usually remote in the United States, so the
   // posting has to name Spain or Europe.
   if (board.remote && !classes.some((c) => SPAIN_CLASSES.has(c))) return null;
+  const workday = job.ats === "workday";
+  const text = workday ? workdayText(job.descriptionText) : job.descriptionText;
   const row = {
     id: `${job.ats}:${job.board}:${job.externalId}`,
     company: board.name,
@@ -268,12 +271,14 @@ export function entry(job, board, slug, location, known = new Set()) {
     // The board's pay fields, else a yearly euro figure the description gives,
     // on a posting with an office in Spain or remote from it.
     salary: salary(job.compensation)
-      ?? (classes.some((c) => c === "spain" || c === "remote-spain") ? payMeant(payAsked(job.descriptionText)) : null),
+      ?? (classes.some((c) => c === "spain" || c === "remote-spain") ? payMeant(payAsked(text)) : null),
   };
   // Read here because the description is: it is not stored.
-  const conditions = jobConditions(job);
+  const conditions = workday ? workdayJobConditions(job, text) : jobConditions(job);
   if (Object.keys(conditions).length) row.conditions = conditions;
-  const read = classify(row, job.descriptionText, known);
+  if (workday) row.location = workdayPlace(row.location);
+  const read = classify(row, text, known, workday ? workdayKeywords : undefined);
+  if (workday) read.regions = workdayRegions(row, read.regions);
   // Shop, warehouse and hospitality postings are not listed.
   if (frontline(row.title, read.roles)) return null;
   return { ...row, ...read };
@@ -335,6 +340,13 @@ export function relabel(index, known, endsOverseas) {
     const { workplace, workplace_source, workplace_conflict, ...rest } = job;
     const labels = { roles: titleRoles(job.title, known), seniority: seniorityOf(job.title) ?? levelOfYears(job.years),
                      regions: regionsOf(job.location, job.location_classes), salary: payMeant(job.salary) };
+    if (job.ats === "workday") {
+      rest.location = workdayPlace(job.location);
+      rest.keywords = workdayTitleKeywords(job.title, job.keywords);
+      labels.regions = workdayRegions(job, labels.regions);
+      const conditions = workdayConditions(job.title, job.conditions);
+      if (Object.keys(conditions).length) rest.conditions = conditions;
+    }
     const mode = workplaceEvidence(job);
     const overseas = job.location_classes?.includes("spain") && String(job.location).split(/\s*;\s*/).every(endsOverseas);
     if (overseas || frontline(job.title, labels.roles)) {

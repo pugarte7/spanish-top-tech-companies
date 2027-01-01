@@ -105,6 +105,8 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
       if (!requirements) return result;
       const fields = ["read", "stored"].includes(access) ? out.questions : null;
       return { ...result, stored_at: out.form_read_at, account_required: out.account_required ?? null,
+        ...(out.from_posting && { from_posting: out.from_posting }),
+        ...(job.ats === "workday" && out.from_index && { from_index: out.from_index }),
         question_count: fields?.length ?? null,
         required: fields?.filter(q => q.required).map(q => q.label) ?? null,
         ask_person: fields?.filter(q => q.who === "person").map(q => q.label) ?? null,
@@ -114,6 +116,8 @@ export function shortlistTools({ jobIndex, jobQuestions, formAccess, stats, sele
     } catch (e) {
       if (!(e instanceof QueryError)) throw e;
       return { id, status: e.kind === "not_found" ? "closed" : "unverified", reason: e.kind,
+        ...(requirements && e.fromIndex && { from_index: e.fromIndex, question_count: null,
+          required: null, ask_person: null, upload_fields: null }),
         ...(e.kind !== "not_found" && job.ats === "workday" && { apply_url: job.url }) };
     }
   }
